@@ -5,7 +5,7 @@ export const SOUND_VFX_MODULE_ID = 'sound-vfx' as const;
 const MUTE_KEY = 'gbe_sound_muted_v1';
 const BGM_KEY = 'gbe_bgm_enabled_v1';
 
-export type BgmTrack = 'lobby' | 'battle' | 'demon';
+export type BgmTrack = 'lobby' | 'battle' | 'demon' | 'island' | 'shop';
 
 interface SynthStep {
   melody?: number;
@@ -86,6 +86,34 @@ const POLYPHONIC_TRACKS: Record<BgmTrack, { tempoMs: number; melodyWave: Oscilla
       { melody: 293.66, hihat: true },
       { melody: 246.94, bass: 82.41 },
       { melody: 207.65, hihat: true },
+    ],
+  },
+  island: {
+    tempoMs: 400,
+    melodyWave: 'triangle',
+    steps: [
+      { melody: 523.25, bass: 130.81, chord: [261.63, 329.63, 392.0] },
+      { melody: 587.33 },
+      { melody: 659.25 },
+      { melody: 523.25 },
+      { melody: 440.0, bass: 174.61, chord: [174.61, 220.0, 261.63] },
+      { melody: 523.25 },
+      { melody: 587.33 },
+      { melody: 392.0 },
+    ],
+  },
+  shop: {
+    tempoMs: 280,
+    melodyWave: 'triangle',
+    steps: [
+      { melody: 659.25, bass: 130.81, chord: [261.63, 329.63, 392.0] },
+      { melody: 783.99, hihat: true },
+      { melody: 880.0 },
+      { melody: 783.99, hihat: true },
+      { melody: 659.25, bass: 196.0, chord: [196.0, 246.94, 293.66] },
+      { melody: 587.33, hihat: true },
+      { melody: 523.25 },
+      { hihat: true },
     ],
   },
 };

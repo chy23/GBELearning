@@ -43,6 +43,10 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
         role: '領域大魔王、寬銀幕戰鬥場景、冒險寵物與奇幻坐騎 2D 精繪',
       },
       {
+        name: 'Google Lyria 3.5',
+        role: '五大遊戲場景原創管弦與奇幻配樂（大廳、戰鬥、魔界、小島、商店）',
+      },
+      {
         name: 'Google Apps Script + Google Sheets',
         role: '班級雲端資料庫、自動同步存檔與雙語工作表後端',
       },
@@ -87,6 +91,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 ];
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
+  {
+    version: 'v1.11.1',
+    date: '2026-12-30',
+    headline: '全面實裝 Google Lyria 3.5 五大場景原創奇幻 RPG 配樂',
+    items: [
+      {
+        category: '優化',
+        title: '五大遊戲場景全面升級 Google Lyria 3.5 高音質原創配樂',
+        details:
+          '透過 Google Lyria 3.5 生成並實裝 5 首專屬場景原創 MP3 配樂：冒險大廳（bgm-lobby）、三領域戰鬥（bgm-battle）、魔界終極頭目戰（bgm-demon）、個人浮空小島（bgm-island）與綜合商店／寵物坐騎（bgm-shop），支援柔和淡入切換與教室一鍵靜音。',
+      },
+    ],
+  },
   {
     version: 'v1.11.0',
     date: '2026-12-30',

@@ -28,7 +28,7 @@ export const REGISTERED_ASSETS: Record<AssetCategory, readonly string[]> = {
   'gear-icons': [],
   island: ['isl_bg_meadow', 'isl_bg_beach', 'isl_bg_sky', 'isl_house_wood', 'isl_pet_bed'],
   /** 放入 public/assets/audio/<id>.mp3 並登記於此即自動以 Lyria 音檔取代合成配樂 */
-  audio: [],
+  audio: ['bgm-lobby', 'bgm-battle', 'bgm-demon', 'bgm-island', 'bgm-shop'],
 };
 
 const ASSET_SET: Record<AssetCategory, Set<string>> = {

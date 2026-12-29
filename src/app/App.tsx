@@ -157,6 +157,10 @@ export function App() {
     }
     if (screen.view === 'battle') {
       soundVfx.startBgm(screen.subject === 'demon' ? 'demon' : 'battle');
+    } else if (screen.view === 'island') {
+      soundVfx.startBgm('island');
+    } else if (screen.view === 'shop' || screen.view === 'backpack' || screen.view === 'pets' || screen.view === 'mounts') {
+      soundVfx.startBgm('shop');
     } else {
       soundVfx.startBgm('lobby');
     }
@@ -440,9 +444,20 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => {
-                    const next = soundVfx.toggleBgm(
-                      screen.view === 'battle' ? (screen.subject === 'demon' ? 'demon' : 'battle') : 'lobby',
-                    );
+                    const track =
+                      screen.view === 'battle'
+                        ? screen.subject === 'demon'
+                          ? 'demon'
+                          : 'battle'
+                        : screen.view === 'island'
+                          ? 'island'
+                          : screen.view === 'shop' ||
+                              screen.view === 'backpack' ||
+                              screen.view === 'pets' ||
+                              screen.view === 'mounts'
+                            ? 'shop'
+                            : 'lobby';
+                    const next = soundVfx.toggleBgm(track);
                     setBgmOn(next);
                   }}
                   className={`min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl border transition cursor-pointer ${
