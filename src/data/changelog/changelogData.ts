@@ -20,6 +20,25 @@ export interface ChangelogRelease {
  */
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.8.1',
+    date: '2026-12-29',
+    headline: '多軌和聲奇幻音效升級、Lyria MP3 音訊管線與版本號快捷檢視',
+    items: [
+      {
+        category: '優化',
+        title: '升級多軌和聲奇幻 RPG 背景配樂與立體打擊音效',
+        details:
+          '將單音合成器升級為含大三和弦、低音貝斯、輕鼓點節奏與低通濾波的多軌奇幻配樂，並於 AssetManifest 新增 audio 音訊管線，未來放入 Google Lyria MP3 即可自動淡入播放。',
+      },
+      {
+        category: '優化',
+        title: '學生端點擊頂部版本號即可查看所有版本更新項目',
+        details:
+          '將學生端頂部列的版本號改為獨立互動按鈕，無論在大廳、商店、寵物小屋或戰鬥準備頁點擊版本號皆可立即開啟精簡版更新項目清單。',
+      },
+    ],
+  },
+  {
     version: 'v1.8.0',
     date: '2026-12-29',
     headline: '256+ 連續調色盤、寵物坐騎聯手出戰與更新紀錄系統',

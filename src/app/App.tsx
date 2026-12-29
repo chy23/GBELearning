@@ -189,29 +189,42 @@ export function App() {
 
       <header className="sticky top-0 z-10 bg-white/92 backdrop-blur-md border-b-2 border-blue-100 shadow-xs print:hidden">
         <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setScreen({ view: 'lobby' })}
-            className="flex items-center gap-3 text-left cursor-pointer group"
-          >
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 border-b-4 border-blue-800 text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition">
+          <div className="flex items-center gap-3 text-left">
+            <button
+              type="button"
+              onClick={() => setScreen({ view: 'lobby' })}
+              className="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 border-b-4 border-blue-800 text-white flex items-center justify-center shadow-sm hover:scale-105 transition cursor-pointer shrink-0"
+              aria-label="回到冒險大廳"
+            >
               <Sparkles className="w-5 h-5" />
-            </div>
+            </button>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="font-display text-lg font-extrabold text-slate-900 tracking-tight">
+                <button
+                  type="button"
+                  onClick={() => setScreen({ view: 'lobby' })}
+                  className="font-display text-lg font-extrabold text-slate-900 tracking-tight hover:text-blue-700 transition cursor-pointer"
+                >
                   GBELearning 冒險島
-                </h1>
-                <span className="font-mono text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setShowChangelog(true);
+                  }}
+                  title="點擊查看各版本更新項目"
+                  className="font-mono text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-blue-100 hover:bg-blue-200 text-blue-700 border border-blue-200 transition cursor-pointer"
+                >
                   {CURRENT_APP_VERSION}
-                </span>
+                </button>
               </div>
               <p className="text-xs font-semibold text-slate-500">
                 {user.displayName}
                 {user.seatNo ? `（${user.seatNo} 號）` : ''}・{scholarTitle.title} Lv.{progress.level}
               </p>
             </div>
-          </button>
+          </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
             <div

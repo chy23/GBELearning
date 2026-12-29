@@ -1,3 +1,5 @@
+import { getAssetUrl } from '@data/assets/assetManifest';
+
 export const SOUND_VFX_MODULE_ID = 'sound-vfx' as const;
 
 const MUTE_KEY = 'gbe_sound_muted_v1';
@@ -5,24 +7,86 @@ const BGM_KEY = 'gbe_bgm_enabled_v1';
 
 export type BgmTrack = 'lobby' | 'battle' | 'demon';
 
-const BGM_MELODIES: Record<BgmTrack, { tempoMs: number; wave: OscillatorType; notes: number[] }> = {
-  // 溫暖輕快的五聲音階冒險島旋律
+interface SynthStep {
+  melody?: number;
+  bass?: number;
+  chord?: number[];
+  kick?: boolean;
+  hihat?: boolean;
+}
+
+/**
+ * 多軌和聲奇幻 RPG 配樂編曲（當 Lyria MP3 尚未放進 public/assets/audio/ 時自動播放）：
+ * - lobby：溫暖奇幻豎琴＋長笛五聲音階＋輕柔大三和弦
+ * - battle：熱血 RPG 勇者進行曲＋低音貝斯＋輕鼓點節奏
+ * - demon：深沉魔界管風琴和弦＋緊湊心跳底鼓＋懸疑半音旋律
+ */
+const POLYPHONIC_TRACKS: Record<BgmTrack, { tempoMs: number; melodyWave: OscillatorType; steps: SynthStep[] }> = {
   lobby: {
-    tempoMs: 420,
-    wave: 'triangle',
-    notes: [523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 0, 440, 523.25, 587.33, 659.25, 587.33, 523.25, 392, 0],
+    tempoMs: 360,
+    melodyWave: 'triangle',
+    steps: [
+      { melody: 523.25, bass: 130.81, chord: [261.63, 329.63, 392.0] },
+      { melody: 659.25 },
+      { melody: 783.99, hihat: true },
+      { melody: 659.25 },
+      { melody: 587.33, bass: 146.83, chord: [293.66, 349.23, 440.0] },
+      { melody: 659.25 },
+      { melody: 523.25, hihat: true },
+      { melody: 440.0 },
+      { melody: 392.0, bass: 196.0, chord: [196.0, 246.94, 293.66] },
+      { melody: 440.0 },
+      { melody: 523.25, hihat: true },
+      { melody: 587.33 },
+      { melody: 659.25, bass: 130.81, chord: [261.63, 329.63, 392.0] },
+      { melody: 587.33 },
+      { melody: 523.25, hihat: true },
+      {},
+    ],
   },
-  // 明快有節奏的 RPG 回合戰鬥旋律
   battle: {
-    tempoMs: 260,
-    wave: 'square',
-    notes: [440, 440, 523.25, 587.33, 659.25, 587.33, 523.25, 493.88, 440, 523.25, 659.25, 783.99, 659.25, 523.25, 587.33, 0],
+    tempoMs: 220,
+    melodyWave: 'triangle',
+    steps: [
+      { melody: 440.0, bass: 110.0, chord: [220.0, 261.63, 329.63], kick: true },
+      { hihat: true },
+      { melody: 523.25, bass: 110.0 },
+      { melody: 587.33, hihat: true },
+      { melody: 659.25, bass: 146.83, chord: [293.66, 349.23, 440.0], kick: true },
+      { melody: 587.33, hihat: true },
+      { melody: 523.25, bass: 146.83 },
+      { melody: 493.88, hihat: true },
+      { melody: 440.0, bass: 130.81, chord: [261.63, 329.63, 392.0], kick: true },
+      { melody: 523.25, hihat: true },
+      { melody: 659.25, bass: 130.81 },
+      { melody: 783.99, hihat: true },
+      { melody: 659.25, bass: 164.81, chord: [164.81, 246.94, 329.63], kick: true },
+      { melody: 587.33, hihat: true },
+      { melody: 523.25, bass: 164.81 },
+      { hihat: true },
+    ],
   },
-  // 緊張神秘的魔界終極副本旋律
   demon: {
-    tempoMs: 240,
-    wave: 'sawtooth',
-    notes: [220, 261.63, 246.94, 220, 329.63, 311.13, 293.66, 246.94, 220, 261.63, 329.63, 311.13, 293.66, 261.63, 246.94, 196],
+    tempoMs: 210,
+    melodyWave: 'sawtooth',
+    steps: [
+      { melody: 220.0, bass: 82.41, chord: [164.81, 196.0, 246.94], kick: true },
+      { hihat: true },
+      { melody: 261.63, bass: 82.41, kick: true },
+      { melody: 246.94, hihat: true },
+      { melody: 329.63, bass: 98.0, chord: [196.0, 233.08, 293.66], kick: true },
+      { melody: 311.13, hihat: true },
+      { melody: 293.66, bass: 98.0 },
+      { melody: 246.94, hihat: true },
+      { melody: 220.0, bass: 73.42, chord: [146.83, 174.61, 220.0], kick: true },
+      { melody: 261.63, hihat: true },
+      { melody: 329.63, bass: 73.42, kick: true },
+      { melody: 349.23, hihat: true },
+      { melody: 329.63, bass: 82.41, chord: [164.81, 207.65, 246.94], kick: true },
+      { melody: 293.66, hihat: true },
+      { melody: 246.94, bass: 82.41 },
+      { melody: 207.65, hihat: true },
+    ],
   },
 };
 
@@ -33,10 +97,10 @@ class SoundManager {
   private bgmTimer: number | null = null;
   private bgmTrack: BgmTrack | null = null;
   private bgmStep = 0;
+  private activeAudioEl: HTMLAudioElement | null = null;
 
   constructor() {
     this.muted = typeof window !== 'undefined' && localStorage.getItem(MUTE_KEY) === '1';
-    // 預設關閉 BGM（避免教室突發聲音），學生可一鍵開啟
     this.bgmEnabled = typeof window !== 'undefined' && localStorage.getItem(BGM_KEY) === '1';
   }
 
@@ -54,7 +118,7 @@ class SoundManager {
       localStorage.setItem(MUTE_KEY, this.muted ? '1' : '0');
     }
     if (this.muted) {
-      this.stopBgmTimerOnly();
+      this.stopBgmPlaybackOnly();
     } else if (this.bgmEnabled && this.bgmTrack) {
       this.startBgm(this.bgmTrack);
     }
@@ -69,29 +133,89 @@ class SoundManager {
     if (this.bgmEnabled && !this.muted) {
       this.startBgm(this.bgmTrack ?? preferredTrack);
     } else {
-      this.stopBgmTimerOnly();
+      this.stopBgmPlaybackOnly();
     }
     return this.bgmEnabled;
   }
 
+  /**
+   * 場景音樂播放：
+   * 1. 若 AssetManifest 已登記 Google Lyria MP3（bgm-lobby / bgm-battle / bgm-demon），優先淡入播放真實 MP3。
+   * 2. 若尚未生成 MP3，自動無縫使用多軌和聲奇幻 RPG 合成器演奏。
+   */
   startBgm(track: BgmTrack): void {
-    this.bgmTrack = track;
-    if (this.muted || !this.bgmEnabled || typeof window === 'undefined') {
-      this.stopBgmTimerOnly();
+    if (this.bgmTrack === track && (this.bgmTimer !== null || this.activeAudioEl !== null)) {
       return;
     }
-    this.stopBgmTimerOnly();
+    this.bgmTrack = track;
+    this.stopBgmPlaybackOnly();
+    if (this.muted || !this.bgmEnabled || typeof window === 'undefined') return;
+
+    const mp3Url = getAssetUrl('audio', `bgm-${track}`);
+    if (mp3Url) {
+      const audio = new Audio(mp3Url);
+      audio.loop = true;
+      audio.volume = 0.01;
+      this.activeAudioEl = audio;
+      void audio
+        .play()
+        .then(() => {
+          // 柔和淡入
+          const fade = window.setInterval(() => {
+            if (!this.activeAudioEl || this.activeAudioEl !== audio) {
+              window.clearInterval(fade);
+              return;
+            }
+            audio.volume = Math.min(0.32, audio.volume + 0.03);
+            if (audio.volume >= 0.32) window.clearInterval(fade);
+          }, 80);
+        })
+        .catch(() => {
+          this.activeAudioEl = null;
+          this.startPolyphonicSynth(track);
+        });
+      return;
+    }
+
+    this.startPolyphonicSynth(track);
+  }
+
+  private startPolyphonicSynth(track: BgmTrack): void {
+    if (typeof window === 'undefined') return;
     this.bgmStep = 0;
-    const config = BGM_MELODIES[track];
+    const config = POLYPHONIC_TRACKS[track];
     const tick = () => {
       if (this.muted || !this.bgmEnabled) {
-        this.stopBgmTimerOnly();
+        this.stopBgmPlaybackOnly();
         return;
       }
-      const freq = config.notes[this.bgmStep % config.notes.length];
+      const step = config.steps[this.bgmStep % config.steps.length];
       this.bgmStep += 1;
-      if (freq > 0) {
-        this.playTone(freq, (config.tempoMs / 1000) * 0.75, config.wave, 0, 0.028);
+      const beatSec = config.tempoMs / 1000;
+
+      if (step.chord) {
+        for (const f of step.chord) {
+          this.playFilteredTone(f, beatSec * 2.6, 'sine', 0, 0.014, 900);
+        }
+      }
+      if (step.bass) {
+        this.playFilteredTone(step.bass, beatSec * 1.4, 'triangle', 0, 0.042, 420);
+      }
+      if (step.melody) {
+        this.playFilteredTone(
+          step.melody,
+          beatSec * 0.92,
+          config.melodyWave,
+          0,
+          track === 'demon' ? 0.026 : 0.036,
+          track === 'demon' ? 1200 : 2400,
+        );
+      }
+      if (step.kick) {
+        this.playKick();
+      }
+      if (step.hihat) {
+        this.playHihat();
       }
     };
     tick();
@@ -100,13 +224,18 @@ class SoundManager {
 
   stopBgm(): void {
     this.bgmTrack = null;
-    this.stopBgmTimerOnly();
+    this.stopBgmPlaybackOnly();
   }
 
-  private stopBgmTimerOnly(): void {
+  private stopBgmPlaybackOnly(): void {
     if (this.bgmTimer !== null && typeof window !== 'undefined') {
       window.clearInterval(this.bgmTimer);
       this.bgmTimer = null;
+    }
+    if (this.activeAudioEl) {
+      this.activeAudioEl.pause();
+      this.activeAudioEl.src = '';
+      this.activeAudioEl = null;
     }
   }
 
@@ -122,107 +251,146 @@ class SoundManager {
     return this.ctx;
   }
 
-  private playTone(
+  private playFilteredTone(
     freq: number,
     durationSec: number,
     type: OscillatorType,
     startOffset = 0,
-    gainValue = 0.11,
+    gainValue = 0.1,
+    cutoffHz = 2800,
     slideToFreq?: number,
   ) {
     const ctx = this.getContext();
     if (!ctx) return;
     const now = ctx.currentTime + startOffset;
     const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
     const gain = ctx.createGain();
+
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
     if (slideToFreq) {
       osc.frequency.exponentialRampToValueAtTime(slideToFreq, now + durationSec);
     }
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(gainValue, now + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
-    osc.connect(gain);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(cutoffHz, now);
+
+    gain.gain.setValueAtTime(0.0008, now);
+    gain.gain.linearRampToValueAtTime(gainValue, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
+
+    osc.connect(filter);
+    filter.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + durationSec + 0.01);
+    osc.stop(now + durationSec + 0.015);
   }
 
-  /** 圓潤按鈕點擊音 */
+  private playKick(): void {
+    this.playFilteredTone(135, 0.12, 'sine', 0, 0.06, 300, 42);
+  }
+
+  private playHihat(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const bufferSize = Math.floor(ctx.sampleRate * 0.035);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.setValueAtTime(6500, ctx.currentTime);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.018, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + 0.035);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start();
+  }
+
+  /** 圓潤木琴點擊音 */
   playClick(): void {
-    this.playTone(620, 0.055, 'sine', 0, 0.07, 760);
+    this.playFilteredTone(660, 0.06, 'sine', 0, 0.065, 2600, 880);
   }
 
-  /** 答對攻擊音效 */
+  /** 答對施法＋劍擊和弦 */
   playCorrect(): void {
-    this.playTone(523.25, 0.11, 'triangle', 0, 0.12);
-    this.playTone(659.25, 0.15, 'triangle', 0.07, 0.13);
-    this.playTone(783.99, 0.18, 'sine', 0.13, 0.09);
+    this.playFilteredTone(523.25, 0.14, 'triangle', 0, 0.11, 3000);
+    this.playFilteredTone(659.25, 0.16, 'triangle', 0.06, 0.12, 3200);
+    this.playFilteredTone(783.99, 0.22, 'sine', 0.12, 0.1, 3600);
+    this.playFilteredTone(1046.5, 0.22, 'sine', 0.15, 0.06, 4000);
   }
 
-  /** 連擊暴擊音效 */
+  /** 3 連擊星光必殺暴擊音 */
   playCrit(): void {
-    this.playTone(523.25, 0.09, 'square', 0, 0.08);
-    this.playTone(659.25, 0.09, 'square', 0.06, 0.08);
-    this.playTone(783.99, 0.12, 'square', 0.12, 0.09);
-    this.playTone(1046.5, 0.24, 'triangle', 0.18, 0.13);
-    this.playTone(1318.5, 0.22, 'sine', 0.22, 0.08);
+    this.playKick();
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
+      this.playFilteredTone(f, 0.22, idx % 2 === 0 ? 'triangle' : 'sine', idx * 0.05, 0.1, 4200);
+    });
   }
 
-  /** 答錯反擊音效 */
+  /** 迷霧反噬低沉衝擊音 */
   playWrong(): void {
-    this.playTone(240, 0.16, 'sawtooth', 0, 0.08, 175);
-    this.playTone(180, 0.24, 'sawtooth', 0.11, 0.08, 130);
+    this.playKick();
+    this.playFilteredTone(220, 0.18, 'sawtooth', 0, 0.065, 700, 145);
+    this.playFilteredTone(165, 0.26, 'triangle', 0.1, 0.075, 600, 110);
   }
 
-  /** 戰鬥勝利號角 */
+  /** 淨化勝利管弦號角 */
   playVictory(): void {
-    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
-      this.playTone(f, idx === 3 ? 0.36 : 0.15, 'triangle', idx * 0.095, 0.12);
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((f, idx) => {
+      this.playFilteredTone(f, idx === 3 ? 0.5 : 0.16, 'triangle', idx * 0.095, 0.11, 3500);
     });
-    this.playTone(523.25, 0.34, 'sine', 0.285, 0.07);
-    this.playTone(783.99, 0.34, 'sine', 0.285, 0.07);
+    // 尾音大三和弦
+    [523.25, 659.25, 783.99].forEach((f) => {
+      this.playFilteredTone(f, 0.52, 'sine', 0.285, 0.055, 2400);
+    });
   }
 
-  /** 戰鬥失敗撤退音 */
+  /** 情報撤退柔和下行音 */
   playDefeat(): void {
-    [392, 349.23, 311.13, 261.63].forEach((f, idx) => {
-      this.playTone(f, 0.2, 'triangle', idx * 0.13, 0.09);
+    [392.0, 349.23, 329.63, 261.63].forEach((f, idx) => {
+      this.playFilteredTone(f, 0.24, 'triangle', idx * 0.12, 0.08, 1600);
     });
   }
 
-  /** 金幣購買叮噹音 */
+  /** 星光碎片購買清脆雙叮噹 */
   playCoin(): void {
-    this.playTone(987.77, 0.09, 'sine', 0, 0.1);
-    this.playTone(1318.51, 0.22, 'sine', 0.075, 0.11);
+    this.playFilteredTone(987.77, 0.1, 'sine', 0, 0.09, 4500);
+    this.playFilteredTone(1318.51, 0.28, 'sine', 0.07, 0.1, 4800);
   }
 
-  /** 裝備穿戴音 */
+  /** 裝備鏗鏘穿戴音 */
   playEquip(): void {
-    this.playTone(392, 0.08, 'triangle', 0, 0.1, 587.33);
-    this.playTone(783.99, 0.14, 'triangle', 0.07, 0.1);
+    this.playFilteredTone(392.0, 0.09, 'triangle', 0, 0.09, 2600, 587.33);
+    this.playFilteredTone(783.99, 0.18, 'sine', 0.07, 0.09, 3400);
   }
 
-  /** 稀有掉寶星光琶音 */
+  /** 稀有掉寶豎琴星光琶音 */
   playLoot(): void {
-    [587.33, 739.99, 880, 1174.66, 1479.98].forEach((f, idx) => {
-      this.playTone(f, 0.18, 'sine', idx * 0.065, 0.1);
+    [587.33, 739.99, 880.0, 1174.66, 1479.98, 1760.0].forEach((f, idx) => {
+      this.playFilteredTone(f, 0.24, 'sine', idx * 0.055, 0.085, 5000);
     });
   }
 
-  /** 寵物餵食／開心升級音 */
+  /** 寵物餵食／升級愉悅彈跳音 */
   playPetHappy(): void {
-    this.playTone(587.33, 0.09, 'sine', 0, 0.1, 783.99);
-    this.playTone(783.99, 0.11, 'sine', 0.08, 0.1, 1046.5);
-    this.playTone(1046.5, 0.18, 'triangle', 0.16, 0.1);
+    this.playFilteredTone(587.33, 0.1, 'sine', 0, 0.09, 3400, 783.99);
+    this.playFilteredTone(783.99, 0.12, 'sine', 0.08, 0.095, 3600, 1046.5);
+    this.playFilteredTone(1046.5, 0.22, 'triangle', 0.16, 0.09, 3800);
   }
 
   /** 坐騎召喚疾風升調音 */
   playMountSummon(): void {
-    this.playTone(293.66, 0.14, 'triangle', 0, 0.1, 440);
-    this.playTone(440, 0.16, 'triangle', 0.1, 0.11, 659.25);
-    this.playTone(880, 0.24, 'sine', 0.2, 0.11);
+    this.playKick();
+    this.playFilteredTone(293.66, 0.16, 'triangle', 0, 0.09, 2400, 440);
+    this.playFilteredTone(440.0, 0.18, 'triangle', 0.1, 0.1, 3000, 659.25);
+    this.playFilteredTone(880.0, 0.28, 'sine', 0.2, 0.095, 4000);
   }
 }
 

@@ -15,7 +15,8 @@ export type AssetCategory =
   | 'mounts'
   | 'hero-classes'
   | 'gear-icons'
-  | 'island';
+  | 'island'
+  | 'audio';
 
 export const REGISTERED_ASSETS: Record<AssetCategory, readonly string[]> = {
   monsters: ['mon-ink-golem', 'mon-geo-bot', 'mon-time-guard', 'mon-chaos-lord'],
@@ -26,6 +27,8 @@ export const REGISTERED_ASSETS: Record<AssetCategory, readonly string[]> = {
   'hero-classes': [],
   'gear-icons': [],
   island: [],
+  /** 放入 public/assets/audio/<id>.mp3 並登記於此即自動以 Lyria 音檔取代合成配樂 */
+  audio: [],
 };
 
 const ASSET_SET: Record<AssetCategory, Set<string>> = {
@@ -37,6 +40,7 @@ const ASSET_SET: Record<AssetCategory, Set<string>> = {
   'hero-classes': new Set(REGISTERED_ASSETS['hero-classes']),
   'gear-icons': new Set(REGISTERED_ASSETS['gear-icons']),
   island: new Set(REGISTERED_ASSETS.island),
+  audio: new Set(REGISTERED_ASSETS.audio),
 };
 
 export function hasCustomAsset(category: AssetCategory, id: string): boolean {
@@ -50,5 +54,6 @@ export function hasCustomAsset(category: AssetCategory, id: string): boolean {
 export function getAssetUrl(category: AssetCategory, id: string): string | null {
   if (!hasCustomAsset(category, id)) return null;
   const base = (import.meta.env.BASE_URL || './').replace(/\/?$/, '/');
-  return `${base}assets/${category}/${id}.png`;
+  const ext = category === 'audio' ? 'mp3' : 'png';
+  return `${base}assets/${category}/${id}.${ext}`;
 }
