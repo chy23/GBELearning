@@ -12,6 +12,12 @@ import {
 } from '@modules/question-bank';
 import { soundVfx } from '@modules/sound-vfx';
 import {
+  getNpcLine,
+  getStageIntroLine,
+  LeafyNpcBubble,
+} from '@modules/narrative';
+import type { LeafyDialogueLine } from '@modules/narrative';
+import {
   acknowledgeExplanation,
   applyRewardsAndWrongBook,
   calculateBattleRewards,
@@ -29,6 +35,7 @@ import {
   Trophy,
   Send,
   BookOpenCheck,
+  Search,
 } from 'lucide-react';
 
 interface BattleViewProps {
@@ -41,7 +48,10 @@ interface BattleViewProps {
 }
 
 function getModeLabel(mode: BattleMode): string {
-  return mode === 'demon' ? '魔界（全科混戰）' : getSubjectLabel(mode);
+  if (mode === 'demon') return '迷霧之塔（魔界混戰）';
+  if (mode === 'mandarin') return '文字迷宮・國語';
+  if (mode === 'math') return '計算峽谷・數學';
+  return '時空群島・社會';
 }
 
 export function BattleView({ subject, isReviewMode, user, token, progress, onExit }: BattleViewProps) {
@@ -50,6 +60,14 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
   const [shortInput, setShortInput] = useState('');
   const [cue, setCue] = useState<BattleVisualCue | null>(null);
   const [savedRewards, setSavedRewards] = useState<BattleRewards | null>(null);
+  const [wrongStreak, setWrongStreak] = useState(0);
+  const [magnifierLeft, setMagnifierLeft] = useState(1);
+  const [eliminatedOpt, setEliminatedOpt] = useState<string | null>(null);
+  const [leafyLine, setLeafyLine] = useState<LeafyDialogueLine>(() => ({
+    id: `intro-${subject}`,
+    text: getStageIntroLine(subject, Math.max(1, progress.floors?.[subject] ?? 1), isReviewMode),
+    mood: isReviewMode ? 'battle' : 'glow',
+  }));
 
   const questionStartRef = useRef<number>(Date.now());
   const settledRef = useRef(false);
@@ -98,8 +116,10 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
     if (battle.status === 'victory') {
       soundVfx.playVictory();
       setCue({ id: Date.now(), type: 'victory' });
+      setLeafyLine(getNpcLine('victory_clear'));
     } else {
       soundVfx.playDefeat();
+      setLeafyLine(getNpcLine('defeat_retreat'));
     }
 
     const todayKey = `${new Date().toISOString().slice(0, 10)}_${subject}`;
@@ -163,9 +183,16 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
     const next = submitBattleAnswer(battle, user.userId, answerText, elapsedSec);
     setBattle(next);
     setShortInput('');
+    setEliminatedOpt(null);
     questionStartRef.current = Date.now();
 
     if (next.lastOutcome?.isCorrect) {
+      setWrongStreak(0);
+      if (next.combo > 0 && next.combo % 3 === 0) {
+        setLeafyLine(getNpcLine('combo_3'));
+      } else {
+        setLeafyLine(getNpcLine('single_correct'));
+      }
       if (next.lastOutcome.isCrit) {
         soundVfx.playCrit();
         setCue({ id: Date.now(), type: 'hero_crit', damage: next.lastOutcome.damageDealt });
@@ -174,9 +201,23 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
         setCue({ id: Date.now(), type: 'hero_attack', damage: next.lastOutcome.damageDealt });
       }
     } else {
+      const nextWrong = wrongStreak + 1;
+      setWrongStreak(nextWrong);
+      setLeafyLine(getNpcLine(nextWrong >= 2 ? 'wrong_streak_comfort' : 'single_wrong'));
       soundVfx.playWrong();
       setCue({ id: Date.now(), type: 'monster_attack', damage: next.lastOutcome?.damageTaken ?? 0 });
     }
+  }
+
+  function handleUseMagnifier() {
+    if (!currentQuestion || currentQuestion.type !== 'choice' || magnifierLeft <= 0 || eliminatedOpt) return;
+    const wrongOptions = currentQuestion.options.filter((opt) => opt !== currentQuestion.answer);
+    if (wrongOptions.length === 0) return;
+    const picked = wrongOptions[Math.floor(Math.random() * wrongOptions.length)];
+    setEliminatedOpt(picked);
+    setMagnifierLeft((n) => n - 1);
+    soundVfx.playLoot();
+    setLeafyLine(getNpcLine('magnifier_used'));
   }
 
   function handleNextAfterExplanation() {
@@ -274,6 +315,9 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
         cue={cue}
       />
 
+      {/* 引路人夥伴：葉芽即時對話氣泡 */}
+      <LeafyNpcBubble line={leafyLine} compact />
+
       {/* 答題區 / 錯題解析區 / 結算區 */}
       {battle.status === 'answering' && currentQuestion && (
         <div className="clay-card p-6 space-y-5">
@@ -328,20 +372,41 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
           )}
 
           {currentQuestion.type === 'choice' && (
-            <div className="grid sm:grid-cols-2 gap-3.5">
-              {currentQuestion.options.map((opt, idx) => (
+            <div className="space-y-3">
+              <div className="flex justify-end">
                 <button
-                  key={opt}
                   type="button"
-                  onClick={() => handleAnswer(opt)}
-                  className="clay-btn text-left px-4 py-4 min-h-[56px] rounded-2xl border-2 border-blue-200 border-b-blue-300 bg-white hover:border-blue-500 hover:bg-blue-50/70 font-bold text-slate-800 flex items-start gap-3"
+                  disabled={magnifierLeft <= 0 || eliminatedOpt !== null}
+                  onClick={handleUseMagnifier}
+                  className="clay-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-100 border-2 border-amber-300 border-b-amber-500 text-amber-900 text-xs font-extrabold disabled:opacity-45 disabled:cursor-not-allowed"
                 >
-                  <span className="shrink-0 w-7 h-7 rounded-xl bg-blue-100 text-blue-700 font-display text-xs font-extrabold flex items-center justify-center mt-0.5">
-                    {['A', 'B', 'C', 'D'][idx] ?? idx + 1}
-                  </span>
-                  <span className="leading-snug">{opt}</span>
+                  <Search className="w-3.5 h-3.5" />
+                  破霧放大鏡（排除 1 個錯誤選項・剩餘 {magnifierLeft}）
                 </button>
-              ))}
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3.5">
+                {currentQuestion.options.map((opt, idx) => {
+                  const isEliminated = eliminatedOpt === opt;
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      disabled={isEliminated}
+                      onClick={() => handleAnswer(opt)}
+                      className={`clay-btn text-left px-4 py-4 min-h-[56px] rounded-2xl border-2 font-bold flex items-start gap-3 ${
+                        isEliminated
+                          ? 'border-slate-200 bg-slate-100 text-slate-400 line-through opacity-55 cursor-not-allowed'
+                          : 'border-blue-200 border-b-blue-300 bg-white hover:border-blue-500 hover:bg-blue-50/70 text-slate-800'
+                      }`}
+                    >
+                      <span className="shrink-0 w-7 h-7 rounded-xl bg-blue-100 text-blue-700 font-display text-xs font-extrabold flex items-center justify-center mt-0.5">
+                        {['A', 'B', 'C', 'D'][idx] ?? idx + 1}
+                      </span>
+                      <span className="leading-snug">{opt}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -373,15 +438,15 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
         </div>
       )}
 
-      {/* 答錯強制顯示錯題說明 */}
+      {/* 答錯強制顯示弱點解析（迷霧反噬） */}
       {battle.status === 'showing_explanation' && battle.lastOutcome && (
         <div className="clay-card border-rose-300 p-6 space-y-4">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-2 text-rose-700 font-extrabold text-base">
-              <ShieldAlert className="w-5 h-5" /> 答錯了！受到 {battle.lastOutcome.damageTaken} 點反擊
+              <ShieldAlert className="w-5 h-5" /> 觸發迷霧反噬！受到 {battle.lastOutcome.damageTaken} 點干擾
             </span>
             <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700">
-              已自動記錄至錯題本
+              已收錄至「弱點解析」
             </span>
           </div>
 
@@ -400,7 +465,7 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
 
           <div className="rounded-2xl bg-amber-50 border-2 border-amber-200 p-4 text-sm text-amber-950 leading-relaxed">
             <div className="font-extrabold text-amber-800 mb-1 flex items-center gap-1.5">
-              <BookOpenCheck className="w-4 h-4" /> 錯題說明（請先看懂再繼續）
+              <BookOpenCheck className="w-4 h-4" /> 弱點解析（看穿魔物偽裝，下次造成雙倍傷害）
             </div>
             {battle.lastOutcome.question.explanation}
           </div>
@@ -410,42 +475,44 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
             onClick={handleNextAfterExplanation}
             className="clay-btn w-full py-3.5 rounded-2xl bg-slate-900 border-slate-950 text-white font-extrabold"
           >
-            我看懂了，繼續下一回合
+            我看穿弱點了，繼續破霧反擊
           </button>
         </div>
       )}
 
-      {/* 戰鬥結算 */}
+      {/* 戰鬥結算（禁止 GAME OVER，戰敗包裝為「情報撤退」） */}
       {(battle.status === 'victory' || battle.status === 'defeat') && savedRewards && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center shadow-md space-y-5">
+        <div className="clay-card p-8 text-center space-y-5">
           <div
             className={`w-16 h-16 rounded-3xl mx-auto flex items-center justify-center ${
-              battle.status === 'victory' ? 'bg-amber-100 text-amber-600' : 'bg-slate-100 text-slate-500'
+              battle.status === 'victory' ? 'bg-amber-100 text-amber-600' : 'bg-sky-100 text-sky-600'
             }`}
           >
             <Trophy className="w-9 h-9" />
           </div>
           <div>
-            <h3 className="text-2xl font-extrabold text-slate-800">
-              {battle.status === 'victory' ? '挑戰成功！打敗怪物了！' : '差一點點！整理錯題再戰一次！'}
+            <h3 className="font-display text-2xl font-extrabold text-slate-900">
+              {battle.status === 'victory'
+                ? '淨化成功！遺忘之霧散開了！'
+                : '情報撤退！已記下魔物弱點，整備後再戰！'}
             </h3>
             <p className="text-sm text-slate-500 mt-1">
-              本場答對 {battle.logs.filter((l) => l.isCorrect).length} / {battle.logs.length} 題・最高連擊 {battle.maxCombo}・資料已自動同步至雲端
+              本場成功淨化 {battle.logs.filter((l) => l.isCorrect).length} / {battle.logs.length} 題・最高連擊 {battle.maxCombo}・冒險紀錄已自動同步至雲端
             </p>
           </div>
 
           <div className="grid grid-cols-3 gap-3 max-w-md mx-auto">
-            <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3">
-              <div className="text-xs text-amber-700 font-bold">獲得金幣</div>
-              <div className="text-xl font-extrabold text-amber-800">+{savedRewards.coinsEarned}</div>
+            <div className="rounded-2xl bg-amber-50 border-2 border-amber-200 p-3">
+              <div className="text-xs text-amber-700 font-bold">星光碎片</div>
+              <div className="font-display text-xl font-extrabold text-amber-800">+{savedRewards.coinsEarned}</div>
             </div>
-            <div className="rounded-2xl bg-sky-50 border border-sky-200 p-3">
-              <div className="text-xs text-sky-700 font-bold">獲得經驗</div>
-              <div className="text-xl font-extrabold text-sky-800">+{savedRewards.expEarned}</div>
+            <div className="rounded-2xl bg-sky-50 border-2 border-sky-200 p-3">
+              <div className="text-xs text-sky-700 font-bold">智慧共鳴</div>
+              <div className="font-display text-xl font-extrabold text-sky-800">+{savedRewards.expEarned}</div>
             </div>
-            <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3">
+            <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-200 p-3">
               <div className="text-xs text-emerald-700 font-bold">領域徽章</div>
-              <div className="text-xl font-extrabold text-emerald-800">+{savedRewards.badgeEarned}</div>
+              <div className="font-display text-xl font-extrabold text-emerald-800">+{savedRewards.badgeEarned}</div>
             </div>
           </div>
 

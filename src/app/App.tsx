@@ -15,6 +15,17 @@ import {
 import { HERO_CLASSES } from '@data/catalogs/equipmentCatalog';
 import { getActivePet, PetPreview, PetStudioView } from '@modules/pet';
 import { getEquippedMount, MountPreview, MountStableView } from '@modules/mount';
+import {
+  computeTruthTreeProgress,
+  CONTINENT_LORE_CARDS,
+  getCurrentStoryChapter,
+  getNpcLine,
+  getScholarTitle,
+  LeafyNpcBubble,
+  LoreArchiveModal,
+  STORY_CHAPTERS,
+} from '@modules/narrative';
+import type { LeafyDialogueLine } from '@modules/narrative';
 import { WrongBookView } from '@modules/question-bank';
 import { soundVfx } from '@modules/sound-vfx';
 import { MODULE_REGISTRY } from '@modules/index';
@@ -57,22 +68,22 @@ type ActiveScreen =
 const SUBJECT_CARDS = [
   {
     id: 'mandarin' as const,
-    title: '國語挑戰・文墨秘境',
-    desc: '6上第 1～12 課：字音字形、成語、改錯字與課文文意',
+    title: '文字迷宮・文墨秘境',
+    desc: '國語 6上第 1～12 課：淨化無點史萊姆與鬼畫符妖精，找回課文字句光芒',
     color: 'from-rose-500 to-orange-400',
     icon: BookOpen,
   },
   {
     id: 'math' as const,
-    title: '數學挑戰・幾何要塞',
-    desc: '6上第 1～9 單元：因倍數、分數小數除法、比與速率、圓面積',
+    title: '計算峽谷・幾何要塞',
+    desc: '數學 6上第 1～9 單元：擊退漏算哥布林與度量衡幻影，奪回算式結晶',
     color: 'from-sky-500 to-indigo-500',
     icon: Calculator,
   },
   {
     id: 'social' as const,
-    title: '社會挑戰・時空群島',
-    desc: '6上第 1～4 單元：日治時期、民主社會、戰後經濟與臺灣進行式',
+    title: '時空群島・歷史港灣',
+    desc: '社會 6上第 1～4 單元：驅散古道迷霧，校準臺灣歷史與世界的時空羅盤',
     color: 'from-emerald-500 to-teal-500',
     icon: Globe2,
   },
@@ -87,6 +98,8 @@ export function App() {
   const [screen, setScreen] = useState<ActiveScreen>({ view: 'lobby' });
   const [muted, setMuted] = useState(() => soundVfx.isMuted());
   const [bgmOn, setBgmOn] = useState(() => soundVfx.isBgmEnabled());
+  const [showLoreArchive, setShowLoreArchive] = useState(false);
+  const [lobbyLeafy, setLobbyLeafy] = useState<LeafyDialogueLine>(() => getNpcLine('first_meet'));
 
   useEffect(() => {
     if (!user) return;
@@ -130,6 +143,10 @@ export function App() {
   const currentClassInfo = HERO_CLASSES[progress.heroClass ?? 'swordsman'];
   const activePet = getActivePet(progress);
   const equippedMount = getEquippedMount(progress);
+  const scholarTitle = getScholarTitle(progress.level);
+  const truthTree = computeTruthTreeProgress(progress);
+  const currentChapterObj = STORY_CHAPTERS[getCurrentStoryChapter(progress) - 1] ?? STORY_CHAPTERS[0];
+  const unlockedLoreCount = CONTINENT_LORE_CARDS.filter((c) => c.isUnlocked(progress)).length;
 
   return (
     <div className="min-h-screen student-bg">
@@ -184,13 +201,16 @@ export function App() {
               </div>
               <p className="text-xs font-semibold text-slate-500">
                 {user.displayName}
-                {user.seatNo ? `（${user.seatNo} 號）` : ''}・Lv.{progress.level}（EXP {progress.exp}/{progress.level * 100}）
+                {user.seatNo ? `（${user.seatNo} 號）` : ''}・{scholarTitle.title} Lv.{progress.level}
               </p>
             </div>
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-100 border-2 border-amber-300 text-amber-900 text-sm font-display font-extrabold shadow-xs">
+            <div
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-100 border-2 border-amber-300 text-amber-900 text-sm font-display font-extrabold shadow-xs"
+              title="星光碎片（可用於購買裝備、寵物與坐騎）"
+            >
               <Coins className="w-4 h-4 text-amber-600" />
               {progress.coins}
             </div>
@@ -247,7 +267,7 @@ export function App() {
               }}
               className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500 border-rose-700 text-white text-xs font-extrabold"
             >
-              <BookMarked className="w-3.5 h-3.5" /> 錯題 ({wrongCount})
+              <BookMarked className="w-3.5 h-3.5" /> 弱點解析 ({wrongCount})
             </button>
 
             <button
@@ -378,17 +398,22 @@ export function App() {
               </div>
               <div className="space-y-2.5 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 text-xs font-display font-extrabold bg-emerald-400/25 border border-emerald-300/50 text-emerald-100 px-3 py-0.5 rounded-full">
+                    {scholarTitle.title}
+                  </span>
                   <span className="inline-flex items-center gap-1 text-xs font-display font-extrabold bg-white/20 border border-white/30 px-3 py-0.5 rounded-full">
                     Lv.{progress.level} {currentClassInfo.name}
                   </span>
                   <span className="inline-flex items-center gap-1 text-xs font-display font-extrabold bg-amber-400 text-slate-900 px-3 py-0.5 rounded-full shadow-xs">
-                    <Sparkles className="w-3.5 h-3.5" /> 戰鬥力 CP {combatStats.combatPower}
+                    <Sparkles className="w-3.5 h-3.5" /> 戰力 CP {combatStats.combatPower}
                   </span>
                 </div>
-                <h2 className="font-display text-2xl font-extrabold tracking-tight">{user.displayName} 的冒險基地</h2>
+                <h2 className="font-display text-2xl font-extrabold tracking-tight">
+                  守望者・{user.displayName} 的冒險營地
+                </h2>
                 <div className="max-w-xs">
                   <div className="flex justify-between text-[11px] font-bold text-blue-100 mb-1">
-                    <span>經驗值 EXP</span>
+                    <span>智慧共鳴（{scholarTitle.nextHint}）</span>
                     <span>
                       {progress.exp} / {progress.level * 100}
                     </span>
@@ -432,10 +457,55 @@ export function App() {
             </div>
           </section>
 
+          {/* 遺忘之霧與真理之樹：引路人葉芽 + 守望者小隊進度 & 大陸傳說檔案 */}
+          <section className="grid lg:grid-cols-3 gap-4 items-stretch">
+            <div className="lg:col-span-2 flex items-center">
+              <LeafyNpcBubble
+                line={lobbyLeafy}
+                onNextLine={() => {
+                  soundVfx.playClick();
+                  const events = ['first_meet', 'replay_patrol', 'combo_3'] as const;
+                  const picked = events[Math.floor(Math.random() * events.length)];
+                  setLobbyLeafy(getNpcLine(picked));
+                }}
+              />
+            </div>
+
+            <div className="clay-card p-4 flex flex-col justify-between gap-3">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-extrabold">
+                  <span className="text-emerald-700">真理之樹・淨化光能</span>
+                  <span className="font-display text-blue-700">{truthTree.percent}%</span>
+                </div>
+                <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-blue-500 transition-all duration-500"
+                    style={{ width: `${truthTree.percent}%` }}
+                  />
+                </div>
+                <p className="text-[11px] font-bold text-slate-600">
+                  目前章節：{currentChapterObj.name}（{truthTree.clearedTotal}/{truthTree.targetTotal} 關）
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  soundVfx.playClick();
+                  setShowLoreArchive(true);
+                }}
+                className="clay-btn w-full py-2 rounded-xl bg-emerald-500 border-emerald-700 text-white text-xs font-extrabold"
+              >
+                翻閱大陸傳說檔案 ({unlockedLoreCount}/{CONTINENT_LORE_CARDS.length})
+              </button>
+            </div>
+          </section>
+
           <section>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <h2 className="text-lg font-extrabold text-slate-800">三大領域回合制挑戰（點選開始戰鬥）</h2>
-              <span className="text-xs text-slate-500">涵蓋是非題・選擇題・簡答題｜答錯強制解析並自動收錄錯題本</span>
+              <h2 className="font-display text-lg font-extrabold text-slate-800">
+                啟蒙大陸・三大知識領域（點選展開守護者巡邏）
+              </h2>
+              <span className="text-xs text-slate-500">涵蓋是非題・選擇題・簡答題｜觸發迷霧反噬自動收錄「弱點解析」</span>
             </div>
             <div className="grid md:grid-cols-3 gap-5">
               {SUBJECT_CARDS.map((card) => {
@@ -570,6 +640,9 @@ export function App() {
             </div>
           </section>
         </main>
+      )}
+      {showLoreArchive && (
+        <LoreArchiveModal progress={progress} onClose={() => setShowLoreArchive(false)} />
       )}
     </div>
   );

@@ -2,6 +2,7 @@ import type { AnswerLog, BattleMode, HeroClass, PlayerProgress, Question } from 
 import { checkQuestionAnswer } from '@modules/question-bank';
 import { computeCombatStats, getOwnedInventorySet, rollBattleLoot } from '@modules/economy-shop';
 import { getRarityLabel } from '@data/catalogs/equipmentCatalog';
+import { getThemedMonsterName } from '@modules/narrative';
 import type { BattleRewards, BattleState, MonsterProfile } from '../types';
 
 export const MIN_QUESTIONS_TO_CLEAR = 8;
@@ -64,7 +65,7 @@ export function getMonsterForSubject(subject: BattleMode, floor = 1): MonsterPro
   return {
     ...base,
     floor: safeFloor,
-    name: `第 ${safeFloor} 層・${base.name}`,
+    name: getThemedMonsterName(subject, safeFloor),
     maxHp: base.maxHp + (safeFloor - 1) * hpStep,
     attack: base.attack + (safeFloor - 1) * atkStep,
     defense: base.defense + Math.floor((safeFloor - 1) * defStep),
