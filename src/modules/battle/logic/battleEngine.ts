@@ -41,28 +41,33 @@ const BASE_MONSTERS: Record<BattleMode, Omit<MonsterProfile, 'floor'>> = {
     id: 'mon-chaos-lord',
     name: '混沌深淵魔王',
     subject: 'demon',
-    maxHp: 280,
-    attack: 28,
-    defense: 20,
+    maxHp: 1200,
+    attack: 56,
+    defense: 42,
     primaryColor: 0x7e22ce,
     accentColor: 0xef4444,
   },
 };
 
 /**
- * 依樓層計算怪物血量與屬性：每上升一層血量穩定大幅提升 (+50 HP / 層；魔界 +70 HP / 層)。
+ * 依樓層計算怪物血量與屬性：
+ * - 一般三科：每層 +50 HP、+2 ATK、+1.5 DEF（第 15 層最高 890 HP / 50 ATK / 35 DEF）
+ * - 魔界大魔王：起跳 1200 HP / 56 ATK / 42 DEF（高於三科第 15 層魔王），每層 +120 HP、+4 ATK、+2 DEF
  */
 export function getMonsterForSubject(subject: BattleMode, floor = 1): MonsterProfile {
   const safeFloor = Math.max(1, Math.floor(floor));
   const base = BASE_MONSTERS[subject];
-  const hpStep = subject === 'demon' ? 70 : 50;
+  const isDemon = subject === 'demon';
+  const hpStep = isDemon ? 120 : 50;
+  const atkStep = isDemon ? 4 : 2;
+  const defStep = isDemon ? 2 : 1.5;
   return {
     ...base,
     floor: safeFloor,
     name: `第 ${safeFloor} 層・${base.name}`,
     maxHp: base.maxHp + (safeFloor - 1) * hpStep,
-    attack: base.attack + (safeFloor - 1) * (subject === 'demon' ? 3 : 2),
-    defense: base.defense + Math.floor((safeFloor - 1) * 1.5),
+    attack: base.attack + (safeFloor - 1) * atkStep,
+    defense: base.defense + Math.floor((safeFloor - 1) * defStep),
   };
 }
 

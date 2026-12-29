@@ -20,6 +20,18 @@ describe('battle/logic/battleEngine', () => {
     expect(f3.maxHp).toBeGreaterThan(f2.maxHp);
   });
 
+  it('starts Demon Realm floor 1 strictly stronger than floor 15 of all normal subjects', () => {
+    const demonF1 = getMonsterForSubject('demon', 1);
+    const demonF2 = getMonsterForSubject('demon', 2);
+    for (const subject of ['mandarin', 'math', 'social'] as const) {
+      const normalF15 = getMonsterForSubject(subject, 15);
+      expect(demonF1.maxHp).toBeGreaterThan(normalF15.maxHp);
+      expect(demonF1.attack).toBeGreaterThan(normalF15.attack);
+      expect(demonF1.defense).toBeGreaterThan(normalF15.defense);
+    }
+    expect(demonF2.maxHp).toBeGreaterThan(demonF1.maxHp);
+  });
+
   it('requires BOTH monster defeated AND at least 8 questions answered to win', () => {
     const progress = createDefaultProgress('stu-1');
     progress.level = 20; // high attack so monster dies well before 8 questions
