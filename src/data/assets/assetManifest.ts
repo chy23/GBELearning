@@ -21,12 +21,12 @@ export type AssetCategory =
 export const REGISTERED_ASSETS: Record<AssetCategory, readonly string[]> = {
   monsters: ['mon-ink-golem', 'mon-geo-bot', 'mon-time-guard', 'mon-chaos-lord'],
   backgrounds: ['bg-mandarin', 'bg-math', 'bg-social', 'bg-demon'],
-  pets: ['pet_shiba'],
+  pets: ['pet_shiba', 'pet_owl', 'pet_fox', 'pet_slime', 'pet_dragon', 'pet_phoenix'],
   'pet-cosmetics': [],
-  mounts: ['mnt_corgi', 'mnt_cloud', 'mnt_deer'],
+  mounts: ['mnt_corgi', 'mnt_cloud', 'mnt_deer', 'mnt_griffin', 'mnt_pegasus', 'mnt_mechadragon'],
   'hero-classes': [],
   'gear-icons': [],
-  island: [],
+  island: ['isl_bg_meadow', 'isl_bg_beach', 'isl_bg_sky'],
   /** 放入 public/assets/audio/<id>.mp3 並登記於此即自動以 Lyria 音檔取代合成配樂 */
   audio: [],
 };

@@ -88,6 +88,25 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.10.2',
+    date: '2026-12-30',
+    headline: '補齊全數 6 隻寵物、6 隻坐騎與 3 款小島主題 Nano Banana 精繪圖，並強化錯題本附圖顯示',
+    items: [
+      {
+        category: '美術',
+        title: '全數 6 隻寵物、6 隻坐騎與 3 款浮空小島主題升級為 Nano Banana 高畫質精繪圖',
+        details:
+          '完成第 2 批剩餘 5 隻寵物（文墨貓頭鷹、炎尾小靈狐、幾何水晶史萊姆、翡翠雲龍寶寶、星辰鳳凰雛鳥）、3 隻坐騎（星翼獅鷲、彩虹天馬、深淵星辰魔龍）與 3 款個人小島浮空景觀背景（草地島、海灘島、雲端島），透過 AssetManifest 自動上線。',
+      },
+      {
+        category: '題庫',
+        title: '錯題本（弱點解析）支援同步顯示題目附圖，配合社會／數學看圖題上線',
+        details:
+          '於 WrongBookView 補齊題目圖片（imageUrl）顯示；另於教師本機產出社會科 14 題與數學第 1 批 12 題精確 SVG 看圖題（採 Base64 WebP／SVG 內嵌，符合 Google 試算表單格上限，可於後台一鍵匯入）。',
+      },
+    ],
+  },
+  {
     version: 'v1.10.1',
     date: '2026-12-30',
     headline: '正式清除公開專案內建題庫，全站切換為 100% 私人 Google 試算表題庫模式',

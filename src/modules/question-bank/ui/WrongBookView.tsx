@@ -129,6 +129,14 @@ export function WrongBookView({ wrongBook, onStartReviewBattle, onBack }: WrongB
                   <MathRichText text={q.stem} enabled={q.subject === 'math'} />
                 </p>
 
+                {q.imageUrl && (
+                  <img
+                    src={q.imageUrl}
+                    alt="題目附圖"
+                    className="max-h-56 rounded-xl border border-slate-200 bg-white p-1 object-contain"
+                  />
+                )}
+
                 <div className="grid sm:grid-cols-2 gap-2 text-xs">
                   <div className="bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-rose-800">
                     <span className="font-bold">上次作答：</span>
