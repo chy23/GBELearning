@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Question, Subject, WrongBookEntry } from '@core/types';
 import { repository } from '@core/repository';
-import { SEED_QUESTIONS } from '@data/questions/sampleQuestions';
 import { MathRichText } from '@core/zhuyin/MathRichText';
 import { getQuestionTypeLabel, getSubjectLabel } from '../logic/questionSelector';
 import { BookMarked, Swords, CheckCircle2, ArrowLeft, AlertCircle } from 'lucide-react';
@@ -14,7 +13,7 @@ interface WrongBookViewProps {
 
 export function WrongBookView({ wrongBook, onStartReviewBattle, onBack }: WrongBookViewProps) {
   const [filter, setFilter] = useState<'all' | Subject>('all');
-  const [cloudQuestions, setCloudQuestions] = useState<Question[]>(SEED_QUESTIONS);
+  const [cloudQuestions, setCloudQuestions] = useState<Question[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -23,8 +22,7 @@ export function WrongBookView({ wrongBook, onStartReviewBattle, onBack }: WrongB
       repository.fetchQuestions('math'),
       repository.fetchQuestions('social'),
     ]).then(([m, ma, s]) => {
-      const merged = [...m, ...ma, ...s];
-      if (active && merged.length > 0) setCloudQuestions(merged);
+      if (active) setCloudQuestions([...m, ...ma, ...s]);
     });
     return () => {
       active = false;

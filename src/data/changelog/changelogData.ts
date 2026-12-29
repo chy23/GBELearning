@@ -88,6 +88,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.10.1',
+    date: '2026-12-30',
+    headline: '正式清除公開專案內建題庫，全站切換為 100% 私人 Google 試算表題庫模式',
+    items: [
+      {
+        category: '題庫',
+        title: '移除公開專案所有內建題庫資料，全面改由班級專屬 Google 試算表讀取',
+        details:
+          '徹底刪除 src/data/questions/ 內的三科抽題 JSON 與預置題目，確保公開 GitHub 儲存庫不含任何私人教材題庫；教師於後台「試算表題庫」一鍵匯入本機 JSON／CSV 檔後，全班學生即即時讀取雲端試算表作答。',
+      },
+    ],
+  },
+  {
     version: 'v1.10.0',
     date: '2026-12-29',
     headline: '新增「冒險背包」倉庫與商店／背包 ＋－ 批量買入賣出系統',
