@@ -27,6 +27,14 @@ export function AuthGate({ portal }: AuthGateProps) {
     attemptedQuickLogin.current = true;
 
     const cleanUrl = window.location.origin + window.location.pathname;
+
+    // 若個人小通知單帶有老師的 GAS 網址且目前尚未設定，先寫入並重新載入連線至老師試算表
+    if (creds.gasUrl && getConfiguredGasUrl() !== creds.gasUrl) {
+      localStorage.setItem(CUSTOM_GAS_URL_KEY, creds.gasUrl);
+      window.location.reload();
+      return;
+    }
+
     window.history.replaceState({}, document.title, cleanUrl);
 
     setAutoLoggingIn(true);

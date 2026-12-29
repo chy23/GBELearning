@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import type { StudentCreateInput } from '@core/repository';
 import { buildQuickLoginUrl } from '@modules/auth-account';
+import { getConfiguredGasUrl } from '@core/repository';
 import { Printer, X, ExternalLink } from 'lucide-react';
 
 interface StudentSlipsModalProps {
@@ -25,9 +26,10 @@ export function StudentSlipsModal({ students, siteUrl, onClose }: StudentSlipsMo
     let active = true;
     async function generate() {
       const results: SlipWithQr[] = [];
+      const activeGas = getConfiguredGasUrl();
       for (const s of students) {
         if (!s.username.trim() || !s.password.trim()) continue;
-        const loginUrl = buildQuickLoginUrl(siteUrl, s.username, s.password);
+        const loginUrl = buildQuickLoginUrl(siteUrl, s.username, s.password, activeGas);
         const qrDataUrl = await QRCode.toDataURL(loginUrl, { width: 150, margin: 1 });
         results.push({ ...s, loginUrl, qrDataUrl });
       }

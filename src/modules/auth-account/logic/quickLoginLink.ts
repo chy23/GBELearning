@@ -1,10 +1,12 @@
 /**
  * 個人小通知單快速登入連結編解碼工具（UTF-8 安全 Base64）。
+ * 支援選配附帶 GAS 試算表網址，讓學生在全新電腦掃碼時自動連線老師的試算表！
  */
 
 export interface QuickLoginCredentials {
   username: string;
   password: string;
+  gasUrl?: string;
 }
 
 function toBase64Url(text: string): string {
@@ -26,9 +28,18 @@ function fromBase64Url(encoded: string): string {
   return new TextDecoder().decode(bytes);
 }
 
-export function buildQuickLoginUrl(baseUrl: string, username: string, password: string): string {
+export function buildQuickLoginUrl(
+  baseUrl: string,
+  username: string,
+  password: string,
+  gasUrl?: string,
+): string {
   const cleanBase = baseUrl.split('?')[0].split('#')[0];
-  const token = toBase64Url(JSON.stringify({ u: username.trim(), p: password }));
+  const payload: { u: string; p: string; g?: string } = { u: username.trim(), p: password };
+  if (gasUrl && gasUrl.trim()) {
+    payload.g = gasUrl.trim();
+  }
+  const token = toBase64Url(JSON.stringify(payload));
   return `${cleanBase}?ql=${encodeURIComponent(token)}`;
 }
 
@@ -37,9 +48,13 @@ export function parseQuickLoginFromSearch(search: string): QuickLoginCredentials
   const ql = params.get('ql');
   if (!ql) return null;
   try {
-    const parsed = JSON.parse(fromBase64Url(ql)) as { u?: string; p?: string };
+    const parsed = JSON.parse(fromBase64Url(ql)) as { u?: string; p?: string; g?: string };
     if (typeof parsed.u === 'string' && typeof parsed.p === 'string' && parsed.u.trim()) {
-      return { username: parsed.u.trim(), password: parsed.p };
+      return {
+        username: parsed.u.trim(),
+        password: parsed.p,
+        gasUrl: typeof parsed.g === 'string' && parsed.g.trim() ? parsed.g.trim() : undefined,
+      };
     }
   } catch {
     return null;

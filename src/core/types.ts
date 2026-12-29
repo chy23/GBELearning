@@ -149,11 +149,11 @@ export function createDefaultProgress(userId: string): PlayerProgress {
       outfitPattern: 'stars',
     },
     equipment: {
-      weaponId: 'star_wand',
-      armorId: null,
-      accessoryId: null,
+      weaponId: 'starter_wand',
+      armorId: 'starter_cloth',
+      accessoryId: 'starter_clover',
     },
-    inventoryIds: ['starter_tunic'],
+    inventoryIds: ['starter_wand', 'starter_cloth', 'adventurer_cape', 'starter_clover'],
     pets: [],
     mounts: [],
     island: {

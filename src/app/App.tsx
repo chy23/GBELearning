@@ -6,6 +6,7 @@ import { appStore, TEACHER_PREVIEW_STORAGE_KEY } from '@core/store';
 import { AuthGate, IdentityConfirmModal } from '@modules/auth-account';
 import { AvatarPreview, AvatarStudio } from '@modules/avatar';
 import { BattleView } from '@modules/battle';
+import { computeCombatStats, ShopView } from '@modules/economy-shop';
 import { WrongBookView } from '@modules/question-bank';
 import { soundVfx } from '@modules/sound-vfx';
 import { MODULE_REGISTRY } from '@modules/index';
@@ -26,13 +27,17 @@ import {
   VolumeX,
   Palette,
   Eye,
+  ShoppingBag,
+  Shield,
+  Clover,
 } from 'lucide-react';
 
 type ActiveScreen =
   | { view: 'lobby' }
   | { view: 'battle'; subject: Subject; isReviewMode: boolean }
   | { view: 'wrong_book' }
-  | { view: 'avatar_studio' };
+  | { view: 'avatar_studio' }
+  | { view: 'shop' };
 
 const SUBJECT_CARDS = [
   {
@@ -95,6 +100,7 @@ export function App() {
 
   const wrongCount = Object.keys(progress.wrongBook).length;
   const studentModules = MODULE_REGISTRY.filter((m) => !m.teacherOnly);
+  const combatStats = computeCombatStats(progress);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-sky-50 via-white to-amber-50/40">
@@ -157,6 +163,14 @@ export function App() {
               <Coins className="w-4 h-4 text-amber-500" />
               {progress.coins}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setScreen({ view: 'shop' })}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-bold transition"
+            >
+              <ShoppingBag className="w-3.5 h-3.5" /> 裝備商店
+            </button>
 
             <button
               type="button"
@@ -230,10 +244,14 @@ export function App() {
 
       {screen.view === 'avatar_studio' && (
         <AvatarStudio
-          initialAvatar={progress.avatar}
-          initialEquipment={progress.equipment}
+          progress={progress}
           onBack={() => setScreen({ view: 'lobby' })}
+          onOpenShop={() => setScreen({ view: 'shop' })}
         />
+      )}
+
+      {screen.view === 'shop' && (
+        <ShopView progress={progress} onBack={() => setScreen({ view: 'lobby' })} />
       )}
 
       {screen.view === 'lobby' && (
@@ -243,24 +261,46 @@ export function App() {
               <div className="w-28 h-32 rounded-2xl bg-white/15 backdrop-blur border border-white/25 flex items-center justify-center p-1 shrink-0">
                 <AvatarPreview avatar={progress.avatar} equipment={progress.equipment} className="w-24 h-28" />
               </div>
-              <div className="space-y-1.5">
-                <span className="inline-block text-xs font-bold bg-white/20 px-2.5 py-0.5 rounded-full">
-                  Lv.{progress.level} 冒險者
-                </span>
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-block text-xs font-bold bg-white/20 px-2.5 py-0.5 rounded-full">
+                    Lv.{progress.level} 冒險者
+                  </span>
+                  <span className="inline-block text-xs font-extrabold bg-amber-300 text-slate-900 px-2.5 py-0.5 rounded-full">
+                    ⚡ 戰鬥力 CP {combatStats.combatPower}
+                  </span>
+                </div>
                 <h2 className="text-2xl font-extrabold">{user.displayName} 的冒險基地</h2>
-                <p className="text-xs text-white/90">
-                  自由捏臉、設計服裝配色與武器飾品，帶著專屬造型挑戰三大領域奇幻怪物！
-                </p>
+                <div className="flex flex-wrap gap-2 text-xs font-bold">
+                  <span className="inline-flex items-center gap-1 bg-white/15 px-2.5 py-1 rounded-lg">
+                    <Swords className="w-3.5 h-3.5 text-rose-200" /> 攻擊 {combatStats.attack}
+                  </span>
+                  <span className="inline-flex items-center gap-1 bg-white/15 px-2.5 py-1 rounded-lg">
+                    <Shield className="w-3.5 h-3.5 text-sky-200" /> 防禦 {combatStats.defense}
+                  </span>
+                  <span className="inline-flex items-center gap-1 bg-white/15 px-2.5 py-1 rounded-lg">
+                    <Clover className="w-3.5 h-3.5 text-emerald-200" /> 幸運 {combatStats.luck}（掉寶 {combatStats.dropChancePct}%）
+                  </span>
+                </div>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setScreen({ view: 'avatar_studio' })}
-              className="shrink-0 px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-extrabold text-sm shadow-md inline-flex items-center gap-2 transition"
-            >
-              <Palette className="w-4 h-4" /> 進入主角捏臉與換裝
-            </button>
+            <div className="flex flex-wrap sm:flex-col gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setScreen({ view: 'avatar_studio' })}
+                className="px-5 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-extrabold text-sm shadow-md inline-flex items-center justify-center gap-2 transition"
+              >
+                <Palette className="w-4 h-4" /> 主角捏臉與換裝
+              </button>
+              <button
+                type="button"
+                onClick={() => setScreen({ view: 'shop' })}
+                className="px-5 py-2.5 rounded-2xl bg-white/20 hover:bg-white/30 text-white font-extrabold text-sm backdrop-blur border border-white/25 inline-flex items-center justify-center gap-2 transition"
+              >
+                <ShoppingBag className="w-4 h-4" /> 購買強化裝備
+              </button>
+            </div>
           </section>
 
           <section>

@@ -221,6 +221,14 @@ function renderOutfit(avatar: AvatarConfig): string {
 
 function renderWeapon(weaponId: string | null): string {
   switch (weaponId) {
+    case 'starter_wand':
+      return `
+        <g transform="translate(150, 134) rotate(15)">
+          <rect x="-3.5" y="-6" width="7" height="52" rx="3.5" fill="#A16207" stroke="#231F20" stroke-width="2.4"/>
+          <circle cx="0" cy="-12" r="8" fill="#86EFAC" stroke="#231F20" stroke-width="2.4"/>
+          <circle cx="-2" cy="-14" r="2.5" fill="#FFFFFF"/>
+        </g>
+      `;
     case 'hero_sword':
       return `
         <g transform="translate(148, 126) rotate(18)">

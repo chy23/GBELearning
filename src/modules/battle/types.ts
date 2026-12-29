@@ -30,6 +30,7 @@ export interface BattleState {
   heroMaxHp: number;
   heroAttack: number;
   heroDefense: number;
+  heroLuck: number;
   monsterHp: number;
   combo: number;
   maxCombo: number;
@@ -55,4 +56,11 @@ export interface BattleRewards {
   badgeEarned: number;
   floorAdvanced: boolean;
   rewardMultiplier: number;
+  lootDrop?: {
+    itemId: string;
+    itemName: string;
+    rarity: string;
+    isDuplicate: boolean;
+    bonusCoins: number;
+  };
 }

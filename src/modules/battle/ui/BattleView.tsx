@@ -18,7 +18,7 @@ import {
   createBattleState,
   submitBattleAnswer,
 } from '../logic/battleEngine';
-import type { BattleState, BattleVisualCue } from '../types';
+import type { BattleRewards, BattleState, BattleVisualCue } from '../types';
 import { BattlePhaserCanvas } from './BattlePhaserCanvas';
 import {
   ArrowLeft,
@@ -45,13 +45,7 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
   const [loading, setLoading] = useState(true);
   const [shortInput, setShortInput] = useState('');
   const [cue, setCue] = useState<BattleVisualCue | null>(null);
-  const [savedRewards, setSavedRewards] = useState<{
-    coinsEarned: number;
-    expEarned: number;
-    badgeEarned: number;
-    floorAdvanced: boolean;
-    rewardMultiplier: number;
-  } | null>(null);
+  const [savedRewards, setSavedRewards] = useState<BattleRewards | null>(null);
 
   const questionStartRef = useRef<number>(Date.now());
   const settledRef = useRef(false);
@@ -94,7 +88,7 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
 
     const todayKey = `${new Date().toISOString().slice(0, 10)}_${subject}`;
     const todayCount = progress.dailyBattleCounts[todayKey] ?? 0;
-    const rewards = calculateBattleRewards(battle, todayCount);
+    const rewards = calculateBattleRewards(battle, todayCount, progress.inventoryIds);
     setSavedRewards(rewards);
 
     void appStore.updateProgress(
@@ -430,6 +424,20 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
               <div className="text-xl font-extrabold text-emerald-800">+{savedRewards.badgeEarned}</div>
             </div>
           </div>
+
+          {savedRewards.lootDrop && (
+            <div className="rounded-2xl bg-gradient-to-r from-amber-50 to-yellow-50 border-2 border-amber-300 p-4 max-w-md mx-auto">
+              <div className="text-xs font-extrabold text-amber-700">🎁 幸運掉寶觸發！（幸運值 {battle.heroLuck}）</div>
+              <div className="text-base font-extrabold text-slate-800 mt-1">
+                獲得【{savedRewards.lootDrop.rarity}】{savedRewards.lootDrop.itemName}
+              </div>
+              <div className="text-xs text-slate-600 mt-0.5">
+                {savedRewards.lootDrop.isDuplicate
+                  ? `你已擁有此裝備，自動轉化為額外 +${savedRewards.lootDrop.bonusCoins} 金幣！`
+                  : '已自動放入你的背包，快去「捏臉換裝」或「裝備商店」穿戴提升戰鬥力！'}
+              </div>
+            </div>
+          )}
 
           {savedRewards.floorAdvanced && (
             <p className="text-sm font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl py-2 px-4 inline-block">

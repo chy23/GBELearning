@@ -1,5 +1,7 @@
 import type { AnswerLog, PlayerProgress, Question, Subject } from '@core/types';
 import { checkQuestionAnswer } from '@modules/question-bank';
+import { computeCombatStats, getOwnedInventorySet, rollBattleLoot } from '@modules/economy-shop';
+import { getRarityLabel } from '@data/catalogs/equipmentCatalog';
 import type { BattleRewards, BattleState, MonsterProfile } from '../types';
 
 export const MIN_QUESTIONS_TO_CLEAR = 8;
@@ -70,9 +72,7 @@ export function createBattleState(
 ): BattleState {
   const floor = isReviewMode ? 1 : Math.max(1, progress.floors?.[subject] ?? 1);
   const monster = getMonsterForSubject(subject, floor);
-  const heroMaxHp = 100 + (progress.level - 1) * 12;
-  const heroAttack = 28 + (progress.level - 1) * 3;
-  const heroDefense = 10 + (progress.level - 1) * 2;
+  const combatStats = computeCombatStats(progress);
   const minQuestionsRequired = isReviewMode
     ? Math.min(MIN_QUESTIONS_TO_CLEAR, Math.max(1, deck.length))
     : MIN_QUESTIONS_TO_CLEAR;
@@ -85,10 +85,11 @@ export function createBattleState(
     minQuestionsRequired,
     answeredCount: 0,
     monster: isReviewMode ? { ...monster, maxHp: reviewMonsterHp } : monster,
-    heroHp: heroMaxHp,
-    heroMaxHp,
-    heroAttack,
-    heroDefense,
+    heroHp: combatStats.maxHp,
+    heroMaxHp: combatStats.maxHp,
+    heroAttack: combatStats.attack,
+    heroDefense: combatStats.defense,
+    heroLuck: combatStats.luck,
     monsterHp: isReviewMode ? reviewMonsterHp : monster.maxHp,
     combo: 0,
     maxCombo: 0,
@@ -211,6 +212,7 @@ export function acknowledgeExplanation(state: BattleState): BattleState {
 export function calculateBattleRewards(
   state: BattleState,
   todayBattleCountForSubject: number,
+  ownedIds: string[] = [],
 ): BattleRewards {
   const correctCount = state.logs.filter((l) => l.isCorrect).length;
   const floorBonus = 1 + (state.floor - 1) * 0.2;
@@ -224,12 +226,29 @@ export function calculateBattleRewards(
     rewardMultiplier = 0.6;
   }
 
+  let lootDrop: BattleRewards['lootDrop'];
+  let extraLootCoins = 0;
+  if (state.status === 'victory') {
+    const roll = rollBattleLoot(state.heroLuck, ownedIds);
+    if (roll.dropped && roll.item) {
+      extraLootCoins = roll.bonusCoins ?? 0;
+      lootDrop = {
+        itemId: roll.item.id,
+        itemName: roll.item.name,
+        rarity: getRarityLabel(roll.item.rarity),
+        isDuplicate: Boolean(roll.isDuplicate),
+        bonusCoins: extraLootCoins,
+      };
+    }
+  }
+
   return {
-    coinsEarned: Math.round(baseCoins * rewardMultiplier),
+    coinsEarned: Math.round(baseCoins * rewardMultiplier) + extraLootCoins,
     expEarned: Math.round(baseExp * rewardMultiplier),
     badgeEarned: state.status === 'victory' ? 1 : 0,
     floorAdvanced: state.status === 'victory' && !state.isReviewMode,
     rewardMultiplier,
+    lootDrop,
   };
 }
 
@@ -275,6 +294,11 @@ export function applyRewardsAndWrongBook(
     [state.subject]: rewards.floorAdvanced ? currentFloor + 1 : currentFloor,
   };
 
+  const ownedSet = getOwnedInventorySet(prev);
+  if (rewards.lootDrop && !rewards.lootDrop.isDuplicate) {
+    ownedSet.add(rewards.lootDrop.itemId);
+  }
+
   return {
     ...prev,
     level: nextLevel,
@@ -285,6 +309,7 @@ export function applyRewardsAndWrongBook(
       [state.subject]: prev.badges[state.subject] + rewards.badgeEarned,
     },
     floors: nextFloors,
+    inventoryIds: Array.from(ownedSet),
     wrongBook: nextWrongBook,
     dailyBattleCounts: nextDailyCounts,
     updatedAt: now,
