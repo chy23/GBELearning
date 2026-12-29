@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CUSTOM_GAS_URL_KEY, getConfiguredGasUrl, repository } from '@core/repository';
 import type { ClassSummaryRow, StudentCreateInput } from '@core/repository';
+import { TEACHER_PREVIEW_STORAGE_KEY } from '@core/store';
 import type { Subject } from '@core/types';
 import { SEED_QUESTIONS, SEED_QUESTIONS_BY_SUBJECT } from '@data/questions/sampleQuestions';
 import { getQuestionTypeLabel, getSubjectLabel } from '@modules/question-bank';
@@ -25,6 +26,7 @@ import {
   Copy,
   KeyRound,
   Settings,
+  Eye,
 } from 'lucide-react';
 
 interface TeacherDashboardProps {
@@ -52,6 +54,8 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
   const [tab, setTab] = useState<'overview' | 'accounts' | 'questions' | 'settings'>('accounts');
   const [summaryRows, setSummaryRows] = useState<ClassSummaryRow[]>([]);
   const [loadingSummary, setLoadingSummary] = useState(false);
+  const [previewingUserId, setPreviewingUserId] = useState<string | null>(null);
+  const [overviewMessage, setOverviewMessage] = useState('');
 
   const [draftStudents, setDraftStudents] = useState<StudentCreateInput[]>(createInitialDraft);
   const [siteUrl, setSiteUrl] = useState(() => {
@@ -542,8 +546,13 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
 
       {tab === 'overview' && (
         <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-extrabold text-slate-800">全班學生進度與答對率</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-extrabold text-slate-800">全班學生進度與答對率</h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                點擊任一學生姓名，即可在新分頁模擬該學生當下進入網站的完整遊戲畫面（唯讀模擬，不影響真實存檔）
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => void loadSummary()}
@@ -552,6 +561,11 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
               重新整理
             </button>
           </div>
+          {overviewMessage && (
+            <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs font-semibold text-rose-700">
+              {overviewMessage}
+            </div>
+          )}
           {loadingSummary ? (
             <p className="text-sm text-slate-500 py-8 text-center">載入全班資料中…</p>
           ) : summaryRows.length === 0 ? (
@@ -562,7 +576,7 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
                 <thead>
                   <tr className="bg-slate-50 text-slate-600 text-xs">
                     <th className="text-left p-2.5">座號</th>
-                    <th className="text-left p-2.5">姓名</th>
+                    <th className="text-left p-2.5">姓名（點擊模擬學生畫面）</th>
                     <th className="text-left p-2.5">帳號</th>
                     <th className="text-right p-2.5">等級</th>
                     <th className="text-right p-2.5">金幣</th>
@@ -572,9 +586,40 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {summaryRows.map((row) => (
-                    <tr key={row.userId}>
+                    <tr key={row.userId} className="hover:bg-indigo-50/40 transition">
                       <td className="p-2.5 font-mono text-xs">{row.seatNo || '-'}</td>
-                      <td className="p-2.5 font-bold text-slate-800">{row.displayName}</td>
+                      <td className="p-2.5">
+                        <button
+                          type="button"
+                          disabled={previewingUserId === row.userId}
+                          onClick={async () => {
+                            setPreviewingUserId(row.userId);
+                            setOverviewMessage('');
+                            try {
+                              const res = await repository.fetchStudentSnapshot(row.userId, token);
+                              if (!res.ok || !res.user || !res.progress) {
+                                setOverviewMessage(`⚠️ 無法載入「${row.displayName}」的遊戲畫面：${res.error ?? '請確認 GAS 核心已同步最新'}`);
+                                return;
+                              }
+                              localStorage.setItem(
+                                TEACHER_PREVIEW_STORAGE_KEY,
+                                JSON.stringify({ user: res.user, progress: res.progress, createdAt: Date.now() }),
+                              );
+                              const previewUrl = new URL('./?preview=1', window.location.href).toString();
+                              window.open(previewUrl, '_blank');
+                            } finally {
+                              setPreviewingUserId(null);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 font-bold text-indigo-700 hover:text-indigo-900 hover:underline disabled:opacity-60 text-left"
+                        >
+                          <Eye className="w-4 h-4 shrink-0" />
+                          <span>{row.displayName}</span>
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
+                            {previewingUserId === row.userId ? '載入中…' : '模擬畫面'}
+                          </span>
+                        </button>
+                      </td>
                       <td className="p-2.5 font-mono text-xs text-slate-500">{row.username}</td>
                       <td className="p-2.5 text-right">Lv.{row.level}</td>
                       <td className="p-2.5 text-right font-bold text-amber-700">{row.coins}</td>

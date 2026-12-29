@@ -100,7 +100,9 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
       (prev) => applyRewardsAndWrongBook(prev, battle, rewards),
       battle.status === 'victory' ? 'battle_victory' : 'battle_defeat',
     );
-    void repository.appendAnswerLogs(battle.logs, token);
+    if (!appStore.getState().isTeacherPreview) {
+      void repository.appendAnswerLogs(battle.logs, token);
+    }
 
     if (battle.status === 'victory') {
       eventBus.emit('battle:won', {

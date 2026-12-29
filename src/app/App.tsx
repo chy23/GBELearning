@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import type { Subject } from '@core/types';
+import { useEffect, useState } from 'react';
+import { migrateProgress } from '@core/types';
+import type { PlayerProgress, Subject, UserProfile } from '@core/types';
 import { useAppStore } from '@core/store/useAppStore';
-import { appStore } from '@core/store';
+import { appStore, TEACHER_PREVIEW_STORAGE_KEY } from '@core/store';
 import { AuthGate, IdentityConfirmModal } from '@modules/auth-account';
 import { AvatarPreview, AvatarStudio } from '@modules/avatar';
 import { BattleView } from '@modules/battle';
@@ -24,6 +25,7 @@ import {
   Volume2,
   VolumeX,
   Palette,
+  Eye,
 } from 'lucide-react';
 
 type ActiveScreen =
@@ -61,9 +63,31 @@ const SUBJECT_CARDS = [
  * 不包含任何教師後台介面或入口，確保學生端無法進入教師後台。
  */
 export function App() {
-  const { user, token, progress, needsIdentityConfirm, syncStatus, syncMessage } = useAppStore();
+  const { user, token, progress, needsIdentityConfirm, isTeacherPreview, syncStatus, syncMessage } = useAppStore();
   const [screen, setScreen] = useState<ActiveScreen>({ view: 'lobby' });
   const [muted, setMuted] = useState(() => soundVfx.isMuted());
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('preview') !== '1') return;
+    const raw = localStorage.getItem(TEACHER_PREVIEW_STORAGE_KEY);
+    localStorage.removeItem(TEACHER_PREVIEW_STORAGE_KEY);
+    window.history.replaceState({}, document.title, window.location.origin + window.location.pathname);
+    if (!raw) return;
+    try {
+      const parsed = JSON.parse(raw) as {
+        user?: UserProfile;
+        progress?: Partial<PlayerProgress> & { userId?: string };
+        createdAt?: number;
+      };
+      if (parsed.user && parsed.progress) {
+        const normalized = migrateProgress({ ...parsed.progress, userId: parsed.user.userId });
+        appStore.setPreviewSession(parsed.user, normalized);
+      }
+    } catch {
+      // ignore invalid preview payload
+    }
+  }, []);
 
   if (!user || !token || !progress) {
     return <AuthGate portal="student" />;
@@ -74,6 +98,28 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-sky-50 via-white to-amber-50/40">
+      {isTeacherPreview && (
+        <div className="sticky top-0 z-50 bg-indigo-700 text-white px-4 py-2.5 shadow-md print:hidden">
+          <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold">
+            <span className="inline-flex items-center gap-2">
+              <Eye className="w-4 h-4 shrink-0" />
+              教師模擬學生畫面中：目前正在檢視【{user.seatNo ? `${user.seatNo} 號 ` : ''}
+              {user.displayName}】當下的遊玩畫面（模擬操作不會覆寫學生真實試算表存檔）
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                appStore.logout();
+                window.close();
+              }}
+              className="px-3 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-extrabold transition shrink-0"
+            >
+              結束模擬
+            </button>
+          </div>
+        </div>
+      )}
+
       {needsIdentityConfirm && (
         <IdentityConfirmModal
           user={user}

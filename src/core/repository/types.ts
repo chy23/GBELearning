@@ -44,6 +44,13 @@ export interface BatchCreateResult {
   error?: string;
 }
 
+export interface StudentSnapshotResult {
+  ok: boolean;
+  user?: UserProfile;
+  progress?: PlayerProgress;
+  error?: string;
+}
+
 export interface IRepository {
   readonly mode: 'google_sheets' | 'local_mock';
   login(credentials: AuthCredentials): Promise<AuthResult>;
@@ -53,6 +60,7 @@ export interface IRepository {
   fetchQuestions(subject: Subject): Promise<Question[]>;
   appendAnswerLogs(logs: AnswerLog[], token: string): Promise<{ ok: boolean }>;
   fetchClassSummary(token: string): Promise<ClassSummaryRow[]>;
+  fetchStudentSnapshot(targetUserId: string, token: string): Promise<StudentSnapshotResult>;
   batchCreateStudents(students: StudentCreateInput[], token: string): Promise<BatchCreateResult>;
   updateTeacherCredentials(newUsername: string, newPassword: string, token: string): Promise<{ ok: boolean; error?: string }>;
   importQuestions(

@@ -2,11 +2,14 @@ import { eventBus } from '../event-bus';
 import { repository } from '../repository';
 import type { PlayerProgress, SyncStatus, UserProfile } from '../types';
 
+export const TEACHER_PREVIEW_STORAGE_KEY = 'gbe_teacher_preview_v1';
+
 export interface SessionState {
   user: UserProfile | null;
   token: string | null;
   progress: PlayerProgress | null;
   needsIdentityConfirm: boolean;
+  isTeacherPreview: boolean;
   syncStatus: SyncStatus;
   syncMessage: string;
 }
@@ -19,6 +22,7 @@ class AppStore {
     token: null,
     progress: null,
     needsIdentityConfirm: false,
+    isTeacherPreview: false,
     syncStatus: 'idle',
     syncMessage: '',
   };
@@ -32,7 +36,9 @@ class AppStore {
 
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => {
-        void repository.flushPendingQueue();
+        if (!this.state.isTeacherPreview) {
+          void repository.flushPendingQueue();
+        }
       });
     }
   }
@@ -66,10 +72,23 @@ class AppStore {
       token,
       progress,
       needsIdentityConfirm: Boolean(options?.needsIdentityConfirm),
+      isTeacherPreview: false,
       syncStatus: 'synced',
       syncMessage: '已載入進度',
     });
     eventBus.emit('auth:logged_in', { user, progress });
+  }
+
+  setPreviewSession(user: UserProfile, progress: PlayerProgress): void {
+    this.patch({
+      user,
+      token: 'teacher-preview',
+      progress,
+      needsIdentityConfirm: false,
+      isTeacherPreview: true,
+      syncStatus: 'synced',
+      syncMessage: '教師模擬檢視模式（不寫入雲端）',
+    });
   }
 
   confirmIdentity(): void {
@@ -82,6 +101,7 @@ class AppStore {
       token: null,
       progress: null,
       needsIdentityConfirm: false,
+      isTeacherPreview: false,
       syncStatus: 'idle',
       syncMessage: '',
     });
@@ -93,6 +113,9 @@ class AppStore {
     const next = updater(this.state.progress);
     this.patch({ progress: next });
     eventBus.emit('progress:updated', { progress: next, reason });
+    if (this.state.isTeacherPreview) {
+      return;
+    }
     await repository.saveProgress(next, this.state.token);
   }
 }

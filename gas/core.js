@@ -171,6 +171,8 @@ function handlePost(body) {
       return jsonResponse_(handleImportQuestions_(body));
     case 'upgradeBilingualHeaders':
       return jsonResponse_(handleUpgradeBilingualHeaders_(body));
+    case 'fetchStudentSnapshot':
+      return jsonResponse_(handleFetchStudentSnapshot_(body));
     default:
       return jsonResponse_({ ok: false, error: '未知的 API 指令：' + action });
   }
@@ -194,6 +196,37 @@ function handleUpgradeBilingualHeaders_(body) {
     setupSheets();
     return { ok: true, message: '已將 6 個工作表與欄位標題全面更新為「中文 (English)」格式！' };
   });
+}
+
+function handleFetchStudentSnapshot_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, error: '僅限教師模擬檢視學生畫面' };
+  }
+  const targetUserId = String(body.targetUserId || '').trim();
+  if (!targetUserId) {
+    return { ok: false, error: '缺少學生使用者編號 (targetUserId)' };
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = getSheet_(ss, SHEET_DEFS.USERS);
+  const rows = sheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    const row = rows[i];
+    if (String(row[0]) === targetUserId) {
+      const user = {
+        userId: String(row[0]),
+        role: 'student',
+        username: String(row[2]),
+        displayName: String(row[4]),
+        seatNo: String(row[5] || ''),
+        lastLogin: String(row[7] || ''),
+      };
+      const progress = loadProgressRow_(ss, targetUserId) || createDefaultProgress_(targetUserId);
+      return { ok: true, user: user, progress: progress };
+    }
+  }
+  return { ok: false, error: '找不到該學生資料' };
 }
 
 /* ==================== 帳號與登入 ==================== */

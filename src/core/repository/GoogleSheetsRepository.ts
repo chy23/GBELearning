@@ -9,6 +9,7 @@ import type {
   IRepository,
   RegisterPayload,
   StudentCreateInput,
+  StudentSnapshotResult,
 } from './types';
 
 const PENDING_PROGRESS_KEY = 'gbe_pending_progress_v1';
@@ -133,6 +134,18 @@ export class GoogleSheetsRepository implements IRepository {
   async fetchClassSummary(token: string): Promise<ClassSummaryRow[]> {
     const res = await this.post<{ ok: boolean; rows?: ClassSummaryRow[] }>('fetchClassSummary', { token });
     return res.rows ?? [];
+  }
+
+  async fetchStudentSnapshot(targetUserId: string, token: string): Promise<StudentSnapshotResult> {
+    try {
+      const res = await this.post<StudentSnapshotResult>('fetchStudentSnapshot', { targetUserId, token });
+      if (res.ok && res.progress && res.user) {
+        res.progress = migrateProgress({ ...res.progress, userId: res.user.userId });
+      }
+      return res;
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : '無法連線至 Google 試算表' };
+    }
   }
 
   async batchCreateStudents(students: StudentCreateInput[], token: string): Promise<BatchCreateResult> {

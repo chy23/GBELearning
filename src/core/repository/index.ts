@@ -10,6 +10,7 @@ export type {
   IRepository,
   RegisterPayload,
   StudentCreateInput,
+  StudentSnapshotResult,
 } from './types';
 
 export const CUSTOM_GAS_URL_KEY = 'gbe_custom_gas_url_v1';

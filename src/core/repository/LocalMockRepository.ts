@@ -8,6 +8,7 @@ import type {
   IRepository,
   RegisterPayload,
   StudentCreateInput,
+  StudentSnapshotResult,
 } from './types';
 import { SAMPLE_QUESTIONS } from '@data/questions/sampleQuestions';
 
@@ -143,6 +144,15 @@ export class LocalMockRepository implements IRepository {
         updatedAt: progress.updatedAt,
       };
     });
+  }
+
+  async fetchStudentSnapshot(targetUserId: string): Promise<StudentSnapshotResult> {
+    const users = this.getUsers();
+    const found = users.find((u) => u.userId === targetUserId);
+    if (!found) return { ok: false, error: '找不到該學生資料' };
+    const { password: _pw, ...profile } = found;
+    const progress = await this.loadProgress(profile.userId);
+    return { ok: true, user: profile, progress };
   }
 
   async batchCreateStudents(students: StudentCreateInput[]): Promise<BatchCreateResult> {
