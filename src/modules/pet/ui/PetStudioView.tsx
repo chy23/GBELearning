@@ -157,11 +157,11 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
       )}
 
       {/* 頁籤 */}
-      <div className="grid grid-cols-3 gap-2 bg-white/80 border-2 border-blue-100 p-1.5 rounded-2xl">
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 bg-white/80 border-2 border-blue-100 p-1.5 rounded-2xl">
         {[
           { id: 'my_pets' as const, label: `我的寵物 (${pets.length})` },
           { id: 'adopt' as const, label: '寵物領養中心' },
-          { id: 'cosmetics' as const, label: '寵物服裝與配件' },
+          { id: 'cosmetics' as const, label: '服裝與配件' },
         ].map((t) => (
           <button
             key={t.id}
@@ -170,7 +170,7 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
               soundVfx.playClick();
               setTab(t.id);
             }}
-            className={`py-2.5 rounded-xl text-sm font-extrabold transition cursor-pointer ${
+            className={`min-h-[44px] py-2 px-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer ${
               tab === t.id
                 ? 'bg-blue-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-blue-50'

@@ -201,13 +201,13 @@ export function ShopView({ progress, onBack }: ShopViewProps) {
       )}
 
       {/* 分類頁籤 */}
-      <div className="grid grid-cols-4 gap-2 bg-slate-100 p-1.5 rounded-2xl">
+      <div className="grid grid-cols-4 gap-1.5 sm:gap-2 bg-slate-100 p-1.5 rounded-2xl">
         {SLOTS.map((slot) => (
           <button
             key={slot}
             type="button"
             onClick={() => setActiveSlot(slot)}
-            className={`py-2.5 rounded-xl text-sm font-extrabold transition ${
+            className={`min-h-[44px] py-2 px-1 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer ${
               activeSlot === slot
                 ? 'bg-white text-indigo-700 shadow-xs'
                 : 'text-slate-600 hover:text-slate-800'

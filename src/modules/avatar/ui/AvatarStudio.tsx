@@ -105,18 +105,18 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
             onClick={onOpenShop}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold"
+            className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold"
           >
             <ShoppingBag className="w-4 h-4" /> 前往裝備商店
           </button>
           <button
             type="button"
             onClick={handleRandomizeFace}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold"
+            className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold"
           >
             <Dices className="w-4 h-4" /> 隨機臉型配色
           </button>
@@ -124,7 +124,7 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
             type="button"
             disabled={saving}
             onClick={handleSave}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-extrabold shadow-xs"
+            className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-extrabold shadow-xs"
           >
             {savedNotice ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
             {saving ? '儲存中…' : savedNotice ? '已儲存至雲端！' : '儲存外觀與裝備'}
@@ -135,9 +135,9 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
       <div className="grid lg:grid-cols-12 gap-6">
         {/* 左側即時預覽舞台＋即時戰鬥力數值 */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="bg-gradient-to-b from-sky-100 via-indigo-50 to-amber-50 rounded-3xl border border-slate-200 p-6 flex flex-col items-center justify-center relative overflow-hidden min-h-72">
+          <div className="bg-gradient-to-b from-sky-100 via-indigo-50 to-amber-50 rounded-3xl border border-slate-200 p-5 sm:p-6 flex flex-col items-center justify-center relative overflow-hidden min-h-56 sm:min-h-72">
             <div className="absolute inset-x-10 bottom-10 h-10 rounded-full bg-indigo-200/50 blur-md" />
-            <AvatarPreview avatar={avatar} equipment={equipment} className="w-56 h-60 relative z-10" />
+            <AvatarPreview avatar={avatar} equipment={equipment} className="w-44 h-48 sm:w-56 sm:h-60 relative z-10" />
             <div className="mt-2 px-3 py-1 rounded-full bg-slate-900/85 text-amber-300 text-xs font-extrabold relative z-10">
               ⚡ 總戰鬥力 CP：{liveStats.combatPower}
             </div>

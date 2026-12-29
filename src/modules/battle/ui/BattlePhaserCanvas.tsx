@@ -31,7 +31,8 @@ export function BattlePhaserCanvas({ subject, avatar, equipment, monster, cue }:
       backgroundColor: '#0f172a',
       scale: {
         mode: Phaser.Scale.FIT,
-        autoCenter: Phaser.Scale.CENTER_HORIZONTALLY,
+        autoCenter: Phaser.Scale.CENTER_BOTH,
+        expandParent: false,
       },
       scene: [battleScene],
     });
@@ -53,7 +54,7 @@ export function BattlePhaserCanvas({ subject, avatar, equipment, monster, cue }:
   return (
     <div
       ref={containerRef}
-      className="w-full overflow-hidden rounded-3xl border-2 border-slate-800/80 bg-slate-900 shadow-lg"
+      className="w-full aspect-[8/3] overflow-hidden rounded-2xl sm:rounded-3xl border-2 border-slate-800/80 bg-slate-900 shadow-lg [&_canvas]:!w-full [&_canvas]:!h-full [&_canvas]:block"
     />
   );
 }

@@ -54,6 +54,7 @@ import {
   PawPrint,
   Compass,
   Music,
+  Home,
 } from 'lucide-react';
 
 type ActiveScreen =
@@ -149,7 +150,7 @@ export function App() {
   const unlockedLoreCount = CONTINENT_LORE_CARDS.filter((c) => c.isUnlocked(progress)).length;
 
   return (
-    <div className="min-h-screen student-bg">
+    <div className={`min-h-screen student-bg ${screen.view !== 'battle' ? 'pb-24 lg:pb-0' : ''}`}>
       {isTeacherPreview && (
         <div className="sticky top-0 z-50 bg-indigo-700 text-white px-4 py-2.5 shadow-md print:hidden">
           <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold">
@@ -206,69 +207,72 @@ export function App() {
             </div>
           </button>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <div
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-100 border-2 border-amber-300 text-amber-900 text-sm font-display font-extrabold shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-100 border-2 border-amber-300 text-amber-900 text-xs sm:text-sm font-display font-extrabold shadow-xs"
               title="星光碎片（可用於購買裝備、寵物與坐騎）"
             >
               <Coins className="w-4 h-4 text-amber-600" />
               {progress.coins}
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                soundVfx.playClick();
-                setScreen({ view: 'shop' });
-              }}
-              className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 border-blue-800 text-white text-xs font-extrabold"
-            >
-              <ShoppingBag className="w-3.5 h-3.5" /> 商店
-            </button>
+            {/* 桌機／橫向平板導覽列（手機與直向平板改由底部拇指導覽列操作） */}
+            <div className="hidden lg:flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  soundVfx.playClick();
+                  setScreen({ view: 'shop' });
+                }}
+                className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 border-blue-800 text-white text-xs font-extrabold"
+              >
+                <ShoppingBag className="w-3.5 h-3.5" /> 商店
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                soundVfx.playClick();
-                setScreen({ view: 'avatar_studio' });
-              }}
-              className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs font-extrabold"
-            >
-              <Palette className="w-3.5 h-3.5" /> 捏臉換裝
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundVfx.playClick();
+                  setScreen({ view: 'avatar_studio' });
+                }}
+                className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs font-extrabold"
+              >
+                <Palette className="w-3.5 h-3.5" /> 捏臉換裝
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                soundVfx.playClick();
-                setScreen({ view: 'pets' });
-              }}
-              className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-pink-500 border-pink-700 text-white text-xs font-extrabold"
-            >
-              <PawPrint className="w-3.5 h-3.5" /> 寵物
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundVfx.playClick();
+                  setScreen({ view: 'pets' });
+                }}
+                className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-pink-500 border-pink-700 text-white text-xs font-extrabold"
+              >
+                <PawPrint className="w-3.5 h-3.5" /> 寵物
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                soundVfx.playClick();
-                setScreen({ view: 'mounts' });
-              }}
-              className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 border-emerald-700 text-white text-xs font-extrabold"
-            >
-              <Compass className="w-3.5 h-3.5" /> 坐騎
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundVfx.playClick();
+                  setScreen({ view: 'mounts' });
+                }}
+                className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 border-emerald-700 text-white text-xs font-extrabold"
+              >
+                <Compass className="w-3.5 h-3.5" /> 坐騎
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                soundVfx.playClick();
-                setScreen({ view: 'wrong_book' });
-              }}
-              className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500 border-rose-700 text-white text-xs font-extrabold"
-            >
-              <BookMarked className="w-3.5 h-3.5" /> 弱點解析 ({wrongCount})
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundVfx.playClick();
+                  setScreen({ view: 'wrong_book' });
+                }}
+                className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500 border-rose-700 text-white text-xs font-extrabold"
+              >
+                <BookMarked className="w-3.5 h-3.5" /> 弱點解析 ({wrongCount})
+              </button>
+            </div>
 
             <button
               type="button"
@@ -278,12 +282,13 @@ export function App() {
                 );
                 setBgmOn(next);
               }}
-              className={`p-2 rounded-xl border transition cursor-pointer ${
+              className={`min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl border transition cursor-pointer ${
                 bgmOn && !muted
                   ? 'border-blue-300 bg-blue-50 text-blue-700'
                   : 'border-slate-200 hover:bg-slate-100 text-slate-500'
               }`}
               title={bgmOn ? '關閉背景音樂' : '開啟遊戲背景音樂'}
+              aria-label={bgmOn ? '關閉背景音樂' : '開啟遊戲背景音樂'}
             >
               <Music className="w-4 h-4" />
             </button>
@@ -291,14 +296,15 @@ export function App() {
             <button
               type="button"
               onClick={() => setMuted(soundVfx.toggleMute())}
-              className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer"
               title={muted ? '開啟音效' : '教室一鍵靜音'}
+              aria-label={muted ? '開啟音效' : '教室一鍵靜音'}
             >
               {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
 
             <div
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 text-xs font-medium"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 text-xs font-medium"
               title={syncMessage || '雲端同步狀態'}
             >
               {syncStatus === 'syncing' && <RefreshCw className="w-3.5 h-3.5 animate-spin text-sky-600" />}
@@ -306,7 +312,7 @@ export function App() {
               {(syncStatus === 'offline_queued' || syncStatus === 'error') && (
                 <CloudOff className="w-3.5 h-3.5 text-amber-600" />
               )}
-              <span className="hidden sm:inline">{syncMessage || '已就緒'}</span>
+              <span className="hidden xl:inline">{syncMessage || '已就緒'}</span>
             </div>
 
             <button
@@ -315,9 +321,9 @@ export function App() {
                 setScreen({ view: 'lobby' });
                 appStore.logout();
               }}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs font-semibold transition"
+              className="min-h-[40px] inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs font-semibold transition cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5" /> 登出
+              <LogOut className="w-3.5 h-3.5" /> <span className="hidden sm:inline">登出</span>
             </button>
           </div>
         </div>
@@ -641,6 +647,51 @@ export function App() {
           </section>
         </main>
       )}
+      {/* 手機與直向平板專屬底部拇指導覽列（戰鬥時自動隱藏以釋放答題空間） */}
+      {screen.view !== 'battle' && (
+        <nav
+          aria-label="行動裝置主導覽"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t-2 border-blue-100 shadow-[0_-6px_20px_rgba(15,23,42,0.08)] safe-bottom-nav print:hidden"
+        >
+          <div className="max-w-xl mx-auto grid grid-cols-6 gap-0.5 px-1.5 pt-1.5">
+            {[
+              { id: 'lobby' as const, label: '大廳', icon: Home, badge: 0 },
+              { id: 'shop' as const, label: '商店', icon: ShoppingBag, badge: 0 },
+              { id: 'avatar_studio' as const, label: '換裝', icon: Palette, badge: 0 },
+              { id: 'pets' as const, label: '寵物', icon: PawPrint, badge: 0 },
+              { id: 'mounts' as const, label: '坐騎', icon: Compass, badge: 0 },
+              { id: 'wrong_book' as const, label: '弱點', icon: BookMarked, badge: wrongCount },
+            ].map((item) => {
+              const Icon = item.icon;
+              const active = screen.view === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setScreen({ view: item.id });
+                  }}
+                  className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-extrabold transition cursor-pointer ${
+                    active
+                      ? 'bg-blue-50 text-blue-700'
+                      : 'text-slate-500 hover:bg-slate-50'
+                  }`}
+                >
+                  <Icon className={`w-4 h-4 ${active ? 'text-blue-600' : 'text-slate-500'}`} />
+                  <span>{item.label}</span>
+                  {item.badge > 0 && (
+                    <span className="absolute top-1 right-2 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+                      {item.badge > 99 ? '99+' : item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
       {showLoreArchive && (
         <LoreArchiveModal progress={progress} onClose={() => setShowLoreArchive(false)} />
       )}
