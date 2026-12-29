@@ -18,7 +18,88 @@ export interface ChangelogRelease {
  * - 學生端（audience="student"）：僅呈現版本號、日期與更新項目重點標題。
  * - 教師端（audience="teacher"）：完整呈現版本摘要、重點標題與細節說明。
  */
+export interface BuildCreditGroup {
+  title: string;
+  items: Array<{
+    name: string;
+    role: string;
+    url?: string;
+  }>;
+}
+
+/**
+ * 本站開發所使用的 AI 工具、Agent Skills 與開源專案參考（顯示於更新紀錄最上方）
+ */
+export const BUILD_CREDITS: BuildCreditGroup[] = [
+  {
+    title: 'AI 開發與生成軟體',
+    items: [
+      {
+        name: 'Google Antigravity',
+        role: '全站模組化架構設計、程式碼開發、單元測試與自動化部署',
+      },
+      {
+        name: 'Nano Banana (Gemini Image)',
+        role: '領域大魔王、寬銀幕戰鬥場景、冒險寵物與奇幻坐騎 2D 精繪',
+      },
+      {
+        name: 'Google Apps Script + Google Sheets',
+        role: '班級雲端資料庫、自動同步存檔與雙語工作表後端',
+      },
+    ],
+  },
+  {
+    title: '採用的 Agent Skills',
+    items: [
+      {
+        name: 'AI GameDev Skills',
+        role: 'phaser-core、rpg、save-systems、game-feel、game-ui-ux、create-game-assets',
+        url: 'https://atmarketing.tw/ai-gamedev-skills-github/',
+      },
+      {
+        name: 'UI/UX Pro Max (ui-ux-pro-max)',
+        role: '雙站設計系統（學生端 Claymorphism＋Glassmorphism／教師端 Flat Teal LMS）',
+      },
+      {
+        name: 'Gemini API CLI (gemini-api-cli)',
+        role: '多模態音訊（Google Lyria）與遊戲媒體資源整合管線',
+      },
+    ],
+  },
+  {
+    title: '開源框架與參考專案',
+    items: [
+      {
+        name: 'awesome-gamedev-agent-skills',
+        role: '遊戲開發最佳實踐與模組化規則庫參考',
+        url: 'https://github.com/gamedev-skills/awesome-gamedev-agent-skills',
+      },
+      {
+        name: 'React 19 + TypeScript + Vite + Tailwind CSS v4',
+        role: '雙站安全隔離前端架構與響應式介面',
+      },
+      {
+        name: 'Phaser 3 + Web Audio API + Vitest',
+        role: '2D 回合制戰鬥舞台、多軌和聲遊戲音效與自動化測試',
+      },
+    ],
+  },
+];
+
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
+  {
+    version: 'v1.8.3',
+    date: '2026-12-29',
+    headline: '更新紀錄頂部新增 AI 工具、Skills 與專案參考資訊區塊',
+    items: [
+      {
+        category: '功能',
+        title: '更新紀錄頂部新增「網站開發 AI 工具、Skills 與參考專案」區塊',
+        details:
+          '於教師端與學生端的更新紀錄視窗最上方公開列出本站使用的 AI 工具（Google Antigravity、Nano Banana）、Agent Skills（AI GameDev Skills、UI/UX Pro Max）及開源框架參考連結。',
+      },
+    ],
+  },
   {
     version: 'v1.8.2',
     date: '2026-12-29',

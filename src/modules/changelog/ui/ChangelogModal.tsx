@@ -1,6 +1,6 @@
-import { CHANGELOG_ENTRIES, CURRENT_APP_VERSION } from '@data/changelog/changelogData';
+import { BUILD_CREDITS, CHANGELOG_ENTRIES, CURRENT_APP_VERSION } from '@data/changelog/changelogData';
 import type { ChangelogItem } from '@data/changelog/changelogData';
-import { History, Sparkles, X } from 'lucide-react';
+import { Cpu, ExternalLink, History, Sparkles, X } from 'lucide-react';
 
 interface ChangelogModalProps {
   audience: 'student' | 'teacher';
@@ -62,6 +62,55 @@ export function ChangelogModal({ audience, onClose }: ChangelogModalProps) {
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {/* 頂部區塊：網站由哪些 AI 軟體、Skills 與開源專案所建立 */}
+        <section
+          className={`rounded-2xl border p-4 space-y-3 ${
+            isTeacher
+              ? 'border-teal-200 bg-teal-50/50'
+              : 'border-indigo-200 bg-gradient-to-br from-indigo-50/80 via-blue-50/50 to-amber-50/50'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <Cpu className={`w-4 h-4 ${isTeacher ? 'text-teal-700' : 'text-indigo-600'}`} />
+            <h4 className="font-display text-sm font-extrabold text-slate-900">
+              本網站開發技術來源（AI 軟體・Skills・參考專案）
+            </h4>
+          </div>
+
+          <div className="grid sm:grid-cols-3 gap-2.5">
+            {BUILD_CREDITS.map((group) => (
+              <div
+                key={group.title}
+                className="rounded-xl bg-white/90 border border-slate-200/80 p-3 space-y-2"
+              >
+                <div className="text-[11px] font-extrabold text-slate-500">{group.title}</div>
+                <ul className="space-y-1.5">
+                  {group.items.map((item) => (
+                    <li key={item.name} className="text-xs leading-snug">
+                      <div className="font-extrabold text-slate-800 flex items-center gap-1 flex-wrap">
+                        {item.url ? (
+                          <a
+                            href={item.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-blue-700 hover:underline"
+                          >
+                            {item.name}
+                            <ExternalLink className="w-3 h-3 shrink-0" />
+                          </a>
+                        ) : (
+                          <span>{item.name}</span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5">{item.role}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
 
         <div className="space-y-4">
           {CHANGELOG_ENTRIES.map((release, idx) => (
