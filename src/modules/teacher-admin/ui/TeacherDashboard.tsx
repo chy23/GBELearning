@@ -565,23 +565,48 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-extrabold text-slate-800">
-                  首次使用：複製 Google Apps Script 後端程式碼（Code.gs）
+                  首次使用：複製 GAS 永久啟動器（Code.gs，只需部署一次！）
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  在你的 Google 試算表開啟「擴充功能 → Apps Script」，貼上以下完整程式碼 → 執行 <code className="bg-slate-100 px-1 rounded">setupSheets</code> → 部署為網頁應用程式（存取權限選「所有人」）→ 將網址貼回上方連線框即可。
+                  本啟動器會自動從你的 GitHub 抓取最新 <code className="bg-slate-100 px-1 rounded">gas/core.js</code> 並快取 10 分鐘，以後平台更新功能時<strong>完全不用再重新複製或新增部署作業</strong>。
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(gasCodeRaw);
-                  setCopiedGas(true);
-                  setTimeout(() => setCopiedGas(false), 2500);
-                }}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs shrink-0"
-              >
-                <Copy className="w-4 h-4" /> {copiedGas ? '已複製完整 Code.gs！' : '一鍵複製全部 GAS 程式碼'}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                {repository.mode === 'google_sheets' && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const url = getConfiguredGasUrl();
+                      if (!url) return;
+                      try {
+                        const r = await fetch(url, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                          body: JSON.stringify({ action: 'refreshRemote' }),
+                        });
+                        const data = (await r.json()) as { ok?: boolean; message?: string; error?: string };
+                        setCredMessage(data.ok ? `✅ ${data.message ?? '已強制刷新雲端核心！'}` : `⚠️ ${data.error ?? '刷新失敗'}`);
+                      } catch {
+                        setCredMessage('⚠️ 無法連線至 GAS 網址');
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold shadow-xs shrink-0"
+                  >
+                    🔄 立即同步最新 GAS 核心
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(gasCodeRaw);
+                    setCopiedGas(true);
+                    setTimeout(() => setCopiedGas(false), 2500);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs shrink-0"
+                >
+                  <Copy className="w-4 h-4" /> {copiedGas ? '已複製永久啟動器！' : '一鍵複製 Code.gs（僅部署一次）'}
+                </button>
+              </div>
             </div>
 
             <pre className="bg-slate-900 text-slate-100 rounded-2xl p-4 text-[11px] font-mono overflow-x-auto max-h-80 leading-relaxed">
