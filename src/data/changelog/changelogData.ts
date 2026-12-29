@@ -88,6 +88,25 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.10.0',
+    date: '2026-12-29',
+    headline: '新增「冒險背包」倉庫與商店／背包 ＋－ 批量買入賣出系統',
+    items: [
+      {
+        category: '功能',
+        title: '新增「冒險背包」統一收納所有裝備、寵物點心裝扮與小島家具',
+        details:
+          '建立獨立 BackpackView 與 backpackEngine 模組，完整顯示所有持有裝備與購買道具的堆疊數量（×N），支援從背包直接穿戴裝備或餵食出戰寵物。',
+      },
+      {
+        category: '功能',
+        title: '商店與背包支援 ＋ / － 數量選擇器，一鍵批量買入與批量賣出',
+        details:
+          '綜合商店整合裝備、寵物點心與小島家具，皆提供 ＋ / － 數量加減與底部購物車一鍵結帳；背包提供 ＋ / － 與「全選」批量賣出換回星光碎片，並自動保護新手專屬與穿戴／擺放中物品避免誤賣。',
+      },
+    ],
+  },
+  {
     version: 'v1.9.9',
     date: '2026-12-29',
     headline: '「冒險功能模組」移至教師後台並提供雲端開關控制',

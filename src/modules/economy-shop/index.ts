@@ -12,4 +12,15 @@ export {
   rollBattleLoot,
   switchHeroClass,
 } from './logic/statsCalculator';
+export type { BackpackCategory, BulkCartEntry, ResolvedBackpackItem } from './logic/backpackEngine';
+export {
+  bulkBuyItems,
+  bulkSellItems,
+  getInUseCount,
+  getInventoryCounts,
+  getMaxSellableCount,
+  resolveBackpackItem,
+  usePetFoodFromBackpack,
+} from './logic/backpackEngine';
 export { ShopView } from './ui/ShopView';
+export { BackpackView } from './ui/BackpackView';

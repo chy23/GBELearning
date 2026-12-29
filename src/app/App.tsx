@@ -9,6 +9,7 @@ import { AuthGate, IdentityConfirmModal } from '@modules/auth-account';
 import { AvatarPreview, AvatarStudio, EquipmentView } from '@modules/avatar';
 import { BattleView } from '@modules/battle';
 import {
+  BackpackView,
   computeCombatStats,
   DEMON_REALM_REQUIRED_CLEAR_FLOOR,
   isDemonRealmUnlocked,
@@ -57,6 +58,7 @@ import {
   Palette,
   Eye,
   ShoppingBag,
+  Backpack,
   Shield,
   Clover,
   Flame,
@@ -77,6 +79,7 @@ type ActiveScreen =
   | { view: 'avatar_studio' }
   | { view: 'equipment' }
   | { view: 'shop' }
+  | { view: 'backpack' }
   | { view: 'pets' }
   | { view: 'mounts' }
   | { view: 'island' }
@@ -167,6 +170,7 @@ export function App() {
       avatar_studio: 'avatar',
       equipment: 'avatar',
       shop: 'economy-shop',
+      backpack: 'economy-shop',
       pets: 'pet',
       mounts: 'mount',
       island: 'island',
@@ -310,16 +314,28 @@ export function App() {
             {/* 桌機／橫向平板導覽列（手機與直向平板改由底部拇指導覽列操作） */}
             <div className="hidden lg:flex items-center gap-2">
               {modShop && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundVfx.playClick();
-                    setScreen({ view: 'shop' });
-                  }}
-                  className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 border-blue-800 text-white text-xs font-extrabold"
-                >
-                  <ShoppingBag className="w-3.5 h-3.5" /> 商店
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundVfx.playClick();
+                      setScreen({ view: 'shop' });
+                    }}
+                    className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 border-blue-800 text-white text-xs font-extrabold"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5" /> 商店
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundVfx.playClick();
+                      setScreen({ view: 'backpack' });
+                    }}
+                    className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-600 border-violet-800 text-white text-xs font-extrabold"
+                  >
+                    <Backpack className="w-3.5 h-3.5" /> 背包
+                  </button>
+                </>
               )}
 
               {modAvatar && (
@@ -515,7 +531,19 @@ export function App() {
       )}
 
       {screen.view === 'shop' && (
-        <ShopView progress={progress} onBack={() => setScreen({ view: 'lobby' })} />
+        <ShopView
+          progress={progress}
+          onBack={() => setScreen({ view: 'lobby' })}
+          onOpenBackpack={() => setScreen({ view: 'backpack' })}
+        />
+      )}
+
+      {screen.view === 'backpack' && (
+        <BackpackView
+          progress={progress}
+          onBack={() => setScreen({ view: 'lobby' })}
+          onOpenShop={() => setScreen({ view: 'shop' })}
+        />
       )}
 
       {screen.view === 'pets' && (
@@ -875,6 +903,7 @@ export function App() {
               { id: 'avatar_studio' as const, label: '捏臉', icon: Palette, badge: 0, enabled: modAvatar },
               { id: 'equipment' as const, label: '裝備', icon: Shield, badge: 0, enabled: modAvatar },
               { id: 'shop' as const, label: '商店', icon: ShoppingBag, badge: 0, enabled: modShop },
+              { id: 'backpack' as const, label: '背包', icon: Backpack, badge: 0, enabled: modShop },
               { id: 'pets' as const, label: '寵物', icon: PawPrint, badge: 0, enabled: modPet },
               { id: 'mounts' as const, label: '坐騎', icon: Compass, badge: 0, enabled: modMount },
               { id: 'island' as const, label: '小島', icon: Palmtree, badge: 0, enabled: modIsland },
