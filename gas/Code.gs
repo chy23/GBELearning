@@ -100,6 +100,8 @@ function doPost(e) {
         return jsonResponse_(handleFetchClassSummary_(body));
       case 'batchCreateStudents':
         return jsonResponse_(handleBatchCreateStudents_(body));
+      case 'updateTeacherCredentials':
+        return jsonResponse_(handleUpdateTeacherCredentials_(body));
       default:
         return jsonResponse_({ ok: false, error: '未知的 API 指令：' + action });
     }
@@ -392,6 +394,35 @@ function handleBatchCreateStudents_(body) {
     }
 
     return { ok: true, createdCount: createdCount, skippedUsernames: skipped };
+  });
+}
+
+/**
+ * 老師於後台修改教師登入帳號與密碼，加密寫回 Google 試算表 Users 分頁
+ */
+function handleUpdateTeacherCredentials_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, error: '僅限教師修改後台帳密' };
+  }
+  const newUsername = String(body.newUsername || '').trim();
+  const newPassword = String(body.newPassword || '').trim();
+  if (!newUsername || !newPassword) {
+    return { ok: false, error: '新帳號與新密碼皆不可為空' };
+  }
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName(SHEETS.USERS);
+    const rows = sheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === session.userId) {
+        sheet.getRange(i + 1, 3).setValue(newUsername);
+        sheet.getRange(i + 1, 4).setValue(hashPassword_(newPassword));
+        return { ok: true };
+      }
+    }
+    return { ok: false, error: '找不到對應的教師帳號列' };
   });
 }
 

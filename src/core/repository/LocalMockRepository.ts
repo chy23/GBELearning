@@ -178,6 +178,15 @@ export class LocalMockRepository implements IRepository {
     return { ok: true, createdCount, skippedUsernames };
   }
 
+  async updateTeacherCredentials(newUsername: string, newPassword: string): Promise<{ ok: boolean; error?: string }> {
+    const users = this.getUsers();
+    const idx = users.findIndex((u) => u.role === 'teacher');
+    if (idx === -1) return { ok: false, error: '找不到教師帳號' };
+    users[idx] = { ...users[idx], username: newUsername.trim(), password: newPassword.trim() };
+    localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    return { ok: true };
+  }
+
   async flushPendingQueue(): Promise<void> {
     // Local mode saves immediately.
   }

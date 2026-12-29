@@ -5,6 +5,7 @@ import type { Subject } from '@core/types';
 import { SEED_QUESTIONS } from '@data/questions/sampleQuestions';
 import { getQuestionTypeLabel, getSubjectLabel } from '@modules/question-bank';
 import { StudentSlipsModal } from './StudentSlipsModal';
+import gasCodeRaw from '../../../../gas/Code.gs?raw';
 import {
   ArrowLeft,
   Users,
@@ -17,6 +18,9 @@ import {
   CheckCircle2,
   Cloud,
   AlertTriangle,
+  Copy,
+  KeyRound,
+  Settings,
 } from 'lucide-react';
 
 interface TeacherDashboardProps {
@@ -41,21 +45,27 @@ function createInitialDraft(): StudentCreateInput[] {
 }
 
 export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大廳' }: TeacherDashboardProps) {
-  const [tab, setTab] = useState<'overview' | 'accounts' | 'questions'>('accounts');
+  const [tab, setTab] = useState<'overview' | 'accounts' | 'questions' | 'settings'>('accounts');
   const [summaryRows, setSummaryRows] = useState<ClassSummaryRow[]>([]);
   const [loadingSummary, setLoadingSummary] = useState(false);
 
   const [draftStudents, setDraftStudents] = useState<StudentCreateInput[]>(createInitialDraft);
   const [siteUrl, setSiteUrl] = useState(() => {
     if (typeof window === 'undefined') return 'https://chy23.github.io/GBELearning/';
-    // 自動將 teacher.html 轉換為純學生遊戲網站網址，確保通知單連到學生端
     return new URL('./', window.location.href).toString();
   });
   const [creating, setCreating] = useState(false);
   const [createMessage, setCreateMessage] = useState('');
   const [showSlips, setShowSlips] = useState(false);
   const [questionSubject, setQuestionSubject] = useState<Subject>('mandarin');
+  const [questionSearch, setQuestionSearch] = useState('');
+  const [questionTypeFilter, setQuestionTypeFilter] = useState<'all' | 'true_false' | 'choice' | 'short_answer'>('all');
   const [gasUrlInput, setGasUrlInput] = useState(() => getConfiguredGasUrl());
+  const [copiedGas, setCopiedGas] = useState(false);
+  const [newTeacherUser, setNewTeacherUser] = useState('');
+  const [newTeacherPass, setNewTeacherPass] = useState('');
+  const [credMessage, setCredMessage] = useState('');
+  const [savingCred, setSavingCred] = useState(false);
 
   useEffect(() => {
     localStorage.setItem(SLIP_DRAFT_KEY, JSON.stringify(draftStudents));
@@ -173,7 +183,19 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
     URL.revokeObjectURL(url);
   }
 
-  const filteredQuestions = SEED_QUESTIONS.filter((q) => q.subject === questionSubject);
+  const filteredQuestions = SEED_QUESTIONS.filter((q) => {
+    if (q.subject !== questionSubject) return false;
+    if (questionTypeFilter !== 'all' && q.type !== questionTypeFilter) return false;
+    if (questionSearch.trim()) {
+      const kw = questionSearch.trim().toLowerCase();
+      return (
+        q.stem.toLowerCase().includes(kw) ||
+        q.unit.toLowerCase().includes(kw) ||
+        q.answer.toLowerCase().includes(kw)
+      );
+    }
+    return true;
+  });
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
@@ -221,6 +243,15 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" /> 三科題庫 ({SEED_QUESTIONS.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('settings')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 ${
+              tab === 'settings' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            <Settings className="w-3.5 h-3.5" /> GAS 程式碼＆教師帳密
           </button>
         </div>
       </div>
@@ -481,8 +512,33 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
             </button>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              value={questionSearch}
+              onChange={(e) => setQuestionSearch(e.target.value)}
+              placeholder="搜尋題目關鍵字、單元或答案…"
+              className="flex-1 min-w-52 px-3.5 py-2 rounded-xl border border-slate-200 text-xs"
+            />
+            {(['all', 'true_false', 'choice', 'short_answer'] as const).map((tp) => (
+              <button
+                key={tp}
+                type="button"
+                onClick={() => setQuestionTypeFilter(tp)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
+                  questionTypeFilter === tp
+                    ? 'bg-sky-50 border-sky-400 text-sky-800'
+                    : 'border-slate-200 text-slate-600'
+                }`}
+              >
+                {tp === 'all' ? '全部題型' : getQuestionTypeLabel(tp)}
+              </button>
+            ))}
+            <span className="text-xs text-slate-500 ml-auto">符合 {filteredQuestions.length} 題（顯示前 60 題）</span>
+          </div>
+
           <div className="space-y-3">
-            {filteredQuestions.map((q) => (
+            {filteredQuestions.slice(0, 60).map((q) => (
               <div key={q.id} className="rounded-2xl border border-slate-200 p-4 space-y-1.5">
                 <div className="flex items-center gap-2 text-xs">
                   <span className="font-mono font-bold text-slate-500">{q.id}</span>
@@ -498,6 +554,112 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
                 </p>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {tab === 'settings' && (
+        <div className="space-y-6">
+          {/* 區塊一：一鍵複製 GAS 程式碼 */}
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-800">
+                  首次使用：複製 Google Apps Script 後端程式碼（Code.gs）
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  在你的 Google 試算表開啟「擴充功能 → Apps Script」，貼上以下完整程式碼 → 執行 <code className="bg-slate-100 px-1 rounded">setupSheets</code> → 部署為網頁應用程式（存取權限選「所有人」）→ 將網址貼回上方連線框即可。
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(gasCodeRaw);
+                  setCopiedGas(true);
+                  setTimeout(() => setCopiedGas(false), 2500);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs shrink-0"
+              >
+                <Copy className="w-4 h-4" /> {copiedGas ? '已複製完整 Code.gs！' : '一鍵複製全部 GAS 程式碼'}
+              </button>
+            </div>
+
+            <pre className="bg-slate-900 text-slate-100 rounded-2xl p-4 text-[11px] font-mono overflow-x-auto max-h-80 leading-relaxed">
+              <code>{gasCodeRaw}</code>
+            </pre>
+          </div>
+
+          {/* 區塊二：修改教師後台帳密（寫入試算表 Users 分頁） */}
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div className="flex items-center gap-2">
+              <KeyRound className="w-5 h-5 text-indigo-600" />
+              <div>
+                <h3 className="text-base font-extrabold text-slate-800">修改教師後台登入帳號與密碼</h3>
+                <p className="text-xs text-slate-500">
+                  更新後的教師帳密會直接加密寫入 Google 試算表 <code className="bg-slate-100 px-1 rounded">Users</code> 分頁，不會顯示在任何登入畫面上。
+                </p>
+              </div>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setSavingCred(true);
+                setCredMessage('');
+                try {
+                  const res = await repository.updateTeacherCredentials(newTeacherUser, newTeacherPass, token);
+                  if (res.ok) {
+                    setCredMessage(
+                      repository.mode === 'google_sheets'
+                        ? '✅ 已成功更新教師後台帳密並加密寫入 Google 試算表！下次登入請使用新帳密。'
+                        : '⚠️ 已在本機測試模式更新教師帳密（尚未連線至 Google 試算表）。',
+                    );
+                    setNewTeacherPass('');
+                  } else {
+                    setCredMessage(`⚠️ 更新失敗：${res.error ?? '請稍後再試'}`);
+                  }
+                } finally {
+                  setSavingCred(false);
+                }
+              }}
+              className="grid sm:grid-cols-3 gap-3 items-end"
+            >
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">新教師帳號</label>
+                <input
+                  type="text"
+                  required
+                  value={newTeacherUser}
+                  onChange={(e) => setNewTeacherUser(e.target.value)}
+                  placeholder="輸入自訂教師帳號"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">新教師密碼</label>
+                <input
+                  type="password"
+                  required
+                  value={newTeacherPass}
+                  onChange={(e) => setNewTeacherPass(e.target.value)}
+                  placeholder="輸入新密碼"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={savingCred}
+                className="py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white text-sm font-extrabold"
+              >
+                {savingCred ? '儲存中…' : '儲存教師帳密至試算表'}
+              </button>
+            </form>
+
+            {credMessage && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-semibold text-emerald-800">
+                {credMessage}
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -138,7 +138,7 @@ export function AuthGate({ portal }: AuthGateProps) {
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder={isTeacherPortal ? '請輸入教師帳號（預設 teacher）' : '請輸入老師發給你的帳號（如 s01）'}
+              placeholder={isTeacherPortal ? '請輸入教師帳號' : '請輸入學生帳號'}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-400"
             />
           </div>
@@ -178,20 +178,6 @@ export function AuthGate({ portal }: AuthGateProps) {
                 : '登入並載入進度'}
           </button>
         </form>
-
-        {repository.mode === 'local_mock' && (
-          <p className="mt-5 text-xs text-center text-slate-400">
-            {isTeacherPortal ? (
-              <>
-                本機示範教師帳號：<code className="bg-slate-100 px-1.5 py-0.5 rounded">teacher / 1234</code>
-              </>
-            ) : (
-              <>
-                本機示範學生帳號：<code className="bg-slate-100 px-1.5 py-0.5 rounded">s01 / 1234</code>
-              </>
-            )}
-          </p>
-        )}
       </div>
     </div>
   );

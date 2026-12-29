@@ -54,5 +54,6 @@ export interface IRepository {
   appendAnswerLogs(logs: AnswerLog[], token: string): Promise<{ ok: boolean }>;
   fetchClassSummary(token: string): Promise<ClassSummaryRow[]>;
   batchCreateStudents(students: StudentCreateInput[], token: string): Promise<BatchCreateResult>;
+  updateTeacherCredentials(newUsername: string, newPassword: string, token: string): Promise<{ ok: boolean; error?: string }>;
   flushPendingQueue(): Promise<void>;
 }
