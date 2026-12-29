@@ -113,6 +113,11 @@ const SHEET_DEFS = {
       '作答時間 (created_at)',
     ],
   },
+  APP_CONFIG: {
+    name: '系統設定 (AppConfig)',
+    legacy: 'AppConfig',
+    headers: ['設定鍵 (key)', '設定值 (value)', '更新時間 (updated_at)'],
+  },
 };
 
 function setupSheets() {
@@ -124,6 +129,7 @@ function setupSheets() {
   ensureSheet_(ss, SHEET_DEFS.Q_MATH);
   ensureSheet_(ss, SHEET_DEFS.Q_SOCIAL);
   ensureSheet_(ss, SHEET_DEFS.LOGS);
+  ensureSheet_(ss, SHEET_DEFS.APP_CONFIG);
 
   const usersSheet = getSheet_(ss, SHEET_DEFS.USERS);
   if (usersSheet.getLastRow() === 1) {
@@ -173,6 +179,10 @@ function handlePost(body) {
       return jsonResponse_(handleUpgradeBilingualHeaders_(body));
     case 'fetchStudentSnapshot':
       return jsonResponse_(handleFetchStudentSnapshot_(body));
+    case 'getAppSettings':
+      return jsonResponse_(handleGetAppSettings_(body));
+    case 'saveAppSettings':
+      return jsonResponse_(handleSaveAppSettings_(body));
     default:
       return jsonResponse_({ ok: false, error: '未知的 API 指令：' + action });
   }
@@ -227,6 +237,52 @@ function handleFetchStudentSnapshot_(body) {
     }
   }
   return { ok: false, error: '找不到該學生資料' };
+}
+
+function handleGetAppSettings_(body) {
+  const session = verifyToken_(body.token);
+  if (!session) return { ok: false, settings: {}, error: '登入憑證無效' };
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = getSheet_(ss, SHEET_DEFS.APP_CONFIG);
+  const rows = sheet.getDataRange().getValues();
+  const settings = {};
+  for (let i = 1; i < rows.length; i++) {
+    const k = String(rows[i][0] || '').trim();
+    if (k) settings[k] = String(rows[i][1] || '');
+  }
+  return { ok: true, settings: settings };
+}
+
+function handleSaveAppSettings_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, error: '僅限教師修改系統設定' };
+  }
+  const incoming = body.settings && typeof body.settings === 'object' ? body.settings : {};
+  const keys = Object.keys(incoming);
+  if (keys.length === 0) return { ok: true };
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = getSheet_(ss, SHEET_DEFS.APP_CONFIG);
+    const rows = sheet.getDataRange().getValues();
+    const keyRowMap = {};
+    for (let i = 1; i < rows.length; i++) {
+      const k = String(rows[i][0] || '').trim();
+      if (k) keyRowMap[k] = i + 1;
+    }
+    const now = new Date().toISOString();
+    for (let j = 0; j < keys.length; j++) {
+      const k = keys[j];
+      const v = String(incoming[k] || '').trim();
+      if (keyRowMap[k]) {
+        sheet.getRange(keyRowMap[k], 1, 1, 3).setValues([[k, v, now]]);
+      } else {
+        sheet.appendRow([k, v, now]);
+      }
+    }
+    return { ok: true };
+  });
 }
 
 /* ==================== 帳號與登入 ==================== */

@@ -69,5 +69,7 @@ export interface IRepository {
     mode: 'append' | 'replace',
     token: string,
   ): Promise<{ ok: boolean; importedCount: number; error?: string }>;
+  getAppSettings(token: string): Promise<Record<string, string>>;
+  saveAppSettings(settings: Record<string, string>, token: string): Promise<{ ok: boolean; error?: string }>;
   flushPendingQueue(): Promise<void>;
 }

@@ -1,14 +1,10 @@
+import { useState } from 'react';
+import { getSavedPublicSiteUrl } from '@core/repository';
 import { useAppStore } from '@core/store/useAppStore';
 import { appStore } from '@core/store';
 import { AuthGate } from '@modules/auth-account';
 import { TeacherDashboard } from '@modules/teacher-admin';
 import { ExternalLink, GraduationCap, LogOut } from 'lucide-react';
-
-function getStudentSiteUrl(): string {
-  if (typeof window === 'undefined') return './';
-  const url = new URL('./', window.location.href);
-  return url.toString();
-}
 
 /**
  * 獨立的教師管理後台網站（teacher.html）。
@@ -16,12 +12,11 @@ function getStudentSiteUrl(): string {
  */
 export function TeacherPortalApp() {
   const { user, token } = useAppStore();
+  const [studentUrl, setStudentUrl] = useState<string>(() => getSavedPublicSiteUrl());
 
   if (!user || !token || user.role !== 'teacher') {
     return <AuthGate portal="teacher" />;
   }
-
-  const studentUrl = getStudentSiteUrl();
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -64,6 +59,7 @@ export function TeacherPortalApp() {
           window.open(studentUrl, '_blank', 'noopener,noreferrer');
         }}
         backButtonLabel="開啟學生遊戲網站"
+        onSiteUrlChange={(nextUrl) => setStudentUrl(nextUrl)}
       />
     </div>
   );

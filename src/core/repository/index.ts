@@ -14,6 +14,34 @@ export type {
 } from './types';
 
 export const CUSTOM_GAS_URL_KEY = 'gbe_custom_gas_url_v1';
+export const PUBLIC_SITE_URL_KEY = 'gbe_public_site_url_v1';
+
+export function normalizePublicSiteUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    if (typeof window !== 'undefined') return new URL('./', window.location.href).toString();
+    return 'https://twedu-ai.com/GBELearning/';
+  }
+  const withoutTeacher = trimmed.replace(/\/teacher\.html(?:[?#].*)?$/i, '/');
+  return withoutTeacher.endsWith('/') ? withoutTeacher : `${withoutTeacher}/`;
+}
+
+export function getSavedPublicSiteUrl(): string {
+  if (typeof window !== 'undefined') {
+    const saved = (localStorage.getItem(PUBLIC_SITE_URL_KEY) ?? '').trim();
+    if (saved) return normalizePublicSiteUrl(saved);
+    return new URL('./', window.location.href).toString();
+  }
+  return 'https://twedu-ai.com/GBELearning/';
+}
+
+export function saveLocalPublicSiteUrl(raw: string): string {
+  const normalized = normalizePublicSiteUrl(raw);
+  if (typeof window !== 'undefined') {
+    localStorage.setItem(PUBLIC_SITE_URL_KEY, normalized);
+  }
+  return normalized;
+}
 
 export function getConfiguredGasUrl(): string {
   const envUrl = (import.meta.env.VITE_GAS_API_URL as string | undefined)?.trim();

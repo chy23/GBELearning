@@ -195,6 +195,26 @@ export class GoogleSheetsRepository implements IRepository {
     }
   }
 
+  async getAppSettings(token: string): Promise<Record<string, string>> {
+    try {
+      const res = await this.post<{ ok: boolean; settings?: Record<string, string> }>('getAppSettings', { token });
+      return res.settings ?? {};
+    } catch {
+      return {};
+    }
+  }
+
+  async saveAppSettings(
+    settings: Record<string, string>,
+    token: string,
+  ): Promise<{ ok: boolean; error?: string }> {
+    try {
+      return await this.post<{ ok: boolean; error?: string }>('saveAppSettings', { settings, token });
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
   async flushPendingQueue(): Promise<void> {
     const pendingRaw = localStorage.getItem(PENDING_PROGRESS_KEY);
     if (pendingRaw) {

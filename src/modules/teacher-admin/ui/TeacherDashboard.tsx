@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
-import { CUSTOM_GAS_URL_KEY, getConfiguredGasUrl, repository } from '@core/repository';
+import {
+  CUSTOM_GAS_URL_KEY,
+  getConfiguredGasUrl,
+  getSavedPublicSiteUrl,
+  normalizePublicSiteUrl,
+  repository,
+  saveLocalPublicSiteUrl,
+} from '@core/repository';
 import type { ClassSummaryRow, StudentCreateInput } from '@core/repository';
 import { TEACHER_PREVIEW_STORAGE_KEY } from '@core/store';
 import type { Subject } from '@core/types';
@@ -33,6 +40,7 @@ interface TeacherDashboardProps {
   token: string;
   onBack: () => void;
   backButtonLabel?: string;
+  onSiteUrlChange?: (url: string) => void;
 }
 
 const SLIP_DRAFT_KEY = 'gbe_teacher_slip_draft_v1';
@@ -50,7 +58,12 @@ function createInitialDraft(): StudentCreateInput[] {
   ];
 }
 
-export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大廳' }: TeacherDashboardProps) {
+export function TeacherDashboard({
+  token,
+  onBack,
+  backButtonLabel = '返回大廳',
+  onSiteUrlChange,
+}: TeacherDashboardProps) {
   const [tab, setTab] = useState<'overview' | 'accounts' | 'questions' | 'settings'>('accounts');
   const [summaryRows, setSummaryRows] = useState<ClassSummaryRow[]>([]);
   const [loadingSummary, setLoadingSummary] = useState(false);
@@ -58,10 +71,9 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
   const [overviewMessage, setOverviewMessage] = useState('');
 
   const [draftStudents, setDraftStudents] = useState<StudentCreateInput[]>(createInitialDraft);
-  const [siteUrl, setSiteUrl] = useState(() => {
-    if (typeof window === 'undefined') return 'https://chy23.github.io/GBELearning/';
-    return new URL('./', window.location.href).toString();
-  });
+  const [siteUrl, setSiteUrl] = useState(() => getSavedPublicSiteUrl());
+  const [savingSiteUrl, setSavingSiteUrl] = useState(false);
+  const [siteUrlSavedMsg, setSiteUrlSavedMsg] = useState('');
   const [creating, setCreating] = useState(false);
   const [createMessage, setCreateMessage] = useState('');
   const [showSlips, setShowSlips] = useState(false);
@@ -173,6 +185,45 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
   useEffect(() => {
     localStorage.setItem(SLIP_DRAFT_KEY, JSON.stringify(draftStudents));
   }, [draftStudents]);
+
+  // 啟動時從雲端試算表讀取已記錄的「遊戲網站公開網址」
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const settings = await repository.getAppSettings(token);
+      if (!active) return;
+      if (settings.public_site_url) {
+        const normalized = saveLocalPublicSiteUrl(settings.public_site_url);
+        setSiteUrl(normalized);
+        onSiteUrlChange?.(normalized);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  async function handleSaveSiteUrl() {
+    setSavingSiteUrl(true);
+    setSiteUrlSavedMsg('');
+    try {
+      const normalized = saveLocalPublicSiteUrl(siteUrl);
+      setSiteUrl(normalized);
+      onSiteUrlChange?.(normalized);
+      const res = await repository.saveAppSettings({ public_site_url: normalized }, token);
+      if (res.ok) {
+        setSiteUrlSavedMsg(
+          repository.mode === 'google_sheets'
+            ? '✅ 已儲存至試算表「系統設定 (AppConfig)」並同步套用到通知單、學生網站連結與模擬畫面！'
+            : '✅ 已記錄於本機並套用到通知單、學生網站連結與模擬畫面！',
+        );
+      } else {
+        setSiteUrlSavedMsg(`⚠️ 本機已記錄，但寫入試算表失敗：${res.error ?? '請先同步最新 GAS 核心'}`);
+      }
+    } finally {
+      setSavingSiteUrl(false);
+    }
+  }
 
   async function loadSummary() {
     setLoadingSummary(true);
@@ -425,14 +476,29 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="flex-1 min-w-64">
               <label className="block text-xs font-bold text-slate-600 mb-1">
-                遊戲網站公開網址（將印在小通知單 QR Code 連結中）
+                遊戲網站公開網址（自動套用於小通知單 QR Code、前往學生網站與模擬學生畫面）
               </label>
-              <input
-                type="url"
-                value={siteUrl}
-                onChange={(e) => setSiteUrl(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-mono"
-              />
+              <div className="flex gap-2">
+                <input
+                  type="url"
+                  value={siteUrl}
+                  onChange={(e) => {
+                    setSiteUrl(e.target.value);
+                    setSiteUrlSavedMsg('');
+                  }}
+                  placeholder="https://twedu-ai.com/GBELearning/"
+                  className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-mono"
+                />
+                <button
+                  type="button"
+                  disabled={savingSiteUrl}
+                  onClick={() => void handleSaveSiteUrl()}
+                  className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 disabled:opacity-60 text-white text-xs font-bold shrink-0"
+                >
+                  {savingSiteUrl ? '儲存中…' : '儲存網址'}
+                </button>
+              </div>
+              {siteUrlSavedMsg && <p className="text-[11px] font-semibold text-emerald-700 mt-1">{siteUrlSavedMsg}</p>}
             </div>
 
             <div className="flex flex-wrap gap-2">
@@ -605,7 +671,8 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
                                 TEACHER_PREVIEW_STORAGE_KEY,
                                 JSON.stringify({ user: res.user, progress: res.progress, createdAt: Date.now() }),
                               );
-                              const previewUrl = new URL('./?preview=1', window.location.href).toString();
+                              const targetBase = normalizePublicSiteUrl(siteUrl);
+                              const previewUrl = new URL('?preview=1', targetBase).toString();
                               window.open(previewUrl, '_blank');
                             } finally {
                               setPreviewingUserId(null);
@@ -930,7 +997,7 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
       {showSlips && (
         <StudentSlipsModal
           students={draftStudents}
-          siteUrl={siteUrl}
+          siteUrl={normalizePublicSiteUrl(siteUrl)}
           onClose={() => setShowSlips(false)}
         />
       )}

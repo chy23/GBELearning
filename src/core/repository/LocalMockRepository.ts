@@ -210,6 +210,16 @@ export class LocalMockRepository implements IRepository {
     return { ok: true, importedCount: added.length };
   }
 
+  async getAppSettings(): Promise<Record<string, string>> {
+    return readJson<Record<string, string>>('gbe_mock_app_settings_v1', {});
+  }
+
+  async saveAppSettings(settings: Record<string, string>): Promise<{ ok: boolean; error?: string }> {
+    const existing = readJson<Record<string, string>>('gbe_mock_app_settings_v1', {});
+    localStorage.setItem('gbe_mock_app_settings_v1', JSON.stringify({ ...existing, ...settings }));
+    return { ok: true };
+  }
+
   async flushPendingQueue(): Promise<void> {
     // Local mode saves immediately.
   }
