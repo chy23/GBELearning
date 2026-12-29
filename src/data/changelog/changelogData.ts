@@ -88,6 +88,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.9.9',
+    date: '2026-12-29',
+    headline: '「冒險功能模組」移至教師後台並提供雲端開關控制',
+    items: [
+      {
+        category: '功能',
+        title: '教師後台新增「冒險功能模組」獨立開關與專注測驗模式',
+        details:
+          '將「冒險功能模組」清單從學生端大廳移除，移至教師後台專屬分頁並提供各模組即時開關（同步儲存於試算表 AppConfig）；支援一鍵切換「專注測驗模式」或「全部開啟」，關閉的模組將自動隱藏於學生端導覽列與大廳（關閉音效模組時同步強制靜音）。',
+      },
+    ],
+  },
+  {
     version: 'v1.9.8',
     date: '2026-12-29',
     headline: '教師後台「學生建帳＆小通知單」自動同步試算表既有學生名單',

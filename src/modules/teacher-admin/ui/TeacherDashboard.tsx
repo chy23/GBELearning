@@ -11,6 +11,15 @@ import type { ClassSummaryRow, StudentCreateInput } from '@core/repository';
 import { TEACHER_PREVIEW_STORAGE_KEY } from '@core/store';
 import type { Question, Subject } from '@core/types';
 import { getQuestionTypeLabel, getSubjectLabel } from '@modules/question-bank';
+import {
+  CORE_REQUIRED_MODULES,
+  DEFAULT_MODULE_TOGGLES,
+  loadLocalModuleToggles,
+  MODULE_REGISTRY,
+  parseModuleToggles,
+  saveLocalModuleToggles,
+} from '@modules/index';
+import type { ModuleId, ModuleToggleMap } from '@modules/index';
 import { parseQuestionsFromFile, parseStudentsFromCsv } from '../logic/importParsers';
 import { StudentSlipsModal } from './StudentSlipsModal';
 import gasCodeRaw from '../../../../gas/Code.gs?raw';
@@ -34,6 +43,7 @@ import {
   Settings,
   Eye,
   Dices,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 /**
@@ -93,7 +103,10 @@ export function TeacherDashboard({
   backButtonLabel = '返回大廳',
   onSiteUrlChange,
 }: TeacherDashboardProps) {
-  const [tab, setTab] = useState<'overview' | 'accounts' | 'questions' | 'settings'>('accounts');
+  const [tab, setTab] = useState<'overview' | 'accounts' | 'questions' | 'modules' | 'settings'>('accounts');
+  const [moduleToggles, setModuleToggles] = useState<ModuleToggleMap>(() => loadLocalModuleToggles());
+  const [savingModules, setSavingModules] = useState(false);
+  const [moduleSaveMsg, setModuleSaveMsg] = useState('');
   const [summaryRows, setSummaryRows] = useState<ClassSummaryRow[]>([]);
   const [loadingSummary, setLoadingSummary] = useState(false);
   const [previewingUserId, setPreviewingUserId] = useState<string | null>(null);
@@ -239,6 +252,11 @@ export function TeacherDashboard({
         setSiteUrl(normalized);
         onSiteUrlChange?.(normalized);
       }
+      if (settings.module_toggles_json) {
+        const parsed = parseModuleToggles(settings.module_toggles_json);
+        setModuleToggles(parsed);
+        saveLocalModuleToggles(parsed);
+      }
       setSummaryRows(rows);
       if (rows.length > 0) {
         mergeSheetRowsIntoDraft(rows);
@@ -297,6 +315,48 @@ export function TeacherDashboard({
     } finally {
       setSyncingRoster(false);
     }
+  }
+
+  async function persistModuleToggles(next: ModuleToggleMap, label: string) {
+    setModuleToggles(next);
+    saveLocalModuleToggles(next);
+    setSavingModules(true);
+    setModuleSaveMsg('');
+    try {
+      const res = await repository.saveAppSettings({ module_toggles_json: JSON.stringify(next) }, token);
+      if (res.ok) {
+        setModuleSaveMsg(`✅ ${label}（已即時同步至試算表，學生重新整理後立即生效）`);
+      } else {
+        setModuleSaveMsg(`⚠️ 本機已更新，但寫入試算表失敗：${res.error ?? '請稍後再試'}`);
+      }
+    } finally {
+      setSavingModules(false);
+    }
+  }
+
+  function handleToggleModule(id: ModuleId) {
+    if (CORE_REQUIRED_MODULES.includes(id)) return;
+    const next: ModuleToggleMap = { ...moduleToggles, [id]: !moduleToggles[id] };
+    const mod = MODULE_REGISTRY.find((m) => m.id === id);
+    const stateText = next[id] ? '已開啟' : '已關閉';
+    void persistModuleToggles(next, `「${mod?.name ?? id}」${stateText}`);
+  }
+
+  function handleApplyModulePreset(preset: 'all_on' | 'focus_quiz') {
+    const next: ModuleToggleMap =
+      preset === 'all_on'
+        ? { ...DEFAULT_MODULE_TOGGLES }
+        : {
+            ...DEFAULT_MODULE_TOGGLES,
+            avatar: false,
+            pet: false,
+            mount: false,
+            'economy-shop': false,
+            island: false,
+            'sound-vfx': false,
+          };
+    const label = preset === 'all_on' ? '已開啟全部冒險功能模組' : '已切換為「專注測驗模式」（僅保留答題戰鬥、題庫錯題與學習歷程）';
+    void persistModuleToggles(next, label);
   }
 
   async function handleSaveSiteUrl() {
@@ -537,6 +597,15 @@ export function TeacherDashboard({
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" /> 試算表題庫 ({totalCloudQuestions})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('modules')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 ${
+              tab === 'modules' ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" /> 冒險功能模組
           </button>
           <button
             type="button"
@@ -1033,6 +1102,106 @@ export function TeacherDashboard({
                 </p>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {tab === 'modules' && (
+        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-extrabold text-slate-800 flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4 text-teal-600" />
+                冒險功能模組開關控制（同步至全班學生端）
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                可依課堂節奏隨時開啟或暫時隱藏學生端功能模組（例如測驗時暫關捏臉、小島、寵物或音效），設定會自動存入 Google 試算表。
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={savingModules}
+                onClick={() => handleApplyModulePreset('all_on')}
+                className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-extrabold cursor-pointer disabled:opacity-60"
+              >
+                全部開啟
+              </button>
+              <button
+                type="button"
+                disabled={savingModules}
+                onClick={() => handleApplyModulePreset('focus_quiz')}
+                className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-extrabold cursor-pointer disabled:opacity-60"
+              >
+                專注測驗模式
+              </button>
+            </div>
+          </div>
+
+          {moduleSaveMsg && (
+            <div className="rounded-xl bg-teal-50 border border-teal-200 px-4 py-2.5 text-xs font-bold text-teal-800">
+              {moduleSaveMsg}
+            </div>
+          )}
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {MODULE_REGISTRY.filter((m) => !m.teacherOnly).map((mod) => {
+              const isCore = CORE_REQUIRED_MODULES.includes(mod.id);
+              const enabled = isCore || moduleToggles[mod.id] !== false;
+              return (
+                <div
+                  key={mod.id}
+                  className={`rounded-2xl border p-4 flex flex-col justify-between gap-3 transition ${
+                    enabled ? 'bg-white border-slate-200 shadow-xs' : 'bg-slate-50 border-slate-200/80 opacity-75'
+                  }`}
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-slate-800 text-sm">{mod.name}</span>
+                      <span
+                        className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0 ${
+                          isCore
+                            ? 'bg-sky-100 text-sky-700'
+                            : enabled
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {isCore ? '核心常駐' : enabled ? '已開啟' : '已關閉'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 leading-relaxed">{mod.description}</p>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {isCore ? '登入與雲端存檔必備模組' : enabled ? '學生端正常顯示' : '學生端已隱藏'}
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={enabled}
+                      disabled={isCore || savingModules}
+                      onClick={() => handleToggleModule(mod.id)}
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                        isCore
+                          ? 'bg-sky-400 cursor-not-allowed opacity-70'
+                          : enabled
+                            ? 'bg-teal-600 cursor-pointer'
+                            : 'bg-slate-300 cursor-pointer'
+                      }`}
+                      title={isCore ? '核心模組不可關閉' : enabled ? '點擊關閉此模組' : '點擊開啟此模組'}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                          enabled ? 'translate-x-6' : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

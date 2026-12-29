@@ -32,3 +32,66 @@ export const MODULE_REGISTRY: ModuleDescriptor[] = [
   { id: 'teacher-admin', name: '老師管理後台', phase: 1, description: '全班 25 人進度總覽、高頻錯題統計與題庫管理', teacherOnly: true },
   { id: 'sound-vfx', name: '音效與打擊手感', phase: 1, description: '答對特效與音效控制（支援教室一鍵靜音）' },
 ];
+
+export type ModuleToggleMap = Record<ModuleId, boolean>;
+
+/** 核心模組（不可關閉，避免學生無法登入或同步存檔） */
+export const CORE_REQUIRED_MODULES: ModuleId[] = ['auth-account'];
+
+export const LOCAL_MODULE_TOGGLES_KEY = 'gbe_module_toggles_v1';
+
+export const DEFAULT_MODULE_TOGGLES: ModuleToggleMap = {
+  'auth-account': true,
+  'question-bank': true,
+  battle: true,
+  avatar: true,
+  pet: true,
+  mount: true,
+  island: true,
+  'economy-shop': true,
+  'learning-analytics': true,
+  'teacher-admin': true,
+  'sound-vfx': true,
+};
+
+export function parseModuleToggles(raw?: string | null): ModuleToggleMap {
+  const result: ModuleToggleMap = { ...DEFAULT_MODULE_TOGGLES };
+  if (!raw) return result;
+  try {
+    const parsed = JSON.parse(raw) as Partial<Record<ModuleId, unknown>>;
+    if (parsed && typeof parsed === 'object') {
+      for (const key of Object.keys(DEFAULT_MODULE_TOGGLES) as ModuleId[]) {
+        if (typeof parsed[key] === 'boolean') {
+          result[key] = parsed[key] as boolean;
+        }
+      }
+    }
+  } catch {
+    // ignore invalid json
+  }
+  for (const coreId of CORE_REQUIRED_MODULES) {
+    result[coreId] = true;
+  }
+  return result;
+}
+
+export function loadLocalModuleToggles(): ModuleToggleMap {
+  try {
+    return parseModuleToggles(localStorage.getItem(LOCAL_MODULE_TOGGLES_KEY));
+  } catch {
+    return { ...DEFAULT_MODULE_TOGGLES };
+  }
+}
+
+export function saveLocalModuleToggles(toggles: ModuleToggleMap): void {
+  try {
+    localStorage.setItem(LOCAL_MODULE_TOGGLES_KEY, JSON.stringify(toggles));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function isModuleEnabled(toggles: ModuleToggleMap, id: ModuleId): boolean {
+  if (CORE_REQUIRED_MODULES.includes(id)) return true;
+  return toggles[id] !== false;
+}

@@ -33,7 +33,13 @@ import type { LeafyDialogueLine } from '@modules/narrative';
 import { CHANGELOG_ENTRIES, ChangelogModal, CURRENT_APP_VERSION } from '@modules/changelog';
 import { WrongBookView } from '@modules/question-bank';
 import { soundVfx } from '@modules/sound-vfx';
-import { MODULE_REGISTRY } from '@modules/index';
+import {
+  isModuleEnabled,
+  loadLocalModuleToggles,
+  parseModuleToggles,
+  saveLocalModuleToggles,
+} from '@modules/index';
+import type { ModuleToggleMap } from '@modules/index';
 import {
   BookOpen,
   Calculator,
@@ -43,7 +49,6 @@ import {
   RefreshCw,
   LogOut,
   Coins,
-  ShieldCheck,
   Sparkles,
   Swords,
   BookMarked,
@@ -114,26 +119,64 @@ export function App() {
   const [showChangelog, setShowChangelog] = useState(false);
   const [lobbyLeafy, setLobbyLeafy] = useState<LeafyDialogueLine>(() => getNpcLine('first_meet'));
   const [classTree, setClassTree] = useState<ClassTruthTreeStatus | null>(null);
+  const [moduleToggles, setModuleToggles] = useState<ModuleToggleMap>(() => loadLocalModuleToggles());
 
   useEffect(() => {
     if (!token) return;
     let active = true;
-    void repository.fetchClassTruthTree(token).then((status) => {
-      if (active && status) setClassTree(status);
-    });
+    void Promise.all([repository.fetchClassTruthTree(token), repository.getAppSettings(token)]).then(
+      ([status, settings]) => {
+        if (!active) return;
+        if (status) setClassTree(status);
+        if (settings.module_toggles_json) {
+          const parsed = parseModuleToggles(settings.module_toggles_json);
+          setModuleToggles(parsed);
+          saveLocalModuleToggles(parsed);
+        }
+      },
+    );
     return () => {
       active = false;
     };
   }, [token, progress?.updatedAt]);
 
+  // 教師關閉音效模組時自動靜音並停止背景音樂
+  const soundEnabled = isModuleEnabled(moduleToggles, 'sound-vfx');
   useEffect(() => {
     if (!user) return;
+    if (!soundEnabled) {
+      soundVfx.stopBgm();
+      if (!soundVfx.isMuted()) {
+        soundVfx.toggleMute();
+        setMuted(true);
+      }
+      return;
+    }
     if (screen.view === 'battle') {
       soundVfx.startBgm(screen.subject === 'demon' ? 'demon' : 'battle');
     } else {
       soundVfx.startBgm('lobby');
     }
-  }, [screen, user]);
+  }, [screen, user, soundEnabled]);
+
+  // 若目前頁面所屬模組被教師關閉，自動返回冒險大廳
+  useEffect(() => {
+    const viewModuleMap: Partial<Record<ActiveScreen['view'], keyof ModuleToggleMap>> = {
+      battle: 'battle',
+      wrong_book: 'question-bank',
+      avatar_studio: 'avatar',
+      equipment: 'avatar',
+      shop: 'economy-shop',
+      pets: 'pet',
+      mounts: 'mount',
+      island: 'island',
+      analytics: 'learning-analytics',
+    };
+    const modId = viewModuleMap[screen.view];
+    if (modId && !isModuleEnabled(moduleToggles, modId)) {
+      setScreen({ view: 'lobby' });
+    }
+  }, [screen.view, moduleToggles]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -162,7 +205,14 @@ export function App() {
   }
 
   const wrongCount = Object.keys(progress.wrongBook).length;
-  const studentModules = MODULE_REGISTRY.filter((m) => !m.teacherOnly);
+  const modBattle = isModuleEnabled(moduleToggles, 'battle');
+  const modQuestions = isModuleEnabled(moduleToggles, 'question-bank');
+  const modAvatar = isModuleEnabled(moduleToggles, 'avatar');
+  const modPet = isModuleEnabled(moduleToggles, 'pet');
+  const modMount = isModuleEnabled(moduleToggles, 'mount');
+  const modShop = isModuleEnabled(moduleToggles, 'economy-shop');
+  const modIsland = isModuleEnabled(moduleToggles, 'island');
+  const modAnalytics = isModuleEnabled(moduleToggles, 'learning-analytics');
   const combatStats = computeCombatStats(progress);
   const demonUnlocked = isDemonRealmUnlocked(progress);
   const currentClassInfo = HERO_CLASSES[progress.heroClass ?? 'swordsman'];
@@ -259,128 +309,148 @@ export function App() {
 
             {/* 桌機／橫向平板導覽列（手機與直向平板改由底部拇指導覽列操作） */}
             <div className="hidden lg:flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  soundVfx.playClick();
-                  setScreen({ view: 'shop' });
-                }}
-                className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 border-blue-800 text-white text-xs font-extrabold"
-              >
-                <ShoppingBag className="w-3.5 h-3.5" /> 商店
-              </button>
+              {modShop && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setScreen({ view: 'shop' });
+                  }}
+                  className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 border-blue-800 text-white text-xs font-extrabold"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" /> 商店
+                </button>
+              )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  soundVfx.playClick();
-                  setScreen({ view: 'avatar_studio' });
-                }}
-                className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs font-extrabold"
-              >
-                <Palette className="w-3.5 h-3.5" /> 捏臉
-              </button>
+              {modAvatar && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundVfx.playClick();
+                      setScreen({ view: 'avatar_studio' });
+                    }}
+                    className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs font-extrabold"
+                  >
+                    <Palette className="w-3.5 h-3.5" /> 捏臉
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  soundVfx.playClick();
-                  setScreen({ view: 'equipment' });
-                }}
-                className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500 border-sky-700 text-white text-xs font-extrabold"
-              >
-                <Shield className="w-3.5 h-3.5" /> 裝備
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundVfx.playClick();
+                      setScreen({ view: 'equipment' });
+                    }}
+                    className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500 border-sky-700 text-white text-xs font-extrabold"
+                  >
+                    <Shield className="w-3.5 h-3.5" /> 裝備
+                  </button>
+                </>
+              )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  soundVfx.playClick();
-                  setScreen({ view: 'pets' });
-                }}
-                className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-pink-500 border-pink-700 text-white text-xs font-extrabold"
-              >
-                <PawPrint className="w-3.5 h-3.5" /> 寵物
-              </button>
+              {modPet && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setScreen({ view: 'pets' });
+                  }}
+                  className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-pink-500 border-pink-700 text-white text-xs font-extrabold"
+                >
+                  <PawPrint className="w-3.5 h-3.5" /> 寵物
+                </button>
+              )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  soundVfx.playClick();
-                  setScreen({ view: 'mounts' });
-                }}
-                className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 border-emerald-700 text-white text-xs font-extrabold"
-              >
-                <Compass className="w-3.5 h-3.5" /> 坐騎
-              </button>
+              {modMount && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setScreen({ view: 'mounts' });
+                  }}
+                  className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 border-emerald-700 text-white text-xs font-extrabold"
+                >
+                  <Compass className="w-3.5 h-3.5" /> 坐騎
+                </button>
+              )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  soundVfx.playClick();
-                  setScreen({ view: 'island' });
-                }}
-                className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-500 border-teal-700 text-white text-xs font-extrabold"
-              >
-                <Palmtree className="w-3.5 h-3.5" /> 小島
-              </button>
+              {modIsland && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setScreen({ view: 'island' });
+                  }}
+                  className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-500 border-teal-700 text-white text-xs font-extrabold"
+                >
+                  <Palmtree className="w-3.5 h-3.5" /> 小島
+                </button>
+              )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  soundVfx.playClick();
-                  setScreen({ view: 'analytics' });
-                }}
-                className="clay-btn relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500 border-indigo-700 text-white text-xs font-extrabold"
-              >
-                <BarChart3 className="w-3.5 h-3.5" /> 巡邏任務
-                {claimablePatrolCount > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-amber-300 text-slate-900 text-[10px] font-extrabold">
-                    {claimablePatrolCount}
-                  </span>
-                )}
-              </button>
+              {modAnalytics && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setScreen({ view: 'analytics' });
+                  }}
+                  className="clay-btn relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500 border-indigo-700 text-white text-xs font-extrabold"
+                >
+                  <BarChart3 className="w-3.5 h-3.5" /> 巡邏任務
+                  {claimablePatrolCount > 0 && (
+                    <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-amber-300 text-slate-900 text-[10px] font-extrabold">
+                      {claimablePatrolCount}
+                    </span>
+                  )}
+                </button>
+              )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  soundVfx.playClick();
-                  setScreen({ view: 'wrong_book' });
-                }}
-                className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500 border-rose-700 text-white text-xs font-extrabold"
-              >
-                <BookMarked className="w-3.5 h-3.5" /> 弱點解析 ({wrongCount})
-              </button>
+              {modQuestions && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setScreen({ view: 'wrong_book' });
+                  }}
+                  className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500 border-rose-700 text-white text-xs font-extrabold"
+                >
+                  <BookMarked className="w-3.5 h-3.5" /> 弱點解析 ({wrongCount})
+                </button>
+              )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                const next = soundVfx.toggleBgm(
-                  screen.view === 'battle' ? (screen.subject === 'demon' ? 'demon' : 'battle') : 'lobby',
-                );
-                setBgmOn(next);
-              }}
-              className={`min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl border transition cursor-pointer ${
-                bgmOn && !muted
-                  ? 'border-blue-300 bg-blue-50 text-blue-700'
-                  : 'border-slate-200 hover:bg-slate-100 text-slate-500'
-              }`}
-              title={bgmOn ? '關閉背景音樂' : '開啟遊戲背景音樂'}
-              aria-label={bgmOn ? '關閉背景音樂' : '開啟遊戲背景音樂'}
-            >
-              <Music className="w-4 h-4" />
-            </button>
+            {soundEnabled && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = soundVfx.toggleBgm(
+                      screen.view === 'battle' ? (screen.subject === 'demon' ? 'demon' : 'battle') : 'lobby',
+                    );
+                    setBgmOn(next);
+                  }}
+                  className={`min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl border transition cursor-pointer ${
+                    bgmOn && !muted
+                      ? 'border-blue-300 bg-blue-50 text-blue-700'
+                      : 'border-slate-200 hover:bg-slate-100 text-slate-500'
+                  }`}
+                  title={bgmOn ? '關閉背景音樂' : '開啟遊戲背景音樂'}
+                  aria-label={bgmOn ? '關閉背景音樂' : '開啟遊戲背景音樂'}
+                >
+                  <Music className="w-4 h-4" />
+                </button>
 
-            <button
-              type="button"
-              onClick={() => setMuted(soundVfx.toggleMute())}
-              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer"
-              title={muted ? '開啟音效' : '教室一鍵靜音'}
-              aria-label={muted ? '開啟音效' : '教室一鍵靜音'}
-            >
-              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            </button>
+                <button
+                  type="button"
+                  onClick={() => setMuted(soundVfx.toggleMute())}
+                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer"
+                  title={muted ? '開啟音效' : '教室一鍵靜音'}
+                  aria-label={muted ? '開啟音效' : '教室一鍵靜音'}
+                >
+                  {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                </button>
+              </>
+            )}
 
             <div
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 text-xs font-medium"
@@ -472,7 +542,7 @@ export function App() {
                 <div className="w-28 h-32 rounded-2xl bg-white/18 backdrop-blur border-2 border-white/35 flex items-center justify-center p-1 shadow-inner">
                   <AvatarPreview avatar={progress.avatar} equipment={progress.equipment} className="w-24 h-28" />
                 </div>
-                {activePet && (
+                {modPet && activePet && (
                   <button
                     type="button"
                     onClick={() => setScreen({ view: 'pets' })}
@@ -487,7 +557,7 @@ export function App() {
                     />
                   </button>
                 )}
-                {equippedMount && (
+                {modMount && equippedMount && (
                   <button
                     type="button"
                     onClick={() => setScreen({ view: 'mounts' })}
@@ -541,29 +611,37 @@ export function App() {
               </div>
             </div>
 
-            <div className="flex flex-wrap sm:flex-col gap-2 shrink-0 w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() => setScreen({ view: 'avatar_studio' })}
-                className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-amber-400 border-amber-600 text-slate-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
-              >
-                <Palette className="w-4 h-4" /> 主角捏臉造型
-              </button>
-              <button
-                type="button"
-                onClick={() => setScreen({ view: 'equipment' })}
-                className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-sky-400 border-sky-600 text-slate-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
-              >
-                <Shield className="w-4 h-4" /> 穿戴裝備＆轉職
-              </button>
-              <button
-                type="button"
-                onClick={() => setScreen({ view: 'shop' })}
-                className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-pink-500 border-pink-700 text-white font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
-              >
-                <ShoppingBag className="w-4 h-4" /> 購買強化裝備
-              </button>
-            </div>
+            {(modAvatar || modShop) && (
+              <div className="flex flex-wrap sm:flex-col gap-2 shrink-0 w-full sm:w-auto">
+                {modAvatar && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setScreen({ view: 'avatar_studio' })}
+                      className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-amber-400 border-amber-600 text-slate-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
+                    >
+                      <Palette className="w-4 h-4" /> 主角捏臉造型
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setScreen({ view: 'equipment' })}
+                      className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-sky-400 border-sky-600 text-slate-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
+                    >
+                      <Shield className="w-4 h-4" /> 穿戴裝備＆轉職
+                    </button>
+                  </>
+                )}
+                {modShop && (
+                  <button
+                    type="button"
+                    onClick={() => setScreen({ view: 'shop' })}
+                    className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-pink-500 border-pink-700 text-white font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
+                  >
+                    <ShoppingBag className="w-4 h-4" /> 購買強化裝備
+                  </button>
+                )}
+              </div>
+            )}
           </section>
 
           {/* 遺忘之霧與真理之樹：引路人葉芽 + 守望者小隊進度 & 大陸傳說檔案 */}
@@ -615,27 +693,30 @@ export function App() {
                 >
                   傳說檔案 ({unlockedLoreCount}/{CONTINENT_LORE_CARDS.length})
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundVfx.playClick();
-                    setScreen({ view: 'analytics' });
-                  }}
-                  className="clay-btn py-2 rounded-xl bg-indigo-500 border-indigo-700 text-white text-[11px] font-extrabold"
-                >
-                  巡邏任務{claimablePatrolCount > 0 ? ` (${claimablePatrolCount})` : ''}
-                </button>
+                {modAnalytics && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundVfx.playClick();
+                      setScreen({ view: 'analytics' });
+                    }}
+                    className="clay-btn py-2 rounded-xl bg-indigo-500 border-indigo-700 text-white text-[11px] font-extrabold"
+                  >
+                    巡邏任務{claimablePatrolCount > 0 ? ` (${claimablePatrolCount})` : ''}
+                  </button>
+                )}
               </div>
             </div>
           </section>
 
-          <section>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <h2 className="font-display text-lg font-extrabold text-slate-800">
-                啟蒙大陸・三大知識領域（點選展開守護者巡邏）
-              </h2>
-              <span className="text-xs text-slate-500">涵蓋是非題・選擇題・簡答題｜觸發迷霧反噬自動收錄「弱點解析」</span>
-            </div>
+          {modBattle ? (
+            <section>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 className="font-display text-lg font-extrabold text-slate-800">
+                  啟蒙大陸・三大知識領域（點選展開守護者巡邏）
+                </h2>
+                <span className="text-xs text-slate-500">涵蓋是非題・選擇題・簡答題｜觸發迷霧反噬自動收錄「弱點解析」</span>
+              </div>
             <div className="grid md:grid-cols-3 gap-5">
               {SUBJECT_CARDS.map((card) => {
                 const Icon = card.icon;
@@ -741,7 +822,12 @@ export function App() {
                 </div>
               )}
             </div>
-          </section>
+            </section>
+          ) : (
+            <section className="clay-card p-6 text-center text-sm font-bold text-slate-600">
+              老師目前已暫時關閉「回合制答題戰鬥」模組，請先進行其他已開放的冒險活動！
+            </section>
+          )}
 
           <section>
             <div className="flex items-center justify-between gap-2 mb-3">
@@ -775,32 +861,6 @@ export function App() {
               </ul>
             </div>
           </section>
-
-          <section>
-            <div className="flex items-center gap-2 mb-4">
-              <ShieldCheck className="w-5 h-5 text-blue-600" />
-              <h2 className="font-display text-lg font-extrabold text-slate-800">冒險功能模組</h2>
-            </div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {studentModules.map((mod) => (
-                <div key={mod.id} className="clay-card p-4">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="font-bold text-slate-800 text-sm">{mod.name}</span>
-                    <span
-                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                        mod.phase <= 1
-                          ? 'bg-emerald-100 text-emerald-700'
-                          : 'bg-blue-50 text-blue-700'
-                      }`}
-                    >
-                      {mod.phase <= 1 ? '已上線' : '即將推出'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500 leading-relaxed">{mod.description}</p>
-                </div>
-              ))}
-            </div>
-          </section>
         </main>
       )}
       {/* 手機與直向平板專屬底部拇指導覽列（戰鬥時自動隱藏以釋放答題空間） */}
@@ -809,32 +869,34 @@ export function App() {
           aria-label="行動裝置主導覽"
           className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t-2 border-blue-100 shadow-[0_-6px_20px_rgba(15,23,42,0.08)] safe-bottom-nav print:hidden"
         >
-          <div className="max-w-xl mx-auto grid grid-cols-7 gap-0.5 px-1 pt-1.5">
+          <div className="max-w-xl mx-auto flex items-center justify-around gap-0.5 px-1 pt-1.5">
             {[
-              { id: 'lobby' as const, label: '大廳', icon: Home, badge: 0 },
-              { id: 'avatar_studio' as const, label: '捏臉', icon: Palette, badge: 0 },
-              { id: 'equipment' as const, label: '裝備', icon: Shield, badge: 0 },
-              { id: 'shop' as const, label: '商店', icon: ShoppingBag, badge: 0 },
-              { id: 'pets' as const, label: '寵物', icon: PawPrint, badge: 0 },
-              { id: 'mounts' as const, label: '坐騎', icon: Compass, badge: 0 },
-              { id: 'island' as const, label: '小島', icon: Palmtree, badge: 0 },
-            ].map((item) => {
-              const Icon = item.icon;
-              const active = screen.view === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    soundVfx.playClick();
-                    setScreen({ view: item.id });
-                  }}
-                  className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-extrabold transition cursor-pointer ${
-                    active
-                      ? 'bg-blue-50 text-blue-700'
-                      : 'text-slate-500 hover:bg-slate-50'
-                  }`}
-                >
+              { id: 'lobby' as const, label: '大廳', icon: Home, badge: 0, enabled: true },
+              { id: 'avatar_studio' as const, label: '捏臉', icon: Palette, badge: 0, enabled: modAvatar },
+              { id: 'equipment' as const, label: '裝備', icon: Shield, badge: 0, enabled: modAvatar },
+              { id: 'shop' as const, label: '商店', icon: ShoppingBag, badge: 0, enabled: modShop },
+              { id: 'pets' as const, label: '寵物', icon: PawPrint, badge: 0, enabled: modPet },
+              { id: 'mounts' as const, label: '坐騎', icon: Compass, badge: 0, enabled: modMount },
+              { id: 'island' as const, label: '小島', icon: Palmtree, badge: 0, enabled: modIsland },
+            ]
+              .filter((item) => item.enabled)
+              .map((item) => {
+                const Icon = item.icon;
+                const active = screen.view === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      soundVfx.playClick();
+                      setScreen({ view: item.id });
+                    }}
+                    className={`relative flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-extrabold transition cursor-pointer ${
+                      active
+                        ? 'bg-blue-50 text-blue-700'
+                        : 'text-slate-500 hover:bg-slate-50'
+                    }`}
+                  >
                   <Icon className={`w-4 h-4 ${active ? 'text-blue-600' : 'text-slate-500'}`} />
                   <span>{item.label}</span>
                   {item.badge > 0 && (
