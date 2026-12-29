@@ -194,6 +194,46 @@ textarea {
   font-weight: 500;
 }
 
+/* 臺灣國小數學課本標準「上下分子分母」分數樣式 */
+.math-mixed {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.14em;
+  vertical-align: middle;
+  margin: 0 0.16em;
+  font-variant-numeric: tabular-nums;
+}
+
+.math-whole {
+  font-size: 1.05em;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.math-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.08;
+  font-size: 0.84em;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.math-frac-num {
+  padding: 0 0.22em 0.08em;
+  border-bottom: 1.8px solid currentColor;
+  text-align: center;
+  min-width: 1.15em;
+}
+
+.math-frac-den {
+  padding: 0.08em 0.22em 0;
+  text-align: center;
+  min-width: 1.15em;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .clay-card,
   .clay-btn,

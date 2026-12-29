@@ -88,6 +88,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.9.1',
+    date: '2026-12-29',
+    headline: '數學題目全面支援「上下分子分母」標準分數排版',
+    items: [
+      {
+        category: '優化',
+        title: '數學題目、選項與解析全面升級為課本標準上下分數排版',
+        details:
+          '建立 MathRichText 模組，自動將數學領域中的真分數、假分數（如 7/8、7/5）與帶分數（如 1又4/17、2又1/7）渲染為標準上下分子分母與水平分數線，並自動避開日期與速率單位。',
+      },
+    ],
+  },
+  {
     version: 'v1.9.0',
     date: '2026-12-29',
     headline: '個人小島家園、學生學習分析＆守護者每日巡邏、全班點亮真理之樹連線',

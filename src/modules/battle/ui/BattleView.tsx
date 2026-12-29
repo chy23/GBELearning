@@ -4,6 +4,7 @@ import { repository } from '@core/repository';
 import { appStore } from '@core/store';
 import { eventBus } from '@core/event-bus';
 import { ZhuyinText } from '@core/zhuyin/ZhuyinText';
+import { MathRichText } from '@core/zhuyin/MathRichText';
 import {
   buildBattleDeck,
   getQuestionTypeLabel,
@@ -345,7 +346,11 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
           </div>
 
           <div className="text-lg font-extrabold text-slate-900 leading-relaxed">
-            <ZhuyinText tokens={currentQuestion.zhuyinTokens} fallbackText={currentQuestion.stem} />
+            {currentQuestion.subject === 'math' ? (
+              <MathRichText text={currentQuestion.stem} />
+            ) : (
+              <ZhuyinText tokens={currentQuestion.zhuyinTokens} fallbackText={currentQuestion.stem} />
+            )}
           </div>
 
           {currentQuestion.imageUrl && (
@@ -406,7 +411,9 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
                       <span className="shrink-0 w-7 h-7 rounded-xl bg-blue-100 text-blue-700 font-display text-xs font-extrabold flex items-center justify-center mt-0.5">
                         {['A', 'B', 'C', 'D'][idx] ?? idx + 1}
                       </span>
-                      <span className="leading-snug">{opt}</span>
+                      <span className="leading-snug">
+                        <MathRichText text={opt} enabled={currentQuestion.subject === 'math'} />
+                      </span>
                     </button>
                   );
                 })}
@@ -454,16 +461,27 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
             </span>
           </div>
 
-          <p className="font-bold text-slate-900">{battle.lastOutcome.question.stem}</p>
+          <p className="font-bold text-slate-900 leading-relaxed">
+            <MathRichText
+              text={battle.lastOutcome.question.stem}
+              enabled={battle.lastOutcome.question.subject === 'math'}
+            />
+          </p>
 
           <div className="grid sm:grid-cols-2 gap-3 text-sm">
             <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-rose-800">
               <span className="font-extrabold">你的回答：</span>
-              {battle.lastOutcome.submittedAnswer || '（空白）'}
+              <MathRichText
+                text={battle.lastOutcome.submittedAnswer || '（空白）'}
+                enabled={battle.lastOutcome.question.subject === 'math'}
+              />
             </div>
             <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-emerald-800">
               <span className="font-extrabold">正確答案：</span>
-              {battle.lastOutcome.question.answer}
+              <MathRichText
+                text={battle.lastOutcome.question.answer}
+                enabled={battle.lastOutcome.question.subject === 'math'}
+              />
             </div>
           </div>
 
@@ -471,7 +489,10 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
             <div className="font-extrabold text-amber-800 mb-1 flex items-center gap-1.5">
               <BookOpenCheck className="w-4 h-4" /> 弱點解析（看穿魔物偽裝，下次造成雙倍傷害）
             </div>
-            {battle.lastOutcome.question.explanation}
+            <MathRichText
+              text={battle.lastOutcome.question.explanation}
+              enabled={battle.lastOutcome.question.subject === 'math'}
+            />
           </div>
 
           <button

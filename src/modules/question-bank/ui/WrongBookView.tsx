@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Question, Subject, WrongBookEntry } from '@core/types';
+import { MathRichText } from '@core/zhuyin/MathRichText';
 import { SEED_QUESTIONS } from '@data/questions/sampleQuestions';
 import { getQuestionTypeLabel, getSubjectLabel } from '../logic/questionSelector';
 import { BookMarked, Swords, CheckCircle2, ArrowLeft, AlertCircle } from 'lucide-react';
@@ -109,22 +110,24 @@ export function WrongBookView({ wrongBook, onStartReviewBattle, onBack }: WrongB
                   </span>
                 </div>
 
-                <p className="font-bold text-slate-800 leading-relaxed">{q.stem}</p>
+                <p className="font-bold text-slate-800 leading-relaxed">
+                  <MathRichText text={q.stem} enabled={q.subject === 'math'} />
+                </p>
 
                 <div className="grid sm:grid-cols-2 gap-2 text-xs">
                   <div className="bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-rose-800">
                     <span className="font-bold">上次作答：</span>
-                    {entry.lastSelected || '（未填答）'}
+                    <MathRichText text={entry.lastSelected || '（未填答）'} enabled={q.subject === 'math'} />
                   </div>
                   <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-emerald-800">
                     <span className="font-bold">正確答案：</span>
-                    {q.answer}
+                    <MathRichText text={q.answer} enabled={q.subject === 'math'} />
                   </div>
                 </div>
 
-                <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-3 text-sm text-amber-950">
-                  <span className="font-extrabold text-amber-800">💡 錯題說明：</span>
-                  {q.explanation}
+                <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-3 text-sm text-amber-950 leading-relaxed">
+                  <span className="font-extrabold text-amber-800">💡 弱點解析：</span>
+                  <MathRichText text={q.explanation} enabled={q.subject === 'math'} />
                 </div>
               </div>
             );
