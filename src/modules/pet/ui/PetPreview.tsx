@@ -1,3 +1,4 @@
+import { getAssetUrl } from '@data/assets/assetManifest';
 import { PET_COSMETIC_BY_ID, PET_SPECIES_BY_ID } from '@data/catalogs/petCatalog';
 
 interface PetPreviewProps {
@@ -9,6 +10,17 @@ interface PetPreviewProps {
 
 export function PetPreview({ speciesId, outfitId, accessoryId, className = 'w-24 h-24' }: PetPreviewProps) {
   const species = PET_SPECIES_BY_ID[speciesId] ?? PET_SPECIES_BY_ID.pet_shiba;
+  const customUrl = getAssetUrl('pets', speciesId);
+  if (customUrl) {
+    return (
+      <img
+        src={customUrl}
+        alt={species.name}
+        className={`${className} object-contain select-none`}
+        draggable={false}
+      />
+    );
+  }
   const outfit = outfitId ? PET_COSMETIC_BY_ID[outfitId] : null;
   const acc = accessoryId ? PET_COSMETIC_BY_ID[accessoryId] : null;
 

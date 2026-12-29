@@ -1,0 +1,54 @@
+/**
+ * GBELearning 統一模組化美術資源註冊表（Asset Manifest）
+ *
+ * 規則：
+ * 1. 所有精繪圖片統一放在 public/assets/<category>/<id>.png
+ * 2. 只要將該 ID 登記在對應陣列中，前端（Phaser 戰鬥舞台、大廳、寵物、坐騎、商店）
+ *    就會自動優先載入高畫質精繪 PNG；未登記的項目自動優雅退回內建 SVG，零破壞。
+ */
+
+export type AssetCategory =
+  | 'monsters'
+  | 'backgrounds'
+  | 'pets'
+  | 'pet-cosmetics'
+  | 'mounts'
+  | 'hero-classes'
+  | 'gear-icons'
+  | 'island';
+
+export const REGISTERED_ASSETS: Record<AssetCategory, readonly string[]> = {
+  monsters: ['mon-ink-golem', 'mon-geo-bot', 'mon-time-guard', 'mon-chaos-lord'],
+  backgrounds: ['bg-mandarin', 'bg-math', 'bg-social', 'bg-demon'],
+  pets: [],
+  'pet-cosmetics': [],
+  mounts: [],
+  'hero-classes': [],
+  'gear-icons': [],
+  island: [],
+};
+
+const ASSET_SET: Record<AssetCategory, Set<string>> = {
+  monsters: new Set(REGISTERED_ASSETS.monsters),
+  backgrounds: new Set(REGISTERED_ASSETS.backgrounds),
+  pets: new Set(REGISTERED_ASSETS.pets),
+  'pet-cosmetics': new Set(REGISTERED_ASSETS['pet-cosmetics']),
+  mounts: new Set(REGISTERED_ASSETS.mounts),
+  'hero-classes': new Set(REGISTERED_ASSETS['hero-classes']),
+  'gear-icons': new Set(REGISTERED_ASSETS['gear-icons']),
+  island: new Set(REGISTERED_ASSETS.island),
+};
+
+export function hasCustomAsset(category: AssetCategory, id: string): boolean {
+  return ASSET_SET[category].has(id);
+}
+
+/**
+ * 取得相容 GitHub Pages 子路徑（import.meta.env.BASE_URL）的圖片網址；
+ * 若該 ID 尚未有精繪 PNG，回傳 null 以啟用 SVG 自動降級。
+ */
+export function getAssetUrl(category: AssetCategory, id: string): string | null {
+  if (!hasCustomAsset(category, id)) return null;
+  const base = (import.meta.env.BASE_URL || './').replace(/\/?$/, '/');
+  return `${base}assets/${category}/${id}.png`;
+}

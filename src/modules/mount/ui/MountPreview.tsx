@@ -1,3 +1,4 @@
+import { getAssetUrl } from '@data/assets/assetManifest';
 import { MOUNT_BY_ID } from '@data/catalogs/mountCatalog';
 
 interface MountPreviewProps {
@@ -7,6 +8,17 @@ interface MountPreviewProps {
 
 export function MountPreview({ mountId, className = 'w-28 h-24' }: MountPreviewProps) {
   const spec = MOUNT_BY_ID[mountId] ?? MOUNT_BY_ID.mnt_corgi;
+  const customUrl = getAssetUrl('mounts', mountId);
+  if (customUrl) {
+    return (
+      <img
+        src={customUrl}
+        alt={spec.name}
+        className={`${className} object-contain select-none`}
+        draggable={false}
+      />
+    );
+  }
   const p = spec.primaryColor;
   const s = spec.secondaryColor;
   const a = spec.accentColor;

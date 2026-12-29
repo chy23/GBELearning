@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { AvatarConfig, BattleMode, EquipmentSlots } from '@core/types';
+import { getAssetUrl } from '@data/assets/assetManifest';
 import { buildAvatarDataUrl } from '@modules/avatar';
 import type { BattleVisualCue, MonsterProfile } from '../types';
 import { buildMonsterDataUrl } from './MonsterSvg';
@@ -68,6 +69,7 @@ export class BattleScene extends Phaser.Scene {
   private shakeTime = 0;
   private heroTexKey = '';
   private monsterTexKey = '';
+  private bgTexKey = '';
 
   constructor() {
     super('battle-scene');
@@ -111,18 +113,34 @@ export class BattleScene extends Phaser.Scene {
       });
     }
 
-    // 遠山與戰鬥平台
+    // 遠山與戰鬥平台（作為精繪背景載入前的優雅降級底圖）
     this.add.ellipse(w * 0.25, h - 20, 420, 140, theme.hillFar, 0.65);
     this.add.ellipse(w * 0.78, h - 18, 460, 155, theme.hillFar, 0.65);
     this.add.ellipse(w / 2, h + 12, w * 1.15, 130, theme.hillNear, 0.96);
 
+    // 1b. 若 AssetManifest 有登記精繪背景圖，覆蓋為高畫質戰鬥舞台背景
+    const bgAssetUrl = getAssetUrl('backgrounds', `bg-${this.initData.subject}`);
+    if (bgAssetUrl) {
+      this.loadImageTexture(bgAssetUrl, `bg-${this.initData.subject}-${Date.now()}`, (key) => {
+        this.bgTexKey = key;
+        const bgImg = this.add.image(w / 2, h / 2, key).setDisplaySize(w, h).setDepth(2);
+        // 底部微暗漸層讓角色腳下魔法陣與立繪更立體突出
+        const shade = this.add.graphics().setDepth(3);
+        shade.fillGradientStyle(0x000000, 0x000000, 0x0f172a, 0x0f172a, 0.02, 0.02, 0.35, 0.35);
+        shade.fillRect(0, h * 0.45, w, h * 0.55);
+        void bgImg;
+      });
+    }
+
     // 腳下發光魔法陣
     this.heroRing = this.add
-      .ellipse(this.heroBaseX, this.heroBaseY + 62, 124, 28, theme.magicColor, 0.18)
-      .setStrokeStyle(2, theme.magicColor, 0.75);
+      .ellipse(this.heroBaseX, this.heroBaseY + 62, 124, 28, theme.magicColor, 0.22)
+      .setStrokeStyle(2.5, theme.magicColor, 0.85)
+      .setDepth(5);
     this.monsterRing = this.add
-      .ellipse(this.monsterBaseX, this.monsterBaseY + 68, 138, 30, theme.spellColor, 0.18)
-      .setStrokeStyle(2, theme.spellColor, 0.75);
+      .ellipse(this.monsterBaseX, this.monsterBaseY + 68, 138, 30, theme.spellColor, 0.22)
+      .setStrokeStyle(2.5, theme.spellColor, 0.85)
+      .setDepth(5);
 
     this.tweens.add({
       targets: [this.heroRing, this.monsterRing],
@@ -136,22 +154,23 @@ export class BattleScene extends Phaser.Scene {
 
     // 怪物頭上名稱光牌
     this.add
-      .text(this.monsterBaseX, 34, `✦ ${this.initData.monster.name} ✦`, {
+      .text(this.monsterBaseX, 32, `✦ ${this.initData.monster.name} ✦`, {
         fontSize: '14px',
         fontStyle: 'bold',
         color: '#fef3c7',
-        backgroundColor: '#0f172a99',
+        backgroundColor: '#0f172acc',
         padding: { x: 12, y: 4 },
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(20);
 
-    // 2. 載入高解析 SVG 主角與怪物貼圖
-    this.loadSvgSprite(
+    // 2. 載入高解析主角與怪物貼圖（怪物優先採用 AssetManifest 精繪 PNG，失敗自動退回 SVG）
+    this.loadImageTexture(
       buildAvatarDataUrl(this.initData.avatar, this.initData.equipment),
       `hero-${Date.now()}`,
       (key) => {
         this.heroTexKey = key;
-        this.heroSprite = this.add.image(this.heroBaseX, this.heroBaseY, key).setDisplaySize(150, 165);
+        this.heroSprite = this.add.image(this.heroBaseX, this.heroBaseY, key).setDisplaySize(150, 165).setDepth(10);
         this.tweens.add({
           targets: this.heroSprite,
           y: this.heroBaseY - 7,
@@ -163,38 +182,61 @@ export class BattleScene extends Phaser.Scene {
       },
     );
 
-    this.loadSvgSprite(
-      buildMonsterDataUrl(this.initData.subject),
-      `monster-${Date.now()}`,
-      (key) => {
-        this.monsterTexKey = key;
-        this.monsterSprite = this.add.image(this.monsterBaseX, this.monsterBaseY, key).setDisplaySize(172, 172);
-        this.tweens.add({
-          targets: this.monsterSprite,
-          y: this.monsterBaseY - 9,
-          duration: 1150,
-          yoyo: true,
-          repeat: -1,
-          ease: 'Sine.easeInOut',
-        });
-      },
-    );
+    const monsterAssetUrl = getAssetUrl('monsters', this.initData.monster.id);
+    const spawnMonster = (key: string) => {
+      this.monsterTexKey = key;
+      this.monsterSprite = this.add
+        .image(this.monsterBaseX, this.monsterBaseY - 4, key)
+        .setDisplaySize(190, 190)
+        .setDepth(10);
+      this.tweens.add({
+        targets: this.monsterSprite,
+        y: this.monsterBaseY - 13,
+        duration: 1150,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    };
+
+    if (monsterAssetUrl) {
+      this.loadImageTexture(
+        monsterAssetUrl,
+        `monster-${this.initData.monster.id}-${Date.now()}`,
+        spawnMonster,
+        () => {
+          this.loadImageTexture(buildMonsterDataUrl(this.initData.subject), `monster-svg-${Date.now()}`, spawnMonster);
+        },
+      );
+    } else {
+      this.loadImageTexture(buildMonsterDataUrl(this.initData.subject), `monster-svg-${Date.now()}`, spawnMonster);
+    }
 
     this.events.once('shutdown', () => {
       if (this.heroTexKey && this.textures.exists(this.heroTexKey)) this.textures.remove(this.heroTexKey);
       if (this.monsterTexKey && this.textures.exists(this.monsterTexKey)) this.textures.remove(this.monsterTexKey);
+      if (this.bgTexKey && this.textures.exists(this.bgTexKey)) this.textures.remove(this.bgTexKey);
     });
   }
 
-  private loadSvgSprite(dataUrl: string, key: string, onReady: (textureKey: string) => void) {
+  private loadImageTexture(
+    srcUrl: string,
+    key: string,
+    onReady: (textureKey: string) => void,
+    onError?: () => void,
+  ) {
     const img = new Image();
+    img.crossOrigin = 'anonymous';
     img.onload = () => {
       if (!this.scene || !this.scene.isActive()) return;
       if (this.textures.exists(key)) this.textures.remove(key);
       this.textures.addImage(key, img);
       onReady(key);
     };
-    img.src = dataUrl;
+    img.onerror = () => {
+      onError?.();
+    };
+    img.src = srcUrl;
   }
 
   update(_time: number, delta: number) {
