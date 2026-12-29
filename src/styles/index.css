@@ -11,3 +11,9 @@
   color: #475569;
   font-weight: 500;
 }
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+}

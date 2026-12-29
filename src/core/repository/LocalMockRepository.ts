@@ -1,6 +1,14 @@
-import { createDefaultProgress } from '../types';
+import { createDefaultProgress, migrateProgress } from '../types';
 import type { AnswerLog, PlayerProgress, Question, Subject, UserProfile } from '../types';
-import type { AuthCredentials, AuthResult, ClassSummaryRow, IRepository, RegisterPayload } from './types';
+import type {
+  AuthCredentials,
+  AuthResult,
+  BatchCreateResult,
+  ClassSummaryRow,
+  IRepository,
+  RegisterPayload,
+  StudentCreateInput,
+} from './types';
 import { SAMPLE_QUESTIONS } from '@data/questions/sampleQuestions';
 
 const USERS_KEY = 'gbe_mock_users_v1';
@@ -90,8 +98,8 @@ export class LocalMockRepository implements IRepository {
   }
 
   async loadProgress(userId: string): Promise<PlayerProgress> {
-    const saved = readJson<PlayerProgress | null>(`${PROGRESS_PREFIX}${userId}`, null);
-    if (saved) return saved;
+    const saved = readJson<Partial<PlayerProgress> | null>(`${PROGRESS_PREFIX}${userId}`, null);
+    if (saved) return migrateProgress({ ...saved, userId });
     const fresh = createDefaultProgress(userId);
     localStorage.setItem(`${PROGRESS_PREFIX}${userId}`, JSON.stringify(fresh));
     return fresh;
@@ -125,6 +133,7 @@ export class LocalMockRepository implements IRepository {
       const correctCount = userLogs.filter((l) => l.isCorrect).length;
       return {
         userId: u.userId,
+        username: u.username,
         displayName: u.displayName,
         seatNo: u.seatNo,
         level: progress.level,
@@ -134,6 +143,39 @@ export class LocalMockRepository implements IRepository {
         updatedAt: progress.updatedAt,
       };
     });
+  }
+
+  async batchCreateStudents(students: StudentCreateInput[]): Promise<BatchCreateResult> {
+    const users = this.getUsers();
+    const existingSet = new Set(users.map((u) => u.username));
+    const skippedUsernames: string[] = [];
+    let createdCount = 0;
+
+    for (const s of students) {
+      const username = s.username.trim();
+      if (!username || !s.password.trim()) continue;
+      if (existingSet.has(username)) {
+        skippedUsernames.push(username);
+        continue;
+      }
+      const userId = `stu-${Date.now()}-${createdCount}`;
+      const newUser: StoredMockUser = {
+        userId,
+        role: 'student',
+        username,
+        password: s.password.trim(),
+        displayName: s.displayName.trim() || username,
+        seatNo: s.seatNo.trim(),
+        lastLogin: '',
+      };
+      users.push(newUser);
+      existingSet.add(username);
+      localStorage.setItem(`${PROGRESS_PREFIX}${userId}`, JSON.stringify(createDefaultProgress(userId)));
+      createdCount++;
+    }
+
+    localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    return { ok: true, createdCount, skippedUsernames };
   }
 
   async flushPendingQueue(): Promise<void> {

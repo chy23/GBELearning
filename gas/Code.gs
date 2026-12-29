@@ -14,7 +14,7 @@
 const CONFIG = {
   ALLOW_SELF_REGISTER: true, // 是否開放學生首次登入時自助註冊帳號
   PASSWORD_SALT: 'GBELearning_v1_Salt', // 建議部署前改成只有老師知道的隨機字串
-  SAVE_SCHEMA_VERSION: 1,
+  SAVE_SCHEMA_VERSION: 2,
 };
 
 const SHEETS = {
@@ -40,12 +40,13 @@ function setupSheets() {
     'user_id', 'schema_version', 'level', 'exp', 'coins',
     'badges_json', 'avatar_json', 'equipment_json', 'inventory_json',
     'pets_json', 'mounts_json', 'island_json', 'updated_at',
+    'wrong_book_json', 'daily_battle_json',
   ]);
 
   const questionHeaders = [
     'id', 'unit', 'type', 'stem', 'zhuyin_json', 'image_url',
     'option_a', 'option_b', 'option_c', 'option_d',
-    'answer', 'explanation', 'difficulty',
+    'answer', 'explanation', 'difficulty', 'accepted_answers',
   ];
   ensureSheet_(ss, SHEETS.Q_MANDARIN, questionHeaders);
   ensureSheet_(ss, SHEETS.Q_MATH, questionHeaders);
@@ -97,6 +98,8 @@ function doPost(e) {
         return jsonResponse_(handleAppendAnswerLogs_(body));
       case 'fetchClassSummary':
         return jsonResponse_(handleFetchClassSummary_(body));
+      case 'batchCreateStudents':
+        return jsonResponse_(handleBatchCreateStudents_(body));
       default:
         return jsonResponse_({ ok: false, error: '未知的 API 指令：' + action });
     }
@@ -261,6 +264,7 @@ function handleFetchQuestions_(body) {
       answer: String(r[10]),
       explanation: String(r[11] || ''),
       difficulty: Number(r[12]) || 1,
+      acceptedAnswers: r[13] ? String(r[13]).split('|').map(function (s) { return s.trim(); }).filter(Boolean) : undefined,
     });
   }
 
@@ -318,6 +322,7 @@ function handleFetchClassSummary_(body) {
       const correct = userLogs.filter(function (l) { return l[5] === true || String(l[5]) === 'TRUE'; }).length;
       return {
         userId: uid,
+        username: String(u[2]),
         displayName: String(u[4]),
         seatNo: String(u[5] || ''),
         level: p ? Number(p[2]) : 1,
@@ -329,6 +334,65 @@ function handleFetchClassSummary_(body) {
     });
 
   return { ok: true, rows: summary };
+}
+
+/**
+ * 老師後台批次在試算表建立學生帳號與初始進度
+ */
+function handleBatchCreateStudents_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, createdCount: 0, skippedUsernames: [], error: '僅限老師建立學生帳號' };
+  }
+  const students = Array.isArray(body.students) ? body.students : [];
+  if (students.length === 0) {
+    return { ok: true, createdCount: 0, skippedUsernames: [] };
+  }
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const usersSheet = ss.getSheetByName(SHEETS.USERS);
+    const existingRows = usersSheet.getDataRange().getValues();
+    const existingUsernames = {};
+    for (let i = 1; i < existingRows.length; i++) {
+      existingUsernames[String(existingRows[i][2]).trim()] = true;
+    }
+
+    const skipped = [];
+    let createdCount = 0;
+    const now = new Date().toISOString();
+
+    for (let j = 0; j < students.length; j++) {
+      const s = students[j];
+      const username = String(s.username || '').trim();
+      const password = String(s.password || '').trim();
+      const displayName = String(s.displayName || '').trim() || username;
+      const seatNo = String(s.seatNo || '').trim();
+      if (!username || !password) continue;
+
+      if (existingUsernames[username]) {
+        skipped.push(username);
+        continue;
+      }
+
+      const userId = 'stu-' + Date.now() + '-' + createdCount;
+      usersSheet.appendRow([
+        userId,
+        'student',
+        username,
+        hashPassword_(password),
+        displayName,
+        seatNo,
+        now,
+        '',
+      ]);
+      saveProgressRow_(ss, createDefaultProgress_(userId));
+      existingUsernames[username] = true;
+      createdCount++;
+    }
+
+    return { ok: true, createdCount: createdCount, skippedUsernames: skipped };
+  });
 }
 
 /* ==================== 內部工具函式 ==================== */
@@ -367,6 +431,8 @@ function loadProgressRow_(ss, userId) {
         mounts: safeParseJson_(r[10], fallback.mounts),
         island: safeParseJson_(r[11], fallback.island),
         updatedAt: String(r[12] || new Date().toISOString()),
+        wrongBook: safeParseJson_(r[13], fallback.wrongBook),
+        dailyBattleCounts: safeParseJson_(r[14], fallback.dailyBattleCounts),
       };
     }
   }
@@ -390,6 +456,8 @@ function saveProgressRow_(ss, progress) {
     JSON.stringify(progress.mounts || []),
     JSON.stringify(progress.island || { themeId: 'sunny_meadow', comfortScore: 0, placements: [] }),
     new Date().toISOString(),
+    JSON.stringify(progress.wrongBook || {}),
+    JSON.stringify(progress.dailyBattleCounts || {}),
   ];
 
   for (let i = 1; i < rows.length; i++) {
@@ -425,6 +493,8 @@ function createDefaultProgress_(userId) {
     pets: [],
     mounts: [],
     island: { themeId: 'sunny_meadow', comfortScore: 0, placements: [] },
+    wrongBook: {},
+    dailyBattleCounts: {},
     updatedAt: new Date().toISOString(),
   };
 }

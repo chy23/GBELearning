@@ -1,0 +1,53 @@
+import type { AnswerLog, Question, Subject } from '@core/types';
+
+export interface MonsterProfile {
+  id: string;
+  name: string;
+  subject: Subject;
+  maxHp: number;
+  attack: number;
+  defense: number;
+  primaryColor: number;
+  accentColor: number;
+}
+
+export interface BattleVisualCue {
+  id: number;
+  type: 'hero_attack' | 'hero_crit' | 'monster_attack' | 'victory' | 'defeat';
+  damage?: number;
+  label?: string;
+}
+
+export interface BattleState {
+  subject: Subject;
+  isReviewMode: boolean;
+  monster: MonsterProfile;
+  heroHp: number;
+  heroMaxHp: number;
+  heroAttack: number;
+  heroDefense: number;
+  monsterHp: number;
+  combo: number;
+  maxCombo: number;
+  deck: Question[];
+  currentIndex: number;
+  status: 'answering' | 'showing_explanation' | 'victory' | 'defeat';
+  lastOutcome: {
+    isCorrect: boolean;
+    submittedAnswer: string;
+    damageDealt: number;
+    damageTaken: number;
+    isCrit: boolean;
+    question: Question;
+  } | null;
+  logs: AnswerLog[];
+  masteredWrongIds: string[];
+  newWrongEntries: Array<{ questionId: string; selectedAnswer: string }>;
+}
+
+export interface BattleRewards {
+  coinsEarned: number;
+  expEarned: number;
+  badgeEarned: number;
+  rewardMultiplier: number;
+}

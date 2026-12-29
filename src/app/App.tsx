@@ -1,6 +1,12 @@
+import { useState } from 'react';
+import type { Subject } from '@core/types';
 import { useAppStore } from '@core/store/useAppStore';
 import { appStore } from '@core/store';
-import { AuthGate } from '@modules/auth-account';
+import { AuthGate, IdentityConfirmModal } from '@modules/auth-account';
+import { BattleView } from '@modules/battle';
+import { WrongBookView } from '@modules/question-bank';
+import { TeacherDashboard } from '@modules/teacher-admin';
+import { soundVfx } from '@modules/sound-vfx';
 import { MODULE_REGISTRY } from '@modules/index';
 import {
   BookOpen,
@@ -13,78 +19,124 @@ import {
   Coins,
   ShieldCheck,
   Sparkles,
+  Swords,
+  BookMarked,
+  GraduationCap,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
+
+type ActiveScreen =
+  | { view: 'lobby' }
+  | { view: 'battle'; subject: Subject; isReviewMode: boolean }
+  | { view: 'wrong_book' }
+  | { view: 'teacher_admin' };
 
 const SUBJECT_CARDS = [
   {
-    id: 'mandarin',
+    id: 'mandarin' as const,
     title: '國語挑戰・文墨秘境',
-    desc: '字音字形、成語詞語、閱讀理解（支援直式注音）',
+    desc: '6上第 1～12 課：字音字形、成語、改錯字與課文文意',
     color: 'from-rose-500 to-orange-400',
     icon: BookOpen,
   },
   {
-    id: 'math',
+    id: 'math' as const,
     title: '數學挑戰・幾何要塞',
-    desc: '四則運算、分數、周長面積與圖形素養題',
+    desc: '6上第 1～9 單元：因倍數、分數小數除法、比與速率、圓面積',
     color: 'from-sky-500 to-indigo-500',
     icon: Calculator,
   },
   {
-    id: 'social',
+    id: 'social' as const,
     title: '社會挑戰・時空群島',
-    desc: '臺灣地理、歷史故事與生活公民情境題',
+    desc: '6上第 1～4 單元：日治時期、民主社會、戰後經濟與臺灣進行式',
     color: 'from-emerald-500 to-teal-500',
     icon: Globe2,
   },
-] as const;
+];
 
 export function App() {
-  const { user, progress, syncStatus, syncMessage } = useAppStore();
+  const { user, token, progress, needsIdentityConfirm, syncStatus, syncMessage } = useAppStore();
+  const [screen, setScreen] = useState<ActiveScreen>({ view: 'lobby' });
+  const [muted, setMuted] = useState(() => soundVfx.isMuted());
 
-  if (!user || !progress) {
+  if (!user || !token || !progress) {
     return <AuthGate />;
   }
 
+  const wrongCount = Object.keys(progress.wrongBook).length;
   const visibleModules = MODULE_REGISTRY.filter((m) => !m.teacherOnly || user.role === 'teacher');
-
-  async function handleTestSave() {
-    await appStore.updateProgress(
-      (prev) => ({
-        ...prev,
-        coins: prev.coins + 10,
-      }),
-      'phase0_sync_test',
-    );
-  }
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-sky-50 via-white to-amber-50/40">
-      <header className="sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-slate-200/80">
+      {needsIdentityConfirm && (
+        <IdentityConfirmModal
+          user={user}
+          onConfirm={() => appStore.confirmIdentity()}
+          onSwitchAccount={() => {
+            setScreen({ view: 'lobby' });
+            appStore.logout();
+          }}
+        />
+      )}
+
+      <header className="sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-slate-200/80 print:hidden">
         <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setScreen({ view: 'lobby' })}
+            className="flex items-center gap-3 text-left"
+          >
             <div className="w-10 h-10 rounded-2xl bg-amber-400 text-white flex items-center justify-center shadow-sm">
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-extrabold text-slate-800">GBELearning 冒險島</h1>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 font-semibold">
-                  Phase 0 模組骨架
+                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">
+                  Phase 1 戰鬥上線
                 </span>
               </div>
               <p className="text-xs text-slate-500">
-                歡迎回來，{user.displayName}
-                {user.seatNo ? `（${user.seatNo} 號）` : ''}・Lv.{progress.level}
+                {user.displayName}
+                {user.seatNo ? `（${user.seatNo} 號）` : ''}・Lv.{progress.level}（EXP {progress.exp}/{progress.level * 100}）
               </p>
             </div>
-          </div>
+          </button>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-sm font-bold">
               <Coins className="w-4 h-4 text-amber-500" />
               {progress.coins}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setScreen({ view: 'wrong_book' })}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition"
+            >
+              <BookMarked className="w-3.5 h-3.5" /> 錯題本 ({wrongCount})
+            </button>
+
+            {user.role === 'teacher' && (
+              <button
+                type="button"
+                onClick={() => setScreen({ view: 'teacher_admin' })}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold transition"
+              >
+                <GraduationCap className="w-3.5 h-3.5" /> 老師後台
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setMuted(soundVfx.toggleMute())}
+              className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600"
+              title={muted ? '開啟音效' : '教室一鍵靜音'}
+            >
+              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            </button>
 
             <div
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 text-xs font-medium"
@@ -95,20 +147,15 @@ export function App() {
               {(syncStatus === 'offline_queued' || syncStatus === 'error') && (
                 <CloudOff className="w-3.5 h-3.5 text-amber-600" />
               )}
-              <span>{syncMessage || '已就緒'}</span>
+              <span className="hidden sm:inline">{syncMessage || '已就緒'}</span>
             </div>
 
             <button
               type="button"
-              onClick={handleTestSave}
-              className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold transition"
-            >
-              測試自動存檔 (+10 金幣)
-            </button>
-
-            <button
-              type="button"
-              onClick={() => appStore.logout()}
+              onClick={() => {
+                setScreen({ view: 'lobby' });
+                appStore.logout();
+              }}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs font-semibold transition"
             >
               <LogOut className="w-3.5 h-3.5" /> 登出
@@ -117,70 +164,100 @@ export function App() {
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 py-8 space-y-8">
-        <section>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-extrabold text-slate-800">三大領域挑戰副本</h2>
-            <span className="text-xs text-slate-500">Phase 1 將串接 Phaser 3 回合制戰鬥</span>
-          </div>
-          <div className="grid md:grid-cols-3 gap-4">
-            {SUBJECT_CARDS.map((card) => {
-              const Icon = card.icon;
-              return (
-                <div
-                  key={card.id}
-                  className={`rounded-3xl p-6 text-white bg-gradient-to-br ${card.color} shadow-md flex flex-col justify-between min-h-40`}
-                >
-                  <div className="flex items-start justify-between">
-                    <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center">
-                      <Icon className="w-6 h-6" />
+      {screen.view === 'battle' && (
+        <BattleView
+          subject={screen.subject}
+          isReviewMode={screen.isReviewMode}
+          user={user}
+          token={token}
+          progress={progress}
+          onExit={() => setScreen({ view: 'lobby' })}
+        />
+      )}
+
+      {screen.view === 'wrong_book' && (
+        <WrongBookView
+          wrongBook={progress.wrongBook}
+          onStartReviewBattle={(subject) => setScreen({ view: 'battle', subject, isReviewMode: true })}
+          onBack={() => setScreen({ view: 'lobby' })}
+        />
+      )}
+
+      {screen.view === 'teacher_admin' && user.role === 'teacher' && (
+        <TeacherDashboard token={token} onBack={() => setScreen({ view: 'lobby' })} />
+      )}
+
+      {screen.view === 'lobby' && (
+        <main className="max-w-6xl mx-auto px-4 py-8 space-y-8">
+          <section>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h2 className="text-lg font-extrabold text-slate-800">三大領域回合制挑戰（點選開始戰鬥）</h2>
+              <span className="text-xs text-slate-500">涵蓋是非題・選擇題・簡答題｜答錯強制解析並自動收錄錯題本</span>
+            </div>
+            <div className="grid md:grid-cols-3 gap-4">
+              {SUBJECT_CARDS.map((card) => {
+                const Icon = card.icon;
+                return (
+                  <button
+                    key={card.id}
+                    type="button"
+                    onClick={() => setScreen({ view: 'battle', subject: card.id, isReviewMode: false })}
+                    className={`text-left rounded-3xl p-6 text-white bg-gradient-to-br ${card.color} shadow-md hover:shadow-xl hover:-translate-y-0.5 transition flex flex-col justify-between min-h-48`}
+                  >
+                    <div className="flex items-start justify-between w-full">
+                      <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center">
+                        <Icon className="w-6 h-6" />
+                      </div>
+                      <span className="text-xs font-bold bg-white/20 px-2.5 py-1 rounded-full">
+                        徽章：{progress.badges[card.id]}
+                      </span>
                     </div>
-                    <span className="text-xs font-bold bg-white/20 px-2.5 py-1 rounded-full">
-                      徽章：{progress.badges[card.id]}
+                    <div className="mt-4">
+                      <h3 className="text-lg font-extrabold">{card.title}</h3>
+                      <p className="text-xs text-white/90 mt-1 leading-relaxed">{card.desc}</p>
+                    </div>
+                    <div className="mt-4 inline-flex items-center gap-1.5 text-xs font-extrabold bg-white/25 px-3 py-1.5 rounded-xl w-fit">
+                      <Swords className="w-3.5 h-3.5" /> 立即進入回合戰鬥
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section>
+            <div className="flex items-center gap-2 mb-4">
+              <ShieldCheck className="w-5 h-5 text-sky-600" />
+              <h2 className="text-lg font-extrabold text-slate-800">
+                嚴格模組化功能藍圖（共 {visibleModules.length} 個獨立模組）
+              </h2>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {visibleModules.map((mod) => (
+                <div
+                  key={mod.id}
+                  className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs"
+                >
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="font-bold text-slate-800 text-sm">{mod.name}</span>
+                    <span
+                      className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                        mod.phase <= 1
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {mod.phase <= 1 ? '已上線' : `Phase ${mod.phase}`}
                     </span>
                   </div>
-                  <div className="mt-4">
-                    <h3 className="text-lg font-extrabold">{card.title}</h3>
-                    <p className="text-xs text-white/90 mt-1">{card.desc}</p>
-                  </div>
+                  <p className="text-xs text-slate-500 leading-relaxed">{mod.description}</p>
+                  <p className="text-[11px] text-slate-400 font-mono mt-2">src/modules/{mod.id}/</p>
                 </div>
-              );
-            })}
-          </div>
-        </section>
-
-        <section>
-          <div className="flex items-center gap-2 mb-4">
-            <ShieldCheck className="w-5 h-5 text-sky-600" />
-            <h2 className="text-lg font-extrabold text-slate-800">
-              嚴格模組化功能清單（共 {visibleModules.length} 個獨立模組）
-            </h2>
-          </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {visibleModules.map((mod) => (
-              <div
-                key={mod.id}
-                className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs hover:shadow-sm transition"
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="font-bold text-slate-800 text-sm">{mod.name}</span>
-                  <span
-                    className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                      mod.phase === 0
-                        ? 'bg-emerald-100 text-emerald-700'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    {mod.phase === 0 ? '已啟用' : `Phase ${mod.phase}`}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 leading-relaxed">{mod.description}</p>
-                <p className="text-[11px] text-slate-400 font-mono mt-2">src/modules/{mod.id}/</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      </main>
+              ))}
+            </div>
+          </section>
+        </main>
+      )}
     </div>
   );
 }

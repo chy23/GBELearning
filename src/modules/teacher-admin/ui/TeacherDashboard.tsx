@@ -1,0 +1,441 @@
+import { useEffect, useState } from 'react';
+import { repository } from '@core/repository';
+import type { ClassSummaryRow, StudentCreateInput } from '@core/repository';
+import type { Subject } from '@core/types';
+import { SEED_QUESTIONS } from '@data/questions/sampleQuestions';
+import { getQuestionTypeLabel, getSubjectLabel } from '@modules/question-bank';
+import { StudentSlipsModal } from './StudentSlipsModal';
+import {
+  ArrowLeft,
+  Users,
+  UserPlus,
+  Printer,
+  Download,
+  BookOpen,
+  Wand2,
+  Trash2,
+  CheckCircle2,
+} from 'lucide-react';
+
+interface TeacherDashboardProps {
+  token: string;
+  onBack: () => void;
+}
+
+const SLIP_DRAFT_KEY = 'gbe_teacher_slip_draft_v1';
+
+function createInitialDraft(): StudentCreateInput[] {
+  try {
+    const raw = localStorage.getItem(SLIP_DRAFT_KEY);
+    if (raw) return JSON.parse(raw) as StudentCreateInput[];
+  } catch {
+    // ignore
+  }
+  return [
+    { seatNo: '01', displayName: '王小明', username: 's01', password: '1101' },
+    { seatNo: '02', displayName: '陳小美', username: 's02', password: '1102' },
+  ];
+}
+
+export function TeacherDashboard({ token, onBack }: TeacherDashboardProps) {
+  const [tab, setTab] = useState<'overview' | 'accounts' | 'questions'>('accounts');
+  const [summaryRows, setSummaryRows] = useState<ClassSummaryRow[]>([]);
+  const [loadingSummary, setLoadingSummary] = useState(false);
+
+  const [draftStudents, setDraftStudents] = useState<StudentCreateInput[]>(createInitialDraft);
+  const [siteUrl, setSiteUrl] = useState(
+    () => (typeof window !== 'undefined' ? window.location.origin + window.location.pathname : 'https://chy23.github.io/GBELearning/'),
+  );
+  const [creating, setCreating] = useState(false);
+  const [createMessage, setCreateMessage] = useState('');
+  const [showSlips, setShowSlips] = useState(false);
+  const [questionSubject, setQuestionSubject] = useState<Subject>('mandarin');
+
+  useEffect(() => {
+    localStorage.setItem(SLIP_DRAFT_KEY, JSON.stringify(draftStudents));
+  }, [draftStudents]);
+
+  async function loadSummary() {
+    setLoadingSummary(true);
+    try {
+      const rows = await repository.fetchClassSummary(token);
+      setSummaryRows(rows);
+    } finally {
+      setLoadingSummary(false);
+    }
+  }
+
+  useEffect(() => {
+    if (tab === 'overview') {
+      void loadSummary();
+    }
+  }, [tab]);
+
+  function handleGenerate25() {
+    const generated: StudentCreateInput[] = Array.from({ length: 25 }, (_, i) => {
+      const num = String(i + 1).padStart(2, '0');
+      const randomPin = String(1000 + Math.floor(Math.random() * 9000));
+      return {
+        seatNo: num,
+        displayName: `${num}號學生`,
+        username: `s${num}`,
+        password: randomPin,
+      };
+    });
+    setDraftStudents(generated);
+    setCreateMessage('已產生 1～25 號學生範本，可直接修改姓名後點擊「寫入 Google 試算表」！');
+  }
+
+  function handleAddRow() {
+    const nextNum = String(draftStudents.length + 1).padStart(2, '0');
+    setDraftStudents((prev) => [
+      ...prev,
+      { seatNo: nextNum, displayName: '', username: `s${nextNum}`, password: String(1000 + Math.floor(Math.random() * 9000)) },
+    ]);
+  }
+
+  function updateRow(idx: number, field: keyof StudentCreateInput, value: string) {
+    setDraftStudents((prev) => prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row)));
+  }
+
+  function removeRow(idx: number) {
+    setDraftStudents((prev) => prev.filter((_, i) => i !== idx));
+  }
+
+  async function handleSaveStudentsToSheet() {
+    setCreating(true);
+    setCreateMessage('');
+    try {
+      const valid = draftStudents.filter((s) => s.username.trim() && s.password.trim());
+      const res = await repository.batchCreateStudents(valid, token);
+      if (res.ok) {
+        const skippedNote =
+          res.skippedUsernames.length > 0 ? `（略過已存在帳號：${res.skippedUsernames.join('、')}）` : '';
+        setCreateMessage(`✅ 已成功在試算表建立 ${res.createdCount} 位學生帳號！${skippedNote}`);
+      } else {
+        setCreateMessage(`⚠️ 建立失敗：${res.error ?? '請確認 GAS 連線設定'}`);
+      }
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  function handleExportQuestionsCsv(subject: Subject) {
+    const rows = SEED_QUESTIONS.filter((q) => q.subject === subject);
+    const header = [
+      'id', 'unit', 'type', 'stem', 'zhuyin_json', 'image_url',
+      'option_a', 'option_b', 'option_c', 'option_d',
+      'answer', 'explanation', 'difficulty', 'accepted_answers',
+    ];
+    const escapeCsv = (val: string) => `"${val.replace(/"/g, '""')}"`;
+    const lines = [
+      header.join(','),
+      ...rows.map((q) =>
+        [
+          q.id,
+          q.unit,
+          q.type,
+          q.stem,
+          q.zhuyinTokens ? JSON.stringify(q.zhuyinTokens) : '',
+          q.imageUrl ?? '',
+          q.options[0] ?? '',
+          q.options[1] ?? '',
+          q.options[2] ?? '',
+          q.options[3] ?? '',
+          q.answer,
+          q.explanation,
+          String(q.difficulty),
+          (q.acceptedAnswers ?? []).join('|'),
+        ]
+          .map(escapeCsv)
+          .join(','),
+      ),
+    ];
+
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `GBELearning_${subject}_questions.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const filteredQuestions = SEED_QUESTIONS.filter((q) => q.subject === questionSubject);
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-sm font-semibold text-slate-700"
+          >
+            <ArrowLeft className="w-4 h-4" /> 返回大廳
+          </button>
+          <div>
+            <h2 className="text-xl font-extrabold text-slate-800">老師管理後台</h2>
+            <p className="text-xs text-slate-500">
+              管理 25 人班級試算表帳號、匯出個人小通知單、檢視全班作答與三科題庫
+            </p>
+          </div>
+        </div>
+
+        <div className="flex gap-2 bg-slate-100 p-1 rounded-xl">
+          <button
+            type="button"
+            onClick={() => setTab('accounts')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 ${
+              tab === 'accounts' ? 'bg-white text-sky-700 shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            <UserPlus className="w-3.5 h-3.5" /> 學生建帳＆小通知單
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('overview')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 ${
+              tab === 'overview' ? 'bg-white text-sky-700 shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" /> 全班進度總覽
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('questions')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 ${
+              tab === 'questions' ? 'bg-white text-sky-700 shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" /> 三科題庫 ({SEED_QUESTIONS.length})
+          </button>
+        </div>
+      </div>
+
+      {tab === 'accounts' && (
+        <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-5 shadow-xs">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex-1 min-w-64">
+              <label className="block text-xs font-bold text-slate-600 mb-1">
+                遊戲網站公開網址（將印在小通知單 QR Code 連結中）
+              </label>
+              <input
+                type="url"
+                value={siteUrl}
+                onChange={(e) => setSiteUrl(e.target.value)}
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-mono"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleGenerate25}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold"
+              >
+                <Wand2 className="w-3.5 h-3.5" /> 一鍵產生 1～25 號帳密
+              </button>
+              <button
+                type="button"
+                onClick={handleAddRow}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold"
+              >
+                + 新增一位學生
+              </button>
+              <button
+                type="button"
+                disabled={creating}
+                onClick={handleSaveStudentsToSheet}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-bold shadow-xs"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {creating ? '寫入試算表中…' : '建立並寫入試算表'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSlips(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold shadow-xs"
+              >
+                <Printer className="w-3.5 h-3.5" /> 匯出個人小通知單
+              </button>
+            </div>
+          </div>
+
+          {createMessage && (
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-800">
+              {createMessage}
+            </div>
+          )}
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="bg-slate-50 text-slate-600 text-xs">
+                  <th className="text-left p-2.5 rounded-tl-xl">座號</th>
+                  <th className="text-left p-2.5">學生姓名／暱稱</th>
+                  <th className="text-left p-2.5">登入帳號</th>
+                  <th className="text-left p-2.5">登入密碼</th>
+                  <th className="text-right p-2.5 rounded-tr-xl">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {draftStudents.map((row, idx) => (
+                  <tr key={idx}>
+                    <td className="p-2 w-24">
+                      <input
+                        type="text"
+                        value={row.seatNo}
+                        onChange={(e) => updateRow(idx, 'seatNo', e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono"
+                      />
+                    </td>
+                    <td className="p-2">
+                      <input
+                        type="text"
+                        value={row.displayName}
+                        onChange={(e) => updateRow(idx, 'displayName', e.target.value)}
+                        placeholder="請輸入姓名"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs"
+                      />
+                    </td>
+                    <td className="p-2">
+                      <input
+                        type="text"
+                        value={row.username}
+                        onChange={(e) => updateRow(idx, 'username', e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono"
+                      />
+                    </td>
+                    <td className="p-2">
+                      <input
+                        type="text"
+                        value={row.password}
+                        onChange={(e) => updateRow(idx, 'password', e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono"
+                      />
+                    </td>
+                    <td className="p-2 text-right">
+                      <button
+                        type="button"
+                        onClick={() => removeRow(idx)}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"
+                        title="刪除此列"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {tab === 'overview' && (
+        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-extrabold text-slate-800">全班學生進度與答對率</h3>
+            <button
+              type="button"
+              onClick={() => void loadSummary()}
+              className="text-xs font-bold text-sky-600 hover:underline"
+            >
+              重新整理
+            </button>
+          </div>
+          {loadingSummary ? (
+            <p className="text-sm text-slate-500 py-8 text-center">載入全班資料中…</p>
+          ) : summaryRows.length === 0 ? (
+            <p className="text-sm text-slate-500 py-8 text-center">尚未建立學生帳號，請先至「學生建帳＆小通知單」新增學生。</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-slate-50 text-slate-600 text-xs">
+                    <th className="text-left p-2.5">座號</th>
+                    <th className="text-left p-2.5">姓名</th>
+                    <th className="text-left p-2.5">帳號</th>
+                    <th className="text-right p-2.5">等級</th>
+                    <th className="text-right p-2.5">金幣</th>
+                    <th className="text-right p-2.5">答題數</th>
+                    <th className="text-right p-2.5">正確率</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {summaryRows.map((row) => (
+                    <tr key={row.userId}>
+                      <td className="p-2.5 font-mono text-xs">{row.seatNo || '-'}</td>
+                      <td className="p-2.5 font-bold text-slate-800">{row.displayName}</td>
+                      <td className="p-2.5 font-mono text-xs text-slate-500">{row.username}</td>
+                      <td className="p-2.5 text-right">Lv.{row.level}</td>
+                      <td className="p-2.5 text-right font-bold text-amber-700">{row.coins}</td>
+                      <td className="p-2.5 text-right">{row.totalAnswered}</td>
+                      <td className="p-2.5 text-right font-bold text-emerald-700">{row.correctRate}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'questions' && (
+        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex gap-2">
+              {(['mandarin', 'math', 'social'] as const).map((subj) => (
+                <button
+                  key={subj}
+                  type="button"
+                  onClick={() => setQuestionSubject(subj)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold ${
+                    questionSubject === subj ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {getSubjectLabel(subj)}（{SEED_QUESTIONS.filter((q) => q.subject === subj).length} 題）
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => handleExportQuestionsCsv(questionSubject)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold"
+            >
+              <Download className="w-3.5 h-3.5" /> 匯出{getSubjectLabel(questionSubject)}題庫 CSV（貼入 Google 試算表）
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            {filteredQuestions.map((q) => (
+              <div key={q.id} className="rounded-2xl border border-slate-200 p-4 space-y-1.5">
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="font-mono font-bold text-slate-500">{q.id}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 font-bold">
+                    {getQuestionTypeLabel(q.type)}
+                  </span>
+                  <span className="text-slate-500">{q.unit}</span>
+                </div>
+                <p className="font-bold text-slate-800 text-sm">{q.stem}</p>
+                <p className="text-xs text-emerald-700 font-bold">正解：{q.answer}</p>
+                <p className="text-xs text-amber-900 bg-amber-50 rounded-lg px-2.5 py-1.5">
+                  解析：{q.explanation}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {showSlips && (
+        <StudentSlipsModal
+          students={draftStudents}
+          siteUrl={siteUrl}
+          onClose={() => setShowSlips(false)}
+        />
+      )}
+    </div>
+  );
+}

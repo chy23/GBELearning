@@ -1,7 +1,15 @@
 import { eventBus } from '../event-bus';
-import { createDefaultProgress } from '../types';
+import { createDefaultProgress, migrateProgress } from '../types';
 import type { AnswerLog, PlayerProgress, Question, Subject } from '../types';
-import type { AuthCredentials, AuthResult, ClassSummaryRow, IRepository, RegisterPayload } from './types';
+import type {
+  AuthCredentials,
+  AuthResult,
+  BatchCreateResult,
+  ClassSummaryRow,
+  IRepository,
+  RegisterPayload,
+  StudentCreateInput,
+} from './types';
 
 const PENDING_PROGRESS_KEY = 'gbe_pending_progress_v1';
 const PENDING_LOGS_KEY = 'gbe_pending_logs_v1';
@@ -42,6 +50,9 @@ export class GoogleSheetsRepository implements IRepository {
         username: credentials.username.trim(),
         password: credentials.password,
       });
+      if (res.ok && res.progress && res.user) {
+        res.progress = migrateProgress({ ...res.progress, userId: res.user.userId });
+      }
       eventBus.emit('sync:status_changed', { status: res.ok ? 'synced' : 'error', message: res.error });
       return res;
     } catch (err) {
@@ -72,7 +83,7 @@ export class GoogleSheetsRepository implements IRepository {
       userId,
       token,
     });
-    return res.progress ?? createDefaultProgress(userId);
+    return res.progress ? migrateProgress({ ...res.progress, userId }) : createDefaultProgress(userId);
   }
 
   async saveProgress(progress: PlayerProgress, token: string): Promise<{ ok: boolean; error?: string }> {
@@ -122,6 +133,19 @@ export class GoogleSheetsRepository implements IRepository {
   async fetchClassSummary(token: string): Promise<ClassSummaryRow[]> {
     const res = await this.post<{ ok: boolean; rows?: ClassSummaryRow[] }>('fetchClassSummary', { token });
     return res.rows ?? [];
+  }
+
+  async batchCreateStudents(students: StudentCreateInput[], token: string): Promise<BatchCreateResult> {
+    try {
+      return await this.post<BatchCreateResult>('batchCreateStudents', { students, token });
+    } catch (err) {
+      return {
+        ok: false,
+        createdCount: 0,
+        skippedUsernames: [],
+        error: err instanceof Error ? err.message : '無法連線至 Google 試算表',
+      };
+    }
   }
 
   async flushPendingQueue(): Promise<void> {

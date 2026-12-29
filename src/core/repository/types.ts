@@ -20,6 +20,7 @@ export interface AuthResult {
 
 export interface ClassSummaryRow {
   userId: string;
+  username: string;
   displayName: string;
   seatNo?: string;
   level: number;
@@ -27,6 +28,20 @@ export interface ClassSummaryRow {
   totalAnswered: number;
   correctRate: number;
   updatedAt: string;
+}
+
+export interface StudentCreateInput {
+  seatNo: string;
+  displayName: string;
+  username: string;
+  password: string;
+}
+
+export interface BatchCreateResult {
+  ok: boolean;
+  createdCount: number;
+  skippedUsernames: string[];
+  error?: string;
 }
 
 export interface IRepository {
@@ -38,5 +53,6 @@ export interface IRepository {
   fetchQuestions(subject: Subject): Promise<Question[]>;
   appendAnswerLogs(logs: AnswerLog[], token: string): Promise<{ ok: boolean }>;
   fetchClassSummary(token: string): Promise<ClassSummaryRow[]>;
+  batchCreateStudents(students: StudentCreateInput[], token: string): Promise<BatchCreateResult>;
   flushPendingQueue(): Promise<void>;
 }

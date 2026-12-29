@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { repository } from '@core/repository';
 import { appStore } from '@core/store';
-import { LogIn, UserPlus, Sparkles, Cloud, HardDrive } from 'lucide-react';
+import { parseQuickLoginFromSearch } from '../logic/quickLoginLink';
+import { LogIn, UserPlus, Sparkles, Cloud, HardDrive, Loader2 } from 'lucide-react';
 
 export function AuthGate() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -11,6 +12,37 @@ export function AuthGate() {
   const [seatNo, setSeatNo] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [autoLoggingIn, setAutoLoggingIn] = useState(false);
+  const attemptedQuickLogin = useRef(false);
+
+  // 偵測個人小通知單上的快速登入連結 (?ql=...)
+  useEffect(() => {
+    if (attemptedQuickLogin.current) return;
+    const creds = parseQuickLoginFromSearch(window.location.search);
+    if (!creds) return;
+    attemptedQuickLogin.current = true;
+
+    // 清除網址列參數，避免後續重新整理重複觸發或暴露參數
+    const cleanUrl = window.location.origin + window.location.pathname;
+    window.history.replaceState({}, document.title, cleanUrl);
+
+    setAutoLoggingIn(true);
+    void (async () => {
+      try {
+        const result = await repository.login(creds);
+        if (result.ok && result.user && result.token && result.progress) {
+          appStore.setSession(result.user, result.token, result.progress, {
+            needsIdentityConfirm: true,
+          });
+        } else {
+          setUsername(creds.username);
+          setError(result.error ?? '通知單快速登入失敗，請改用個人帳號密碼登入');
+        }
+      } finally {
+        setAutoLoggingIn(false);
+      }
+    })();
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -28,10 +60,24 @@ export function AuthGate() {
         return;
       }
 
-      appStore.setSession(result.user, result.token, result.progress);
+      appStore.setSession(result.user, result.token, result.progress, {
+        needsIdentityConfirm: false,
+      });
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (autoLoggingIn) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-sky-100 via-amber-50 to-emerald-100">
+        <div className="bg-white rounded-3xl shadow-xl p-8 text-center space-y-3 max-w-sm w-full">
+          <Loader2 className="w-10 h-10 text-sky-500 animate-spin mx-auto" />
+          <p className="font-extrabold text-slate-800">正在透過個人通知單登入…</p>
+          <p className="text-xs text-slate-500">正在從試算表載入你的學習冒險進度</p>
+        </div>
+      </div>
+    );
   }
 
   return (

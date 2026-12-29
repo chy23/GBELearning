@@ -1,0 +1,430 @@
+import { useEffect, useRef, useState } from 'react';
+import type { PlayerProgress, Question, Subject, UserProfile } from '@core/types';
+import { repository } from '@core/repository';
+import { appStore } from '@core/store';
+import { eventBus } from '@core/event-bus';
+import { ZhuyinText } from '@core/zhuyin/ZhuyinText';
+import {
+  buildBattleDeck,
+  getQuestionTypeLabel,
+  getSubjectLabel,
+  loadSubjectQuestions,
+} from '@modules/question-bank';
+import { soundVfx } from '@modules/sound-vfx';
+import {
+  acknowledgeExplanation,
+  applyRewardsAndWrongBook,
+  calculateBattleRewards,
+  createBattleState,
+  submitBattleAnswer,
+} from '../logic/battleEngine';
+import type { BattleState, BattleVisualCue } from '../types';
+import { BattlePhaserCanvas } from './BattlePhaserCanvas';
+import {
+  ArrowLeft,
+  Flame,
+  Heart,
+  ShieldAlert,
+  Sparkles,
+  Trophy,
+  Send,
+  BookOpenCheck,
+} from 'lucide-react';
+
+interface BattleViewProps {
+  subject: Subject;
+  isReviewMode: boolean;
+  user: UserProfile;
+  token: string;
+  progress: PlayerProgress;
+  onExit: () => void;
+}
+
+export function BattleView({ subject, isReviewMode, user, token, progress, onExit }: BattleViewProps) {
+  const [battle, setBattle] = useState<BattleState | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [shortInput, setShortInput] = useState('');
+  const [cue, setCue] = useState<BattleVisualCue | null>(null);
+  const [savedRewards, setSavedRewards] = useState<{
+    coinsEarned: number;
+    expEarned: number;
+    badgeEarned: number;
+    rewardMultiplier: number;
+  } | null>(null);
+
+  const questionStartRef = useRef<number>(Date.now());
+  const settledRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    async function init() {
+      setLoading(true);
+      const allQuestions: Question[] = await loadSubjectQuestions(subject);
+      const deck = buildBattleDeck(allQuestions, {
+        count: 5,
+        wrongBookOnly: isReviewMode,
+        wrongBook: progress.wrongBook,
+      });
+      if (!active) return;
+      if (deck.length === 0) {
+        setBattle(null);
+      } else {
+        setBattle(createBattleState(subject, deck, progress, isReviewMode));
+        questionStartRef.current = Date.now();
+      }
+      setLoading(false);
+    }
+    void init();
+    return () => {
+      active = false;
+    };
+  }, [subject, isReviewMode]);
+
+  // 戰鬥結束時自動結算獎勵、寫入錯題本與 AnswerLogs，並自動同步至 Google 試算表
+  useEffect(() => {
+    if (!battle) return;
+    if ((battle.status !== 'victory' && battle.status !== 'defeat') || settledRef.current) return;
+    settledRef.current = true;
+
+    if (battle.status === 'victory') {
+      soundVfx.playVictory();
+      setCue({ id: Date.now(), type: 'victory' });
+    }
+
+    const todayKey = `${new Date().toISOString().slice(0, 10)}_${subject}`;
+    const todayCount = progress.dailyBattleCounts[todayKey] ?? 0;
+    const rewards = calculateBattleRewards(battle, todayCount);
+    setSavedRewards(rewards);
+
+    void appStore.updateProgress(
+      (prev) => applyRewardsAndWrongBook(prev, battle, rewards),
+      battle.status === 'victory' ? 'battle_victory' : 'battle_defeat',
+    );
+    void repository.appendAnswerLogs(battle.logs, token);
+
+    if (battle.status === 'victory') {
+      eventBus.emit('battle:won', {
+        subject,
+        coinsEarned: rewards.coinsEarned,
+        expEarned: rewards.expEarned,
+        badgeEarned: rewards.badgeEarned,
+      });
+    } else {
+      eventBus.emit('battle:lost', { subject });
+    }
+  }, [battle, progress.dailyBattleCounts, subject, token]);
+
+  if (loading) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-16 text-center text-slate-500 font-semibold">
+        正在準備{getSubjectLabel(subject)}挑戰關卡…
+      </div>
+    );
+  }
+
+  if (!battle) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-16 text-center space-y-4">
+        <p className="text-lg font-bold text-slate-700">目前沒有可挑戰的題目！</p>
+        <button
+          type="button"
+          onClick={onExit}
+          className="px-5 py-2.5 rounded-xl bg-sky-500 text-white font-bold"
+        >
+          返回大廳
+        </button>
+      </div>
+    );
+  }
+
+  const currentQuestion = battle.deck[battle.currentIndex];
+  const heroHpPct = Math.round((battle.heroHp / battle.heroMaxHp) * 100);
+  const monsterHpPct = Math.round((battle.monsterHp / battle.monster.maxHp) * 100);
+
+  function handleAnswer(answerText: string) {
+    if (!battle || battle.status !== 'answering' || !answerText.trim()) return;
+    const elapsedSec = (Date.now() - questionStartRef.current) / 1000;
+    const next = submitBattleAnswer(battle, user.userId, answerText, elapsedSec);
+    setBattle(next);
+    setShortInput('');
+    questionStartRef.current = Date.now();
+
+    if (next.lastOutcome?.isCorrect) {
+      if (next.lastOutcome.isCrit) {
+        soundVfx.playCrit();
+        setCue({ id: Date.now(), type: 'hero_crit', damage: next.lastOutcome.damageDealt });
+      } else {
+        soundVfx.playCorrect();
+        setCue({ id: Date.now(), type: 'hero_attack', damage: next.lastOutcome.damageDealt });
+      }
+    } else {
+      soundVfx.playWrong();
+      setCue({ id: Date.now(), type: 'monster_attack', damage: next.lastOutcome?.damageTaken ?? 0 });
+    }
+  }
+
+  function handleNextAfterExplanation() {
+    if (!battle) return;
+    setBattle(acknowledgeExplanation(battle));
+    questionStartRef.current = Date.now();
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 py-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onExit}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700"
+        >
+          <ArrowLeft className="w-4 h-4" /> 撤退回大廳
+        </button>
+
+        <div className="flex items-center gap-2">
+          <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-slate-800 text-white">
+            {getSubjectLabel(subject)}挑戰・第 {Math.min(battle.currentIndex + 1, battle.deck.length)} / {battle.deck.length} 題
+          </span>
+          {isReviewMode && (
+            <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-700">
+              錯題複習戰（獎勵 ×2）
+            </span>
+          )}
+          {battle.combo > 0 && (
+            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800">
+              <Flame className="w-3.5 h-3.5 text-orange-500" /> {battle.combo} 連擊
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* 血條 HUD */}
+      <div className="grid grid-cols-2 gap-4 bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs">
+        <div>
+          <div className="flex items-center justify-between text-xs font-bold mb-1">
+            <span className="text-slate-700 flex items-center gap-1">
+              <Heart className="w-3.5 h-3.5 text-rose-500" /> {user.displayName} (Lv.{progress.level})
+            </span>
+            <span className="text-slate-500">
+              {battle.heroHp} / {battle.heroMaxHp}
+            </span>
+          </div>
+          <div className="h-3 rounded-full bg-slate-100 overflow-hidden">
+            <div
+              className="h-full bg-emerald-500 transition-all duration-300"
+              style={{ width: `${heroHpPct}%` }}
+            />
+          </div>
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between text-xs font-bold mb-1">
+            <span className="text-slate-700">{battle.monster.name}</span>
+            <span className="text-slate-500">
+              {battle.monsterHp} / {battle.monster.maxHp}
+            </span>
+          </div>
+          <div className="h-3 rounded-full bg-slate-100 overflow-hidden">
+            <div
+              className="h-full bg-rose-500 transition-all duration-300"
+              style={{ width: `${monsterHpPct}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Phaser 3 戰鬥舞台 */}
+      <BattlePhaserCanvas
+        subject={subject}
+        avatar={progress.avatar}
+        monster={battle.monster}
+        cue={cue}
+      />
+
+      {/* 答題區 / 錯題解析區 / 結算區 */}
+      {battle.status === 'answering' && currentQuestion && (
+        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-sky-100 text-sky-700">
+                {getQuestionTypeLabel(currentQuestion.type)}
+              </span>
+              <span className="text-xs font-semibold text-slate-500">{currentQuestion.unit}</span>
+            </div>
+            {battle.lastOutcome?.isCorrect && (
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+                <Sparkles className="w-3.5 h-3.5" /> 上題答對！造成 {battle.lastOutcome.damageDealt} 點傷害
+              </span>
+            )}
+          </div>
+
+          <div className="text-lg font-extrabold text-slate-800 leading-relaxed">
+            <ZhuyinText tokens={currentQuestion.zhuyinTokens} fallbackText={currentQuestion.stem} />
+          </div>
+
+          {currentQuestion.imageUrl && (
+            <img
+              src={currentQuestion.imageUrl}
+              alt="題目配圖"
+              className="max-h-52 rounded-xl border border-slate-200 mx-auto"
+            />
+          )}
+
+          {currentQuestion.type === 'true_false' && (
+            <div className="grid grid-cols-2 gap-4">
+              {['○ 正確', '✕ 錯誤'].map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => handleAnswer(opt)}
+                  className={`py-5 rounded-2xl text-lg font-extrabold border-2 transition shadow-xs ${
+                    opt.includes('○')
+                      ? 'border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800'
+                      : 'border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-800'
+                  }`}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {currentQuestion.type === 'choice' && (
+            <div className="grid sm:grid-cols-2 gap-3">
+              {currentQuestion.options.map((opt, idx) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => handleAnswer(opt)}
+                  className="text-left px-4 py-3.5 rounded-2xl border-2 border-slate-200 hover:border-sky-400 hover:bg-sky-50 transition font-bold text-slate-700 flex items-start gap-2.5"
+                >
+                  <span className="shrink-0 w-6 h-6 rounded-full bg-slate-100 text-slate-600 text-xs font-extrabold flex items-center justify-center mt-0.5">
+                    {['A', 'B', 'C', 'D'][idx] ?? idx + 1}
+                  </span>
+                  <span>{opt}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {currentQuestion.type === 'short_answer' && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleAnswer(shortInput);
+              }}
+              className="flex flex-col sm:flex-row gap-3"
+            >
+              <input
+                type="text"
+                autoFocus
+                value={shortInput}
+                onChange={(e) => setShortInput(e.target.value)}
+                placeholder="請輸入簡答答案（支援半形或全形）…"
+                className="flex-1 px-4 py-3.5 rounded-2xl border-2 border-slate-200 focus:outline-none focus:border-sky-400 text-base font-bold"
+              />
+              <button
+                type="submit"
+                disabled={!shortInput.trim()}
+                className="px-6 py-3.5 rounded-2xl bg-sky-500 hover:bg-sky-600 disabled:bg-slate-200 text-white font-extrabold inline-flex items-center justify-center gap-2 transition"
+              >
+                <Send className="w-4 h-4" /> 送出攻擊
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+
+      {/* 答錯強制顯示錯題說明 */}
+      {battle.status === 'showing_explanation' && battle.lastOutcome && (
+        <div className="bg-white rounded-3xl border-2 border-rose-300 p-6 shadow-md space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-2 text-rose-700 font-extrabold text-base">
+              <ShieldAlert className="w-5 h-5" /> 答錯了！受到 {battle.lastOutcome.damageTaken} 點反擊
+            </span>
+            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700">
+              已自動記錄至錯題本
+            </span>
+          </div>
+
+          <p className="font-bold text-slate-800">{battle.lastOutcome.question.stem}</p>
+
+          <div className="grid sm:grid-cols-2 gap-3 text-sm">
+            <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-rose-800">
+              <span className="font-extrabold">你的回答：</span>
+              {battle.lastOutcome.submittedAnswer || '（空白）'}
+            </div>
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-emerald-800">
+              <span className="font-extrabold">正確答案：</span>
+              {battle.lastOutcome.question.answer}
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-950 leading-relaxed">
+            <div className="font-extrabold text-amber-800 mb-1 flex items-center gap-1.5">
+              <BookOpenCheck className="w-4 h-4" /> 錯題說明（請先看懂再繼續）
+            </div>
+            {battle.lastOutcome.question.explanation}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleNextAfterExplanation}
+            className="w-full py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold transition"
+          >
+            我看懂了，繼續下一回合
+          </button>
+        </div>
+      )}
+
+      {/* 戰鬥結算 */}
+      {(battle.status === 'victory' || battle.status === 'defeat') && savedRewards && (
+        <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center shadow-md space-y-5">
+          <div
+            className={`w-16 h-16 rounded-3xl mx-auto flex items-center justify-center ${
+              battle.status === 'victory' ? 'bg-amber-100 text-amber-600' : 'bg-slate-100 text-slate-500'
+            }`}
+          >
+            <Trophy className="w-9 h-9" />
+          </div>
+          <div>
+            <h3 className="text-2xl font-extrabold text-slate-800">
+              {battle.status === 'victory' ? '挑戰成功！打敗怪物了！' : '差一點點！整理錯題再戰一次！'}
+            </h3>
+            <p className="text-sm text-slate-500 mt-1">
+              本場答對 {battle.logs.filter((l) => l.isCorrect).length} / {battle.logs.length} 題・最高連擊 {battle.maxCombo}・資料已自動同步至雲端
+            </p>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3 max-w-md mx-auto">
+            <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3">
+              <div className="text-xs text-amber-700 font-bold">獲得金幣</div>
+              <div className="text-xl font-extrabold text-amber-800">+{savedRewards.coinsEarned}</div>
+            </div>
+            <div className="rounded-2xl bg-sky-50 border border-sky-200 p-3">
+              <div className="text-xs text-sky-700 font-bold">獲得經驗</div>
+              <div className="text-xl font-extrabold text-sky-800">+{savedRewards.expEarned}</div>
+            </div>
+            <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3">
+              <div className="text-xs text-emerald-700 font-bold">領域徽章</div>
+              <div className="text-xl font-extrabold text-emerald-800">+{savedRewards.badgeEarned}</div>
+            </div>
+          </div>
+
+          {battle.masteredWrongIds.length > 0 && (
+            <p className="text-sm font-bold text-emerald-700">
+              🎉 太棒了！你成功消除了 {battle.masteredWrongIds.length} 題錯題本紀錄！
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={onExit}
+            className="px-8 py-3.5 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold shadow-sm transition"
+          >
+            返回冒險大廳
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

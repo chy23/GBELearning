@@ -6,6 +6,7 @@ export interface SessionState {
   user: UserProfile | null;
   token: string | null;
   progress: PlayerProgress | null;
+  needsIdentityConfirm: boolean;
   syncStatus: SyncStatus;
   syncMessage: string;
 }
@@ -17,6 +18,7 @@ class AppStore {
     user: null,
     token: null,
     progress: null,
+    needsIdentityConfirm: false,
     syncStatus: 'idle',
     syncMessage: '',
   };
@@ -53,13 +55,36 @@ class AppStore {
     }
   }
 
-  setSession(user: UserProfile, token: string, progress: PlayerProgress): void {
-    this.patch({ user, token, progress, syncStatus: 'synced', syncMessage: '已載入進度' });
+  setSession(
+    user: UserProfile,
+    token: string,
+    progress: PlayerProgress,
+    options?: { needsIdentityConfirm?: boolean },
+  ): void {
+    this.patch({
+      user,
+      token,
+      progress,
+      needsIdentityConfirm: Boolean(options?.needsIdentityConfirm),
+      syncStatus: 'synced',
+      syncMessage: '已載入進度',
+    });
     eventBus.emit('auth:logged_in', { user, progress });
   }
 
+  confirmIdentity(): void {
+    this.patch({ needsIdentityConfirm: false });
+  }
+
   logout(): void {
-    this.patch({ user: null, token: null, progress: null, syncStatus: 'idle', syncMessage: '' });
+    this.patch({
+      user: null,
+      token: null,
+      progress: null,
+      needsIdentityConfirm: false,
+      syncStatus: 'idle',
+      syncMessage: '',
+    });
     eventBus.emit('auth:logged_out', undefined);
   }
 

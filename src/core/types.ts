@@ -1,10 +1,12 @@
 export type Subject = 'mandarin' | 'math' | 'social';
 
+export type QuestionType = 'true_false' | 'choice' | 'short_answer';
+
 export type UserRole = 'student' | 'teacher';
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'offline_queued' | 'error';
 
-export const SAVE_SCHEMA_VERSION = 1;
+export const SAVE_SCHEMA_VERSION = 2;
 
 export interface UserProfile {
   userId: string;
@@ -64,6 +66,14 @@ export interface IslandState {
   placements: IslandPlacement[];
 }
 
+export interface WrongBookEntry {
+  questionId: string;
+  subject: Subject;
+  wrongCount: number;
+  lastSelected: string;
+  lastWrongAt: string;
+}
+
 export interface PlayerProgress {
   schemaVersion: number;
   userId: string;
@@ -77,6 +87,8 @@ export interface PlayerProgress {
   pets: PetState[];
   mounts: MountState[];
   island: IslandState;
+  wrongBook: Record<string, WrongBookEntry>;
+  dailyBattleCounts: Record<string, number>;
   updatedAt: string;
 }
 
@@ -89,12 +101,15 @@ export interface Question {
   id: string;
   subject: Subject;
   unit: string;
-  type: 'choice' | 'true_false' | 'fill_blank';
+  type: QuestionType;
   stem: string;
   zhuyinTokens?: ZhuyinToken[];
   imageUrl?: string;
   options: string[];
   answer: string;
+  /** 簡答題額外可接受的答案（例如 "120" 與 "120人"） */
+  acceptedAnswers?: string[];
+  /** 答錯時強制顯示的錯題說明 */
   explanation: string;
   difficulty: 1 | 2 | 3;
 }
@@ -142,6 +157,26 @@ export function createDefaultProgress(userId: string): PlayerProgress {
       comfortScore: 0,
       placements: [],
     },
+    wrongBook: {},
+    dailyBattleCounts: {},
     updatedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * 存檔版本遷移：確保舊版（v1）存檔載入後不會缺少 wrongBook 或 dailyBattleCounts。
+ */
+export function migrateProgress(raw: Partial<PlayerProgress> & { userId: string }): PlayerProgress {
+  const base = createDefaultProgress(raw.userId);
+  return {
+    ...base,
+    ...raw,
+    schemaVersion: SAVE_SCHEMA_VERSION,
+    badges: { ...base.badges, ...(raw.badges ?? {}) },
+    avatar: { ...base.avatar, ...(raw.avatar ?? {}) },
+    equipment: { ...base.equipment, ...(raw.equipment ?? {}) },
+    island: { ...base.island, ...(raw.island ?? {}) },
+    wrongBook: raw.wrongBook ?? {},
+    dailyBattleCounts: raw.dailyBattleCounts ?? {},
   };
 }
