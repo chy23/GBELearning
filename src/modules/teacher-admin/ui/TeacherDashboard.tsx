@@ -70,14 +70,21 @@ const SLIP_DRAFT_KEY = 'gbe_teacher_slip_draft_v1';
 function createInitialDraft(): StudentCreateInput[] {
   try {
     const raw = localStorage.getItem(SLIP_DRAFT_KEY);
-    if (raw) return JSON.parse(raw) as StudentCreateInput[];
+    if (raw) {
+      const parsed = JSON.parse(raw) as StudentCreateInput[];
+      // 過濾掉舊版預設範例名單（王小明／陳小美），改由雲端試算表自動同步真實名單
+      const isLegacySample =
+        parsed.length === 2 &&
+        parsed[0]?.displayName === '王小明' &&
+        parsed[0]?.password === '1101' &&
+        parsed[1]?.displayName === '陳小美' &&
+        parsed[1]?.password === '1102';
+      if (!isLegacySample && Array.isArray(parsed)) return parsed;
+    }
   } catch {
     // ignore
   }
-  return [
-    { seatNo: '01', displayName: '王小明', username: 's01', password: '1101' },
-    { seatNo: '02', displayName: '陳小美', username: 's02', password: '1102' },
-  ];
+  return [];
 }
 
 export function TeacherDashboard({
@@ -93,6 +100,7 @@ export function TeacherDashboard({
   const [overviewMessage, setOverviewMessage] = useState('');
 
   const [draftStudents, setDraftStudents] = useState<StudentCreateInput[]>(createInitialDraft);
+  const [syncingRoster, setSyncingRoster] = useState(false);
   const [siteUrl, setSiteUrl] = useState(() => getSavedPublicSiteUrl());
   const [savingSiteUrl, setSavingSiteUrl] = useState(false);
   const [siteUrlSavedMsg, setSiteUrlSavedMsg] = useState('');
@@ -217,22 +225,79 @@ export function TeacherDashboard({
     localStorage.setItem(SLIP_DRAFT_KEY, JSON.stringify(draftStudents));
   }, [draftStudents]);
 
-  // 啟動時從雲端試算表讀取已記錄的「遊戲網站公開網址」
+  // 啟動時從雲端試算表讀取「遊戲網站公開網址」並自動同步試算表中的既有學生名單
   useEffect(() => {
     let active = true;
     void (async () => {
-      const settings = await repository.getAppSettings(token);
+      const [settings, rows] = await Promise.all([
+        repository.getAppSettings(token),
+        repository.fetchClassSummary(token),
+      ]);
       if (!active) return;
       if (settings.public_site_url) {
         const normalized = saveLocalPublicSiteUrl(settings.public_site_url);
         setSiteUrl(normalized);
         onSiteUrlChange?.(normalized);
       }
+      setSummaryRows(rows);
+      if (rows.length > 0) {
+        mergeSheetRowsIntoDraft(rows);
+      }
     })();
     return () => {
       active = false;
     };
   }, [token]);
+
+  function mergeSheetRowsIntoDraft(rows: ClassSummaryRow[]) {
+    const sorted = [...rows].sort((a, b) => {
+      const na = Number(a.seatNo);
+      const nb = Number(b.seatNo);
+      if (!Number.isNaN(na) && !Number.isNaN(nb) && na !== nb) return na - nb;
+      return a.username.localeCompare(b.username);
+    });
+
+    setDraftStudents((prev) => {
+      const cachedPwdMap = new Map<string, string>();
+      for (const item of prev) {
+        const uname = item.username.trim().toLowerCase();
+        const pwd = item.password.trim();
+        // 避免把舊版預設假資料密碼 1101/1102 帶入真實學生
+        const isDummy =
+          (item.displayName === '王小明' && pwd === '1101') ||
+          (item.displayName === '陳小美' && pwd === '1102');
+        if (uname && pwd && !isDummy) {
+          cachedPwdMap.set(uname, pwd);
+        }
+      }
+
+      return sorted.map((r) => ({
+        seatNo: r.seatNo ?? '',
+        displayName: r.displayName,
+        username: r.username,
+        password: cachedPwdMap.get(r.username.trim().toLowerCase()) ?? '',
+      }));
+    });
+  }
+
+  async function handleSyncRosterFromSheet() {
+    setSyncingRoster(true);
+    setCreateMessage('');
+    try {
+      const rows = await repository.fetchClassSummary(token);
+      setSummaryRows(rows);
+      if (rows.length > 0) {
+        mergeSheetRowsIntoDraft(rows);
+        setCreateMessage(
+          `✅ 已從試算表同步最新 ${rows.length} 位學生名單（為保障資安，試算表僅儲存加密密碼；密碼欄留空代表維持原密碼，若需印通知單可點「全部隨機產生」或手動輸入新密碼）。`,
+        );
+      } else {
+        setCreateMessage('ℹ️ 試算表目前尚無學生帳號，請點選「一鍵產生 1～25 號帳密」或「匯入學生 CSV」建立名單。');
+      }
+    } finally {
+      setSyncingRoster(false);
+    }
+  }
 
   async function handleSaveSiteUrl() {
     setSavingSiteUrl(true);
@@ -311,7 +376,12 @@ export function TeacherDashboard({
 
   async function handleSyncPasswordsToSheet(targetRows?: StudentCreateInput[]) {
     const rows = (targetRows ?? draftStudents).filter((s) => s.username.trim() && s.password.trim());
-    if (rows.length === 0) return;
+    if (rows.length === 0) {
+      setCreateMessage(
+        '⚠️ 沒有填寫新密碼的學生（密碼欄留空代表維持原密碼）。請先輸入新密碼，或按「全部隨機產生 6 位小寫英數密碼」後再同步！',
+      );
+      return;
+    }
     setUpdatingPwds(true);
     setCreateMessage('');
     try {
@@ -346,6 +416,7 @@ export function TeacherDashboard({
       const valid = draftStudents.filter((s) => s.username.trim() && s.password.trim());
       const res = await repository.batchCreateStudents(valid, token);
       if (res.ok) {
+        void loadSummary();
         const skippedNote =
           res.skippedUsernames.length > 0 ? `（略過已存在帳號：${res.skippedUsernames.join('、')}）` : '';
         if (repository.mode === 'google_sheets') {
@@ -573,6 +644,15 @@ export function TeacherDashboard({
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
+                disabled={syncingRoster}
+                onClick={() => void handleSyncRosterFromSheet()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold disabled:opacity-60"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncingRoster ? 'animate-spin' : ''}`} />
+                {syncingRoster ? '同步中…' : '從試算表同步名單'}
+              </button>
+              <button
+                type="button"
                 onClick={handleGenerate25}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold"
               >
@@ -663,6 +743,13 @@ export function TeacherDashboard({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
+                {draftStudents.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="p-6 text-center text-xs text-slate-400">
+                      正在從試算表同步班級名單，或尚未建立學生帳號（可點上方「從試算表同步名單」或「一鍵產生 1～25 號帳密」）。
+                    </td>
+                  </tr>
+                )}
                 {draftStudents.map((row, idx) => (
                   <tr key={idx}>
                     <td className="p-2 w-24">
@@ -696,6 +783,7 @@ export function TeacherDashboard({
                           type="text"
                           value={row.password}
                           onChange={(e) => updateRow(idx, 'password', e.target.value)}
+                          placeholder="已設定（留空不改）"
                           className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono"
                         />
                         <button

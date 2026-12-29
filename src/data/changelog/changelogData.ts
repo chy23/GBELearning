@@ -88,6 +88,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.9.8',
+    date: '2026-12-29',
+    headline: '教師後台「學生建帳＆小通知單」自動同步試算表既有學生名單',
+    items: [
+      {
+        category: '修正',
+        title: '學生建帳分頁自動載入 Google 試算表既有全班名單，不再顯示預設範例',
+        details:
+          '開啟教師後台時會自動從 Google 試算表同步全班既有座號、姓名與帳號至「學生建帳＆小通知單」清單，移除舊版預設王小明／陳小美範例資料；並新增「從試算表同步名單」按鈕與資安密碼留空保護，避免在遠端電腦誤覆蓋既有密碼。',
+      },
+    ],
+  },
+  {
     version: 'v1.9.7',
     date: '2026-12-29',
     headline: '暫時恢復雲端優先＋預設題庫備援模式（待匯入試算表後再移除）',

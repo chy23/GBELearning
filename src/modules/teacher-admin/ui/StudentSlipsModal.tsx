@@ -70,7 +70,16 @@ export function StudentSlipsModal({ students, siteUrl, onClose }: StudentSlipsMo
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4 print:grid-cols-2 print:gap-3">
+        {slips.length === 0 ? (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center space-y-2">
+            <div className="text-sm font-extrabold text-amber-900">目前沒有可匯出的通知單（學生密碼欄位為空）</div>
+            <p className="text-xs text-amber-800 leading-relaxed max-w-xl mx-auto">
+              為保護帳號安全，Google 試算表僅儲存加密密碼，因此在新的電腦上不會自動顯示明文密碼。
+              若需印製含 QR Code 的登入小通知單，請先關閉此視窗，點擊「全部隨機產生 6 位小寫英數密碼」（或手動輸入新密碼）→ 點擊「同步更新密碼至試算表」，再重新開啟匯出。
+            </p>
+          </div>
+        ) : (
+          <div className="grid sm:grid-cols-2 gap-4 print:grid-cols-2 print:gap-3">
           {slips.map((slip) => (
             <div
               key={slip.username}
@@ -116,6 +125,7 @@ export function StudentSlipsModal({ students, siteUrl, onClose }: StudentSlipsMo
             </div>
           ))}
         </div>
+        )}
       </div>
     </div>
   );
