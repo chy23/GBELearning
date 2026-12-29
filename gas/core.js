@@ -1,46 +1,131 @@
 /**
  * GBELearning — GAS 雲端自動載入核心（由 gas/Code.gs 自動從 GitHub 抓取執行）
- * 未來新增任何 Phase 2 / Phase 3 功能只需更新本檔並推送至 GitHub，老師端完全免重新部署！
+ * 分頁與欄位名稱統一採「中文在前、英文在後」格式，並相容舊版英文分頁無痛升級。
  */
 
-const SHEETS = {
-  USERS: 'Users',
-  PROGRESS: 'PlayerProgress',
-  Q_MANDARIN: 'Questions_Mandarin',
-  Q_MATH: 'Questions_Math',
-  Q_SOCIAL: 'Questions_Social',
-  LOGS: 'AnswerLogs',
+const SHEET_DEFS = {
+  USERS: {
+    name: '帳號與權限 (Users)',
+    legacy: 'Users',
+    headers: [
+      '使用者編號 (user_id)',
+      '身分角色 (role)',
+      '登入帳號 (username)',
+      '密碼雜湊 (password_hash)',
+      '姓名暱稱 (display_name)',
+      '座號 (seat_no)',
+      '建立時間 (created_at)',
+      '最後登入 (last_login)',
+    ],
+  },
+  PROGRESS: {
+    name: '學生進度總表 (PlayerProgress)',
+    legacy: 'PlayerProgress',
+    headers: [
+      '使用者編號 (user_id)',
+      '存檔版本 (schema_version)',
+      '等級 (level)',
+      '經驗值 (exp)',
+      '金幣 (coins)',
+      '三科徽章 (badges_json)',
+      '主角外觀 (avatar_json)',
+      '裝備欄位 (equipment_json)',
+      '背包道具 (inventory_json)',
+      '寵物資料 (pets_json)',
+      '坐騎資料 (mounts_json)',
+      '小島佈局 (island_json)',
+      '更新時間 (updated_at)',
+      '錯題本 (wrong_book_json)',
+      '每日挑戰數 (daily_battle_json)',
+    ],
+  },
+  Q_MANDARIN: {
+    name: '國語題庫 (Questions_Mandarin)',
+    legacy: 'Questions_Mandarin',
+    headers: [
+      '題號 (id)',
+      '單元 (unit)',
+      '題型 (type)',
+      '題目內容 (stem)',
+      '注音資料 (zhuyin_json)',
+      '圖片網址 (image_url)',
+      '選項A (option_a)',
+      '選項B (option_b)',
+      '選項C (option_c)',
+      '選項D (option_d)',
+      '標準答案 (answer)',
+      '錯題說明 (explanation)',
+      '難度 (difficulty)',
+      '簡答同義詞 (accepted_answers)',
+    ],
+  },
+  Q_MATH: {
+    name: '數學題庫 (Questions_Math)',
+    legacy: 'Questions_Math',
+    headers: [
+      '題號 (id)',
+      '單元 (unit)',
+      '題型 (type)',
+      '題目內容 (stem)',
+      '注音資料 (zhuyin_json)',
+      '圖片網址 (image_url)',
+      '選項A (option_a)',
+      '選項B (option_b)',
+      '選項C (option_c)',
+      '選項D (option_d)',
+      '標準答案 (answer)',
+      '錯題說明 (explanation)',
+      '難度 (difficulty)',
+      '簡答同義詞 (accepted_answers)',
+    ],
+  },
+  Q_SOCIAL: {
+    name: '社會題庫 (Questions_Social)',
+    legacy: 'Questions_Social',
+    headers: [
+      '題號 (id)',
+      '單元 (unit)',
+      '題型 (type)',
+      '題目內容 (stem)',
+      '注音資料 (zhuyin_json)',
+      '圖片網址 (image_url)',
+      '選項A (option_a)',
+      '選項B (option_b)',
+      '選項C (option_c)',
+      '選項D (option_d)',
+      '標準答案 (answer)',
+      '錯題說明 (explanation)',
+      '難度 (difficulty)',
+      '簡答同義詞 (accepted_answers)',
+    ],
+  },
+  LOGS: {
+    name: '作答紀錄 (AnswerLogs)',
+    legacy: 'AnswerLogs',
+    headers: [
+      '紀錄編號 (log_id)',
+      '使用者編號 (user_id)',
+      '領域 (subject)',
+      '題號 (question_id)',
+      '學生答案 (selected_answer)',
+      '是否答對 (is_correct)',
+      '作答秒數 (time_spent_sec)',
+      '作答時間 (created_at)',
+    ],
+  },
 };
 
 function setupSheets() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-  ensureSheet_(ss, SHEETS.USERS, [
-    'user_id', 'role', 'username', 'password_hash', 'display_name', 'seat_no', 'created_at', 'last_login',
-  ]);
+  ensureSheet_(ss, SHEET_DEFS.USERS);
+  ensureSheet_(ss, SHEET_DEFS.PROGRESS);
+  ensureSheet_(ss, SHEET_DEFS.Q_MANDARIN);
+  ensureSheet_(ss, SHEET_DEFS.Q_MATH);
+  ensureSheet_(ss, SHEET_DEFS.Q_SOCIAL);
+  ensureSheet_(ss, SHEET_DEFS.LOGS);
 
-  ensureSheet_(ss, SHEETS.PROGRESS, [
-    'user_id', 'schema_version', 'level', 'exp', 'coins',
-    'badges_json', 'avatar_json', 'equipment_json', 'inventory_json',
-    'pets_json', 'mounts_json', 'island_json', 'updated_at',
-    'wrong_book_json', 'daily_battle_json',
-  ]);
-
-  const questionHeaders = [
-    'id', 'unit', 'type', 'stem', 'zhuyin_json', 'image_url',
-    'option_a', 'option_b', 'option_c', 'option_d',
-    'answer', 'explanation', 'difficulty', 'accepted_answers',
-  ];
-  ensureSheet_(ss, SHEETS.Q_MANDARIN, questionHeaders);
-  ensureSheet_(ss, SHEETS.Q_MATH, questionHeaders);
-  ensureSheet_(ss, SHEETS.Q_SOCIAL, questionHeaders);
-
-  ensureSheet_(ss, SHEETS.LOGS, [
-    'log_id', 'user_id', 'subject', 'question_id',
-    'selected_answer', 'is_correct', 'time_spent_sec', 'created_at',
-  ]);
-
-  const usersSheet = ss.getSheetByName(SHEETS.USERS);
+  const usersSheet = getSheet_(ss, SHEET_DEFS.USERS);
   if (usersSheet.getLastRow() === 1) {
     const now = new Date().toISOString();
     const teacherId = 'teacher-01';
@@ -57,7 +142,7 @@ function setupSheets() {
     saveProgressRow_(ss, createDefaultProgress_(teacherId));
   }
 
-  Logger.log('GBELearning 6 個工作表初始化完成！');
+  Logger.log('GBELearning 6 個中英雙語工作表初始化完成！');
 }
 
 function handlePost(body) {
@@ -84,6 +169,8 @@ function handlePost(body) {
       return jsonResponse_(handleUpdateTeacherCredentials_(body));
     case 'importQuestions':
       return jsonResponse_(handleImportQuestions_(body));
+    case 'upgradeBilingualHeaders':
+      return jsonResponse_(handleUpgradeBilingualHeaders_(body));
     default:
       return jsonResponse_({ ok: false, error: '未知的 API 指令：' + action });
   }
@@ -93,8 +180,19 @@ function handleGet() {
   return jsonResponse_({
     ok: true,
     service: 'GBELearning GAS Cloud Core',
-    version: '2.0-auto',
+    version: '2.1-bilingual',
     status: 'running',
+  });
+}
+
+function handleUpgradeBilingualHeaders_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, error: '僅限教師執行試算表標題升級' };
+  }
+  return withLock_(function () {
+    setupSheets();
+    return { ok: true, message: '已將 6 個工作表與欄位標題全面更新為「中文 (English)」格式！' };
   });
 }
 
@@ -108,7 +206,7 @@ function handleLogin_(body) {
   }
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName(SHEETS.USERS);
+  const sheet = getSheet_(ss, SHEET_DEFS.USERS);
   const rows = sheet.getDataRange().getValues();
   const targetHash = hashPassword_(password);
 
@@ -151,7 +249,7 @@ function handleRegister_(body) {
 
   return withLock_(function () {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = ss.getSheetByName(SHEETS.USERS);
+    const sheet = getSheet_(ss, SHEET_DEFS.USERS);
     const rows = sheet.getDataRange().getValues();
     for (let i = 1; i < rows.length; i++) {
       if (String(rows[i][2]).trim() === username) {
@@ -196,12 +294,16 @@ function handleSaveProgress_(body) {
 /* ==================== 題庫與作答紀錄 ==================== */
 
 function handleFetchQuestions_(body) {
-  const map = { mandarin: SHEETS.Q_MANDARIN, math: SHEETS.Q_MATH, social: SHEETS.Q_SOCIAL };
-  const sheetName = map[body.subject];
-  if (!sheetName) return { ok: false, error: '無效的領域：' + body.subject };
+  const map = {
+    mandarin: SHEET_DEFS.Q_MANDARIN,
+    math: SHEET_DEFS.Q_MATH,
+    social: SHEET_DEFS.Q_SOCIAL,
+  };
+  const def = map[body.subject];
+  if (!def) return { ok: false, error: '無效的領域：' + body.subject };
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName(sheetName);
+  const sheet = getSheet_(ss, def);
   const rows = sheet.getDataRange().getValues();
   const questions = [];
 
@@ -235,7 +337,7 @@ function handleAppendAnswerLogs_(body) {
 
   return withLock_(function () {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = ss.getSheetByName(SHEETS.LOGS);
+    const sheet = getSheet_(ss, SHEET_DEFS.LOGS);
     const values = logs.map(function (l) {
       return [
         String(l.logId || 'log-' + Date.now()),
@@ -260,9 +362,9 @@ function handleFetchClassSummary_(body) {
   }
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const users = ss.getSheetByName(SHEETS.USERS).getDataRange().getValues().slice(1);
-  const progressRows = ss.getSheetByName(SHEETS.PROGRESS).getDataRange().getValues().slice(1);
-  const logs = ss.getSheetByName(SHEETS.LOGS).getDataRange().getValues().slice(1);
+  const users = getSheet_(ss, SHEET_DEFS.USERS).getDataRange().getValues().slice(1);
+  const progressRows = getSheet_(ss, SHEET_DEFS.PROGRESS).getDataRange().getValues().slice(1);
+  const logs = getSheet_(ss, SHEET_DEFS.LOGS).getDataRange().getValues().slice(1);
 
   const progressMap = {};
   progressRows.forEach(function (r) { progressMap[String(r[0])] = r; });
@@ -300,7 +402,7 @@ function handleBatchCreateStudents_(body) {
 
   return withLock_(function () {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const usersSheet = ss.getSheetByName(SHEETS.USERS);
+    const usersSheet = getSheet_(ss, SHEET_DEFS.USERS);
     const existingRows = usersSheet.getDataRange().getValues();
     const existingUsernames = {};
     for (let i = 1; i < existingRows.length; i++) {
@@ -346,7 +448,7 @@ function handleUpdateTeacherCredentials_(body) {
 
   return withLock_(function () {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = ss.getSheetByName(SHEETS.USERS);
+    const sheet = getSheet_(ss, SHEET_DEFS.USERS);
     const rows = sheet.getDataRange().getValues();
     for (let i = 1; i < rows.length; i++) {
       if (String(rows[i][0]) === session.userId) {
@@ -359,17 +461,18 @@ function handleUpdateTeacherCredentials_(body) {
   });
 }
 
-/**
- * 老師後台批次匯入題庫到 Google 試算表（支援 append 去重追加 或 replace 覆蓋同步）
- */
 function handleImportQuestions_(body) {
   const session = verifyToken_(body.token);
   if (!session || session.role !== 'teacher') {
     return { ok: false, importedCount: 0, error: '僅限教師匯入雲端題庫' };
   }
-  const map = { mandarin: SHEETS.Q_MANDARIN, math: SHEETS.Q_MATH, social: SHEETS.Q_SOCIAL };
-  const sheetName = map[body.subject];
-  if (!sheetName) return { ok: false, importedCount: 0, error: '無效的領域：' + body.subject };
+  const map = {
+    mandarin: SHEET_DEFS.Q_MANDARIN,
+    math: SHEET_DEFS.Q_MATH,
+    social: SHEET_DEFS.Q_SOCIAL,
+  };
+  const def = map[body.subject];
+  if (!def) return { ok: false, importedCount: 0, error: '無效的領域：' + body.subject };
 
   const questions = Array.isArray(body.questions) ? body.questions : [];
   const mode = body.mode === 'replace' ? 'replace' : 'append';
@@ -377,7 +480,7 @@ function handleImportQuestions_(body) {
 
   return withLock_(function () {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = ss.getSheetByName(sheetName);
+    const sheet = getSheet_(ss, def);
 
     const existingIds = {};
     if (mode === 'replace') {
@@ -427,19 +530,34 @@ function handleImportQuestions_(body) {
 
 /* ==================== 內部工具函式 ==================== */
 
-function ensureSheet_(ss, name, headers) {
-  let sheet = ss.getSheetByName(name);
-  if (!sheet) sheet = ss.insertSheet(name);
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(headers);
-    sheet.setFrozenRows(1);
-    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#E0F2FE');
+function getSheet_(ss, def) {
+  return ss.getSheetByName(def.name) || ss.getSheetByName(def.legacy) || ensureSheet_(ss, def);
+}
+
+function ensureSheet_(ss, def) {
+  let sheet = ss.getSheetByName(def.name);
+  if (!sheet && def.legacy) {
+    const legacySheet = ss.getSheetByName(def.legacy);
+    if (legacySheet) {
+      legacySheet.setName(def.name);
+      sheet = legacySheet;
+    }
   }
+  if (!sheet) {
+    sheet = ss.insertSheet(def.name);
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(def.headers);
+  } else {
+    sheet.getRange(1, 1, 1, def.headers.length).setValues([def.headers]);
+  }
+  sheet.setFrozenRows(1);
+  sheet.getRange(1, 1, 1, def.headers.length).setFontWeight('bold').setBackground('#E0F2FE');
   return sheet;
 }
 
 function loadProgressRow_(ss, userId) {
-  const sheet = ss.getSheetByName(SHEETS.PROGRESS);
+  const sheet = getSheet_(ss, SHEET_DEFS.PROGRESS);
   const rows = sheet.getDataRange().getValues();
   for (let i = 1; i < rows.length; i++) {
     if (String(rows[i][0]) === userId) {
@@ -468,7 +586,7 @@ function loadProgressRow_(ss, userId) {
 }
 
 function saveProgressRow_(ss, progress) {
-  const sheet = ss.getSheetByName(SHEETS.PROGRESS);
+  const sheet = getSheet_(ss, SHEET_DEFS.PROGRESS);
   const rows = sheet.getDataRange().getValues();
   const rowData = [
     progress.userId,

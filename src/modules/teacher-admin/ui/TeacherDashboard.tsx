@@ -244,9 +244,9 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
   function handleExportQuestionsCsv(subject: Subject) {
     const rows = SEED_QUESTIONS.filter((q) => q.subject === subject);
     const header = [
-      'id', 'unit', 'type', 'stem', 'zhuyin_json', 'image_url',
-      'option_a', 'option_b', 'option_c', 'option_d',
-      'answer', 'explanation', 'difficulty', 'accepted_answers',
+      '題號 (id)', '單元 (unit)', '題型 (type)', '題目內容 (stem)', '注音資料 (zhuyin_json)', '圖片網址 (image_url)',
+      '選項A (option_a)', '選項B (option_b)', '選項C (option_c)', '選項D (option_d)',
+      '標準答案 (answer)', '錯題說明 (explanation)', '難度 (difficulty)', '簡答同義詞 (accepted_answers)',
     ];
     const escapeCsv = (val: string) => `"${val.replace(/"/g, '""')}"`;
     const lines = [
@@ -738,27 +738,55 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
               </div>
               <div className="flex flex-wrap gap-2">
                 {repository.mode === 'google_sheets' && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const url = getConfiguredGasUrl();
-                      if (!url) return;
-                      try {
-                        const r = await fetch(url, {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                          body: JSON.stringify({ action: 'refreshRemote' }),
-                        });
-                        const data = (await r.json()) as { ok?: boolean; message?: string; error?: string };
-                        setCredMessage(data.ok ? `✅ ${data.message ?? '已強制刷新雲端核心！'}` : `⚠️ ${data.error ?? '刷新失敗'}`);
-                      } catch {
-                        setCredMessage('⚠️ 無法連線至 GAS 網址');
-                      }
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold shadow-xs shrink-0"
-                  >
-                    🔄 立即同步最新 GAS 核心
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const url = getConfiguredGasUrl();
+                        if (!url) return;
+                        try {
+                          const r = await fetch(url, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify({ action: 'refreshRemote' }),
+                          });
+                          const data = (await r.json()) as { ok?: boolean; message?: string; error?: string };
+                          setCredMessage(data.ok ? `✅ ${data.message ?? '已強制刷新雲端核心！'}` : `⚠️ ${data.error ?? '刷新失敗'}`);
+                        } catch {
+                          setCredMessage('⚠️ 無法連線至 GAS 網址');
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold shadow-xs shrink-0"
+                    >
+                      🔄 立即同步最新 GAS 核心
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const url = getConfiguredGasUrl();
+                        if (!url) return;
+                        try {
+                          await fetch(url, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify({ action: 'refreshRemote' }),
+                          });
+                          const r = await fetch(url, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify({ action: 'upgradeBilingualHeaders', token }),
+                          });
+                          const data = (await r.json()) as { ok?: boolean; message?: string; error?: string };
+                          setCredMessage(data.ok ? `✅ ${data.message ?? '已更新為中英雙語標題！'}` : `⚠️ ${data.error ?? '更新失敗'}`);
+                        } catch {
+                          setCredMessage('⚠️ 無法連線至 GAS 網址');
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow-xs shrink-0"
+                    >
+                      🏷️ 套用「中文 (英文)」試算表標題
+                    </button>
+                  </>
                 )}
                 <button
                   type="button"
