@@ -12,7 +12,7 @@
  */
 
 const CONFIG = {
-  ALLOW_SELF_REGISTER: true, // 是否開放學生首次登入時自助註冊帳號
+  ALLOW_SELF_REGISTER: false, // 關閉學生自助註冊，統一由老師在教師後台建帳
   PASSWORD_SALT: 'GBELearning_v1_Salt', // 建議部署前改成只有老師知道的隨機字串
   SAVE_SCHEMA_VERSION: 2,
 };

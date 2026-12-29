@@ -2,14 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { repository } from '@core/repository';
 import { appStore } from '@core/store';
 import { parseQuickLoginFromSearch } from '../logic/quickLoginLink';
-import { LogIn, UserPlus, Sparkles, Cloud, HardDrive, Loader2 } from 'lucide-react';
+import { LogIn, GraduationCap, Sparkles, Cloud, HardDrive, Loader2 } from 'lucide-react';
 
 export function AuthGate() {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [loginTab, setLoginTab] = useState<'student' | 'teacher'>('student');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [seatNo, setSeatNo] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [autoLoggingIn, setAutoLoggingIn] = useState(false);
@@ -22,7 +20,6 @@ export function AuthGate() {
     if (!creds) return;
     attemptedQuickLogin.current = true;
 
-    // 清除網址列參數，避免後續重新整理重複觸發或暴露參數
     const cleanUrl = window.location.origin + window.location.pathname;
     window.history.replaceState({}, document.title, cleanUrl);
 
@@ -50,13 +47,15 @@ export function AuthGate() {
     setSubmitting(true);
 
     try {
-      const result =
-        mode === 'login'
-          ? await repository.login({ username, password })
-          : await repository.register({ username, password, displayName, seatNo });
+      const result = await repository.login({ username, password });
 
       if (!result.ok || !result.user || !result.token || !result.progress) {
-        setError(result.error ?? '登入失敗，請再試一次');
+        setError(result.error ?? '帳號或密碼錯誤，請再試一次');
+        return;
+      }
+
+      if (loginTab === 'teacher' && result.user.role !== 'teacher') {
+        setError('此帳號為學生身分，請切換至「學生登入」分頁登入');
         return;
       }
 
@@ -80,17 +79,25 @@ export function AuthGate() {
     );
   }
 
+  const isTeacherTab = loginTab === 'teacher';
+
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-sky-100 via-amber-50 to-emerald-100">
       <div className="w-full max-w-md bg-white/95 backdrop-blur rounded-3xl shadow-xl border border-white p-8">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-2.5">
-            <div className="w-11 h-11 rounded-2xl bg-amber-400 text-white flex items-center justify-center shadow-md">
-              <Sparkles className="w-6 h-6" />
+            <div
+              className={`w-11 h-11 rounded-2xl text-white flex items-center justify-center shadow-md ${
+                isTeacherTab ? 'bg-indigo-500' : 'bg-amber-400'
+              }`}
+            >
+              {isTeacherTab ? <GraduationCap className="w-6 h-6" /> : <Sparkles className="w-6 h-6" />}
             </div>
             <div>
               <h1 className="text-xl font-extrabold text-slate-800 tracking-tight">GBELearning</h1>
-              <p className="text-xs text-slate-500">遊戲式學習冒險島</p>
+              <p className="text-xs text-slate-500">
+                {isTeacherTab ? '教師管理後台入口' : '遊戲式學習冒險島'}
+              </p>
             </div>
           </div>
 
@@ -117,38 +124,40 @@ export function AuthGate() {
           <button
             type="button"
             onClick={() => {
-              setMode('login');
+              setLoginTab('student');
               setError('');
             }}
             className={`py-2 text-sm font-semibold rounded-lg transition ${
-              mode === 'login' ? 'bg-white text-sky-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+              !isTeacherTab ? 'bg-white text-sky-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
             }`}
           >
-            學生／老師登入
+            學生登入
           </button>
           <button
             type="button"
             onClick={() => {
-              setMode('register');
+              setLoginTab('teacher');
               setError('');
             }}
-            className={`py-2 text-sm font-semibold rounded-lg transition ${
-              mode === 'register' ? 'bg-white text-sky-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+            className={`py-2 text-sm font-semibold rounded-lg transition inline-flex items-center justify-center gap-1.5 ${
+              isTeacherTab ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
             }`}
           >
-            新學生註冊
+            <GraduationCap className="w-4 h-4" /> 教師後台
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1">帳號</label>
+            <label className="block text-sm font-semibold text-slate-700 mb-1">
+              {isTeacherTab ? '教師帳號' : '學生帳號'}
+            </label>
             <input
               type="text"
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="例如：s01"
+              placeholder={isTeacherTab ? '請輸入教師帳號（預設 teacher）' : '請輸入老師發給你的帳號（如 s01）'}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-400"
             />
           </div>
@@ -165,32 +174,6 @@ export function AuthGate() {
             />
           </div>
 
-          {mode === 'register' && (
-            <div className="grid grid-cols-3 gap-3">
-              <div className="col-span-2">
-                <label className="block text-sm font-semibold text-slate-700 mb-1">姓名或暱稱</label>
-                <input
-                  type="text"
-                  required
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="例如：小宇"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-400"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1">座號</label>
-                <input
-                  type="text"
-                  value={seatNo}
-                  onChange={(e) => setSeatNo(e.target.value)}
-                  placeholder="01"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-400"
-                />
-              </div>
-            </div>
-          )}
-
           {error && (
             <div className="text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5">
               {error}
@@ -200,16 +183,24 @@ export function AuthGate() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-600 disabled:opacity-60 text-white font-bold shadow-sm transition flex items-center justify-center gap-2"
+            className={`w-full py-3 rounded-xl text-white font-bold shadow-sm transition flex items-center justify-center gap-2 disabled:opacity-60 ${
+              isTeacherTab
+                ? 'bg-indigo-500 hover:bg-indigo-600'
+                : 'bg-sky-500 hover:bg-sky-600'
+            }`}
           >
-            {mode === 'login' ? <LogIn className="w-4 h-4" /> : <UserPlus className="w-4 h-4" />}
-            {submitting ? '連線中…' : mode === 'login' ? '登入並載入進度' : '建立帳號開始冒險'}
+            {isTeacherTab ? <GraduationCap className="w-4 h-4" /> : <LogIn className="w-4 h-4" />}
+            {submitting
+              ? '連線中…'
+              : isTeacherTab
+                ? '進入教師管理後台'
+                : '登入並載入進度'}
           </button>
         </form>
 
         {repository.mode === 'local_mock' && (
           <p className="mt-5 text-xs text-center text-slate-400">
-            本機示範帳號：學生 <code className="bg-slate-100 px-1.5 py-0.5 rounded">s01 / 1234</code>｜老師{' '}
+            本機示範帳號：學生 <code className="bg-slate-100 px-1.5 py-0.5 rounded">s01 / 1234</code>｜教師後台{' '}
             <code className="bg-slate-100 px-1.5 py-0.5 rounded">teacher / 1234</code>
           </p>
         )}

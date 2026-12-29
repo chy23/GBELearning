@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Subject } from '@core/types';
 import { useAppStore } from '@core/store/useAppStore';
 import { appStore } from '@core/store';
@@ -60,6 +60,15 @@ export function App() {
   const { user, token, progress, needsIdentityConfirm, syncStatus, syncMessage } = useAppStore();
   const [screen, setScreen] = useState<ActiveScreen>({ view: 'lobby' });
   const [muted, setMuted] = useState(() => soundVfx.isMuted());
+
+  // 老師登入後直接進入教師管理後台，仍可隨時點「返回大廳」體驗學生端
+  useEffect(() => {
+    if (user?.role === 'teacher') {
+      setScreen({ view: 'teacher_admin' });
+    } else {
+      setScreen({ view: 'lobby' });
+    }
+  }, [user?.userId, user?.role]);
 
   if (!user || !token || !progress) {
     return <AuthGate />;
