@@ -88,6 +88,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.9.4',
+    date: '2026-12-29',
+    headline: '修正戰鬥舞台寵物／坐騎 SVG 貼圖黑塊問題',
+    items: [
+      {
+        category: '修正',
+        title: '修正部分寵物與坐騎在戰鬥舞台顯示為黑塊的問題',
+        details:
+          '補齊 petBattleTexture.ts 與 mountBattleTexture.ts 之 SVG 明確 width／height 屬性，解決 WebGL 載入僅含 viewBox 之 SVG 貼圖時出現黑塊的瀏覽器相容性問題。',
+      },
+    ],
+  },
+  {
     version: 'v1.9.3',
     date: '2026-12-29',
     headline: '學生 6 位小寫英數混合密碼與教師後台個別／統一修改及隨機生成',

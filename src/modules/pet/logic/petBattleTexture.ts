@@ -15,7 +15,7 @@ export function getPetBattleTextureUrl(pet: PetState): string {
   const s = sp.secondaryColor;
   const a = sp.accentColor;
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
     <ellipse cx="60" cy="106" rx="30" ry="7" fill="#0F172A" opacity="0.2"/>
     <ellipse cx="60" cy="80" rx="26" ry="20" fill="${p}" stroke="#1E293B" stroke-width="3.2"/>
     <ellipse cx="60" cy="83" rx="15" ry="11" fill="${s}"/>

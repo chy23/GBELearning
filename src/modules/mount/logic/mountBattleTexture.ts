@@ -14,7 +14,7 @@ export function getMountBattleTextureUrl(mountId: string): string {
   const s = spec.secondaryColor;
   const a = spec.accentColor;
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 110">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="140" height="110" viewBox="0 0 140 110">
     <ellipse cx="70" cy="96" rx="44" ry="8" fill="#0F172A" opacity="0.2"/>
     <path d="M52 54 L20 22 L38 46 L26 42 L48 64 Z" fill="${a}" stroke="#1E293B" stroke-width="3" stroke-linejoin="round"/>
     <rect x="42" y="72" width="12" height="20" rx="6" fill="${p}" stroke="#1E293B" stroke-width="3"/>
