@@ -9,5 +9,6 @@ export {
   getPetLevelThreshold,
   setActivePet,
 } from './logic/petEngine';
+export { getPetBattleTextureUrl } from './logic/petBattleTexture';
 export { PetPreview } from './ui/PetPreview';
 export { PetStudioView } from './ui/PetStudioView';

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
-import type { AvatarConfig, BattleMode, EquipmentSlots } from '@core/types';
+import type { AvatarConfig, BattleMode, EquipmentSlots, PetState } from '@core/types';
 import type { BattleVisualCue, MonsterProfile } from '../types';
 import { BattleScene } from './BattleScene';
 
@@ -9,10 +9,20 @@ interface BattlePhaserCanvasProps {
   avatar: AvatarConfig;
   equipment: EquipmentSlots;
   monster: MonsterProfile;
+  activePet?: PetState | null;
+  equippedMountId?: string | null;
   cue: BattleVisualCue | null;
 }
 
-export function BattlePhaserCanvas({ subject, avatar, equipment, monster, cue }: BattlePhaserCanvasProps) {
+export function BattlePhaserCanvas({
+  subject,
+  avatar,
+  equipment,
+  monster,
+  activePet,
+  equippedMountId,
+  cue,
+}: BattlePhaserCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<BattleScene | null>(null);
 
@@ -37,13 +47,20 @@ export function BattlePhaserCanvas({ subject, avatar, equipment, monster, cue }:
       scene: [battleScene],
     });
 
-    game.scene.start('battle-scene', { subject, avatar, equipment, monster });
+    game.scene.start('battle-scene', {
+      subject,
+      avatar,
+      equipment,
+      monster,
+      activePet: activePet ?? null,
+      equippedMountId: equippedMountId ?? null,
+    });
 
     return () => {
       sceneRef.current = null;
       game.destroy(true);
     };
-  }, [subject, avatar, equipment, monster]);
+  }, [subject, avatar, equipment, monster, activePet?.petId, activePet?.speciesId, equippedMountId]);
 
   useEffect(() => {
     if (cue && sceneRef.current) {

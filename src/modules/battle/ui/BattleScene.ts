@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
-import type { AvatarConfig, BattleMode, EquipmentSlots } from '@core/types';
+import type { AvatarConfig, BattleMode, EquipmentSlots, PetState } from '@core/types';
 import { getAssetUrl } from '@data/assets/assetManifest';
 import { buildAvatarDataUrl } from '@modules/avatar';
+import { getPetBattleTextureUrl } from '@modules/pet';
+import { getMountBattleTextureUrl } from '@modules/mount';
 import type { BattleVisualCue, MonsterProfile } from '../types';
 import { buildMonsterDataUrl } from './MonsterSvg';
 
@@ -10,6 +12,8 @@ export interface BattleSceneInitData {
   avatar: AvatarConfig;
   equipment: EquipmentSlots;
   monster: MonsterProfile;
+  activePet?: PetState | null;
+  equippedMountId?: string | null;
 }
 
 const ARENA_THEMES: Record<
@@ -58,16 +62,20 @@ const ARENA_THEMES: Record<
 export class BattleScene extends Phaser.Scene {
   private initData!: BattleSceneInitData;
   private heroSprite?: Phaser.GameObjects.Image;
+  private petSprite?: Phaser.GameObjects.Image;
+  private mountSprite?: Phaser.GameObjects.Image;
   private monsterSprite?: Phaser.GameObjects.Image;
   private heroRing?: Phaser.GameObjects.Ellipse;
   private monsterRing?: Phaser.GameObjects.Ellipse;
-  private heroBaseX = 185;
-  private heroBaseY = 176;
-  private monsterBaseX = 545;
-  private monsterBaseY = 168;
+  private heroBaseX = 195;
+  private heroBaseY = 172;
+  private monsterBaseX = 550;
+  private monsterBaseY = 166;
   private trauma = 0;
   private shakeTime = 0;
   private heroTexKey = '';
+  private petTexKey = '';
+  private mountTexKey = '';
   private monsterTexKey = '';
   private bgTexKey = '';
 
@@ -164,13 +172,13 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(20);
 
-    // 2. 載入高解析主角與怪物貼圖（怪物優先採用 AssetManifest 精繪 PNG，失敗自動退回 SVG）
+    // 2. 載入高解析主角、坐騎、寵物與怪物貼圖（優先採用 AssetManifest 精繪 PNG，失敗自動退回 SVG）
     this.loadImageTexture(
       buildAvatarDataUrl(this.initData.avatar, this.initData.equipment),
       `hero-${Date.now()}`,
       (key) => {
         this.heroTexKey = key;
-        this.heroSprite = this.add.image(this.heroBaseX, this.heroBaseY, key).setDisplaySize(150, 165).setDepth(10);
+        this.heroSprite = this.add.image(this.heroBaseX, this.heroBaseY, key).setDisplaySize(144, 158).setDepth(10);
         this.tweens.add({
           targets: this.heroSprite,
           y: this.heroBaseY - 7,
@@ -181,6 +189,42 @@ export class BattleScene extends Phaser.Scene {
         });
       },
     );
+
+    if (this.initData.equippedMountId) {
+      const mountUrl = getMountBattleTextureUrl(this.initData.equippedMountId);
+      this.loadImageTexture(mountUrl, `mount-${this.initData.equippedMountId}-${Date.now()}`, (key) => {
+        this.mountTexKey = key;
+        const mx = this.heroBaseX - 78;
+        const my = this.heroBaseY + 20;
+        this.mountSprite = this.add.image(mx, my, key).setDisplaySize(118, 118).setDepth(8);
+        this.tweens.add({
+          targets: this.mountSprite,
+          y: my - 5,
+          duration: 1100,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
+      });
+    }
+
+    if (this.initData.activePet) {
+      const petUrl = getPetBattleTextureUrl(this.initData.activePet);
+      this.loadImageTexture(petUrl, `pet-${this.initData.activePet.speciesId}-${Date.now()}`, (key) => {
+        this.petTexKey = key;
+        const px = this.heroBaseX + 76;
+        const py = this.heroBaseY + 34;
+        this.petSprite = this.add.image(px, py, key).setDisplaySize(76, 76).setDepth(12);
+        this.tweens.add({
+          targets: this.petSprite,
+          y: py - 9,
+          duration: 780,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
+      });
+    }
 
     const monsterAssetUrl = getAssetUrl('monsters', this.initData.monster.id);
     const spawnMonster = (key: string) => {
@@ -214,6 +258,8 @@ export class BattleScene extends Phaser.Scene {
 
     this.events.once('shutdown', () => {
       if (this.heroTexKey && this.textures.exists(this.heroTexKey)) this.textures.remove(this.heroTexKey);
+      if (this.petTexKey && this.textures.exists(this.petTexKey)) this.textures.remove(this.petTexKey);
+      if (this.mountTexKey && this.textures.exists(this.mountTexKey)) this.textures.remove(this.mountTexKey);
       if (this.monsterTexKey && this.textures.exists(this.monsterTexKey)) this.textures.remove(this.monsterTexKey);
       if (this.bgTexKey && this.textures.exists(this.bgTexKey)) this.textures.remove(this.bgTexKey);
     });
@@ -260,7 +306,7 @@ export class BattleScene extends Phaser.Scene {
     if ((cue.type === 'hero_attack' || cue.type === 'hero_crit') && this.heroSprite && this.monsterSprite) {
       const isCrit = cue.type === 'hero_crit';
 
-      // 主角前衝施法
+      // 主角、坐騎與寵物聯手前衝施法
       this.tweens.add({
         targets: this.heroSprite,
         x: this.heroBaseX + 52,
@@ -268,9 +314,43 @@ export class BattleScene extends Phaser.Scene {
         ease: 'Quad.easeOut',
         yoyo: true,
       });
+      if (this.mountSprite) {
+        this.tweens.add({
+          targets: this.mountSprite,
+          x: this.heroBaseX - 42,
+          duration: 130,
+          ease: 'Quad.easeOut',
+          yoyo: true,
+        });
+      }
+      if (this.petSprite) {
+        const petOriginX = this.heroBaseX + 76;
+        this.tweens.add({
+          targets: this.petSprite,
+          x: petOriginX + 54,
+          duration: 110,
+          ease: 'Quad.easeOut',
+          yoyo: true,
+        });
+        // 寵物同時射出一顆星光助戰飛彈！
+        const petOrb = this.add
+          .circle(petOriginX + 20, this.heroBaseY + 26, 7, 0xfde047)
+          .setStrokeStyle(2, 0xffffff)
+          .setDepth(16);
+        this.tweens.add({
+          targets: petOrb,
+          x: this.monsterBaseX - 8,
+          y: this.monsterBaseY + 12,
+          duration: 190,
+          ease: 'Cubic.easeIn',
+          onComplete: () => petOrb.destroy(),
+        });
+      }
 
       // 發射元素魔法彈道
-      const orb = this.add.circle(this.heroBaseX + 50, this.heroBaseY - 10, isCrit ? 18 : 11, isCrit ? 0xfde047 : theme.magicColor);
+      const orb = this.add
+        .circle(this.heroBaseX + 50, this.heroBaseY - 10, isCrit ? 18 : 11, isCrit ? 0xfde047 : theme.magicColor)
+        .setDepth(16);
       orb.setStrokeStyle(3, 0xffffff);
 
       this.tweens.add({

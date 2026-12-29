@@ -11,6 +11,8 @@ import {
   loadSubjectQuestions,
 } from '@modules/question-bank';
 import { soundVfx } from '@modules/sound-vfx';
+import { getActivePet } from '@modules/pet';
+import { getEquippedMount } from '@modules/mount';
 import {
   getNpcLine,
   getStageIntroLine,
@@ -306,12 +308,14 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
         </div>
       )}
 
-      {/* Phaser 3 戰鬥舞台 */}
+      {/* Phaser 3 戰鬥舞台（主角＋出戰寵物＋騎乘坐騎 聯手出擊） */}
       <BattlePhaserCanvas
         subject={subject}
         avatar={progress.avatar}
         equipment={progress.equipment}
         monster={battle.monster}
+        activePet={getActivePet(progress)}
+        equippedMountId={getEquippedMount(progress)?.mountId ?? null}
         cue={cue}
       />
 
