@@ -20,9 +20,9 @@ export type AssetCategory =
 export const REGISTERED_ASSETS: Record<AssetCategory, readonly string[]> = {
   monsters: ['mon-ink-golem', 'mon-geo-bot', 'mon-time-guard', 'mon-chaos-lord'],
   backgrounds: ['bg-mandarin', 'bg-math', 'bg-social', 'bg-demon'],
-  pets: [],
+  pets: ['pet_shiba'],
   'pet-cosmetics': [],
-  mounts: [],
+  mounts: ['mnt_corgi', 'mnt_cloud', 'mnt_deer'],
   'hero-classes': [],
   'gear-icons': [],
   island: [],
