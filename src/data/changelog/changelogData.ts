@@ -88,6 +88,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.9.6',
+    date: '2026-12-29',
+    headline: '個人小島升級 2.5D 立體浮空島，主角、寵物與坐騎自由漫步',
+    items: [
+      {
+        category: '美術',
+        title: '個人小島升級 2.5D 立體浮空島，主角、寵物與坐騎在島上自由走動',
+        details:
+          '導入 3D 透視浮空島岩壁厚底與立體立牌景深效果，主角、出戰寵物與騎乘坐騎會自動避開已擺放的家具在草地上漫步、左右轉身並帶有輕快步伐與腳底陰影。',
+      },
+    ],
+  },
+  {
     version: 'v1.9.5',
     date: '2026-12-29',
     headline: '「主角捏臉造型室」與「裝備背包＆轉職」獨立分離',

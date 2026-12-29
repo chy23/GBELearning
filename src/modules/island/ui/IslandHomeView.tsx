@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { PlayerProgress } from '@core/types';
 import { appStore } from '@core/store';
 import { getAssetUrl } from '@data/assets/assetManifest';
@@ -55,6 +55,59 @@ export function IslandHomeView({ progress, onBack }: IslandHomeViewProps) {
 
   const placementMap = new Map(placements.map((p) => [`${p.gridX},${p.gridY}`, p]));
   const selectedPlacement = placements.find((p) => p.instanceId === selectedInstanceId) ?? null;
+
+  // 人物、出戰寵物、騎乘坐騎於小島上自主漫步狀態（自動避開已擺放家具格）
+  interface WalkerPos {
+    x: number;
+    y: number;
+    facingLeft: boolean;
+  }
+  const [heroPos, setHeroPos] = useState<WalkerPos>({ x: 3, y: 2, facingLeft: false });
+  const [petPos, setPetPos] = useState<WalkerPos>({ x: 4, y: 2, facingLeft: false });
+  const [mountPos, setMountPos] = useState<WalkerPos>({ x: 2, y: 3, facingLeft: false });
+
+  useEffect(() => {
+    const occupiedKeys = new Set(placements.map((p) => `${p.gridX},${p.gridY}`));
+    const pickFreeSpot = (prev: WalkerPos): WalkerPos => {
+      const candidates: Array<{ x: number; y: number }> = [];
+      for (let y = 0; y < ISLAND_GRID_ROWS; y++) {
+        for (let x = 0; x < ISLAND_GRID_COLS; x++) {
+          if (!occupiedKeys.has(`${x},${y}`)) {
+            candidates.push({ x, y });
+          }
+        }
+      }
+      if (candidates.length === 0) return prev;
+      // 優先選附近 1~3 格，走動更自然
+      const nearby = candidates.filter(
+        (c) => Math.abs(c.x - prev.x) + Math.abs(c.y - prev.y) <= 3 && (c.x !== prev.x || c.y !== prev.y),
+      );
+      const pool = nearby.length > 0 ? nearby : candidates;
+      const next = pool[Math.floor(Math.random() * pool.length)];
+      return {
+        x: next.x,
+        y: next.y,
+        facingLeft: next.x < prev.x ? true : next.x > prev.x ? false : prev.facingLeft,
+      };
+    };
+
+    const heroTimer = window.setInterval(() => setHeroPos((p) => pickFreeSpot(p)), 2800);
+    const petTimer = window.setInterval(() => setPetPos((p) => pickFreeSpot(p)), 2300);
+    const mountTimer = window.setInterval(() => setMountPos((p) => pickFreeSpot(p)), 3400);
+
+    return () => {
+      window.clearInterval(heroTimer);
+      window.clearInterval(petTimer);
+      window.clearInterval(mountTimer);
+    };
+  }, [placements]);
+
+  const slabThemeClass =
+    activeTheme.id === 'starlight_beach'
+      ? 'island-slab-beach'
+      : activeTheme.id === 'cloud_sanctuary'
+        ? 'island-slab-sky'
+        : '';
 
   async function handleBuyFurniture(itemId: string) {
     setBusy(true);
@@ -180,75 +233,150 @@ export function IslandHomeView({ progress, onBack }: IslandHomeViewProps) {
         </div>
       )}
 
-      {/* 互動 8×5 個人小島舞台 */}
+      {/* 2.5D 立體浮空個人小島舞台（人物、寵物、坐騎自由漫步） */}
       <div
-        className={`relative rounded-[28px] border-3 border-blue-200 p-4 sm:p-6 overflow-hidden shadow-lg bg-gradient-to-b ${activeTheme.skyClass}`}
+        className={`relative rounded-[28px] border-3 border-blue-200 p-4 sm:p-6 pb-10 sm:pb-12 overflow-hidden shadow-lg bg-gradient-to-b ${activeTheme.skyClass}`}
         style={
           themeBgUrl
             ? { backgroundImage: `url(${themeBgUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
             : undefined
         }
       >
-        {/* 主角與寵物坐騎家園迎賓列 */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div className="inline-flex items-center gap-2 bg-white/85 backdrop-blur px-3.5 py-1.5 rounded-2xl border border-white shadow-xs">
+        {/* 裝飾漂浮雲朵 */}
+        <div className="pointer-events-none absolute top-4 left-8 w-24 h-8 rounded-full bg-white/60 blur-[1px]" />
+        <div className="pointer-events-none absolute top-8 right-12 w-32 h-9 rounded-full bg-white/55 blur-[1px]" />
+
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 mb-2">
+          <div className="inline-flex items-center gap-2 bg-white/88 backdrop-blur px-3.5 py-1.5 rounded-2xl border border-white shadow-xs">
             <Sparkles className="w-4 h-4 text-amber-500" />
             <span className="text-xs font-extrabold text-slate-800">
-              {activeTheme.name}・已擺放 {placements.length} 件家具
+              {activeTheme.name}・已擺放 {placements.length} 件家具（主角、寵物與坐騎正在島上漫步）
             </span>
-          </div>
-
-          <div className="flex items-end gap-1.5 bg-white/75 backdrop-blur px-3 py-1 rounded-2xl border border-white">
-            <AvatarPreview avatar={progress.avatar} equipment={progress.equipment} className="w-11 h-12" />
-            {activePet && (
-              <PetPreview
-                speciesId={activePet.speciesId}
-                outfitId={activePet.outfitId}
-                accessoryId={activePet.accessoryId}
-                className="w-9 h-9"
-              />
-            )}
-            {equippedMount && <MountPreview mountId={equippedMount.mountId} className="w-10 h-9" />}
           </div>
         </div>
 
-        {/* 8 × 5 網格草地 */}
-        <div className={`rounded-3xl p-2.5 sm:p-3 border-b-4 bg-gradient-to-b ${activeTheme.groundClass} shadow-inner overflow-x-auto`}>
+        {/* 2.5D 立體傾斜浮空島板塊 */}
+        <div className="island-stage-3d overflow-x-auto pb-8 pt-2">
           <div
-            className="grid gap-1.5 min-w-[480px]"
-            style={{ gridTemplateColumns: `repeat(${ISLAND_GRID_COLS}, minmax(0, 1fr))` }}
+            className={`island-slab-3d ${slabThemeClass} relative mx-auto rounded-3xl p-3 sm:p-4 border-4 bg-gradient-to-b ${activeTheme.groundClass} min-w-[520px] max-w-[780px]`}
           >
-            {Array.from({ length: ISLAND_GRID_ROWS }).map((_, y) =>
-              Array.from({ length: ISLAND_GRID_COLS }).map((__, x) => {
-                const placed = placementMap.get(`${x},${y}`);
-                const isSelected = placed && placed.instanceId === selectedInstanceId;
-                return (
-                  <button
-                    key={`${x}-${y}`}
-                    type="button"
-                    onClick={() => void handleGridClick(x, y)}
-                    className={`aspect-square rounded-xl border-2 flex items-center justify-center transition cursor-pointer ${
-                      isSelected
-                        ? 'bg-amber-100/95 border-amber-500 ring-2 ring-amber-300 scale-105'
-                        : placed
-                          ? 'bg-white/75 border-white/80 hover:bg-white/95'
-                          : selectedFurnitureId
-                            ? 'bg-white/25 border-dashed border-white/70 hover:bg-white/50'
-                            : 'bg-black/5 border-white/25 hover:bg-white/20'
-                    }`}
-                    title={placed ? ISLAND_FURNITURE_BY_ID[placed.itemId]?.name : `格子 (${x + 1}, ${y + 1})`}
+            {/* 8 × 5 網格草地（立體瓷磚感） */}
+            <div
+              className="grid gap-1.5 relative"
+              style={{ gridTemplateColumns: `repeat(${ISLAND_GRID_COLS}, minmax(0, 1fr))` }}
+            >
+              {Array.from({ length: ISLAND_GRID_ROWS }).map((_, y) =>
+                Array.from({ length: ISLAND_GRID_COLS }).map((__, x) => {
+                  const placed = placementMap.get(`${x},${y}`);
+                  const isSelected = placed && placed.instanceId === selectedInstanceId;
+                  return (
+                    <button
+                      key={`${x}-${y}`}
+                      type="button"
+                      onClick={() => void handleGridClick(x, y)}
+                      className={`aspect-square rounded-xl border-2 flex items-center justify-center transition cursor-pointer ${
+                        isSelected
+                          ? 'bg-amber-100/95 border-amber-500 ring-2 ring-amber-300 scale-105 z-20'
+                          : placed
+                            ? 'bg-white/45 border-white/60 hover:bg-white/75'
+                            : selectedFurnitureId
+                              ? 'bg-white/25 border-dashed border-white/75 hover:bg-white/50'
+                              : (x + y) % 2 === 0
+                                ? 'bg-white/10 border-white/20 hover:bg-white/25'
+                                : 'bg-black/5 border-white/15 hover:bg-white/20'
+                      }`}
+                      title={placed ? ISLAND_FURNITURE_BY_ID[placed.itemId]?.name : `格子 (${x + 1}, ${y + 1})`}
+                    >
+                      {placed && (
+                        <div className="island-standee pointer-events-none">
+                          <IslandFurnitureSprite
+                            itemId={placed.itemId}
+                            rotation={placed.rotation}
+                            className="w-11 h-11 sm:w-13 sm:h-13"
+                          />
+                        </div>
+                      )}
+                    </button>
+                  );
+                }),
+              )}
+            </div>
+
+            {/* 自由漫步的 2.5D 立體角色層（pointer-events-none 避免擋住點格擺放家具） */}
+            <div className="pointer-events-none absolute inset-3 sm:inset-4">
+              {/* 主角漫步 */}
+              <div
+                className="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-[2200ms] ease-in-out"
+                style={{
+                  left: `${((heroPos.x + 0.5) / ISLAND_GRID_COLS) * 100}%`,
+                  top: `${((heroPos.y + 0.5) / ISLAND_GRID_ROWS) * 100}%`,
+                  zIndex: 20 + heroPos.y * 2,
+                }}
+              >
+                <div className="island-standee flex flex-col items-center">
+                  <div
+                    className="island-walker-bob"
+                    style={{ transform: heroPos.facingLeft ? 'scaleX(-1)' : undefined }}
                   >
-                    {placed && (
-                      <IslandFurnitureSprite
-                        itemId={placed.itemId}
-                        rotation={placed.rotation}
-                        className="w-10 h-10 sm:w-12 sm:h-12"
+                    <AvatarPreview
+                      avatar={progress.avatar}
+                      equipment={progress.equipment}
+                      className="w-14 h-16 sm:w-16 sm:h-18"
+                    />
+                  </div>
+                  <div className="w-9 h-2.5 -mt-1.5 rounded-full bg-slate-900/30 blur-[1px]" />
+                </div>
+              </div>
+
+              {/* 出戰寵物漫步 */}
+              {activePet && (
+                <div
+                  className="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-[1800ms] ease-in-out"
+                  style={{
+                    left: `${((petPos.x + 0.5) / ISLAND_GRID_COLS) * 100}%`,
+                    top: `${((petPos.y + 0.5) / ISLAND_GRID_ROWS) * 100}%`,
+                    zIndex: 21 + petPos.y * 2,
+                  }}
+                >
+                  <div className="island-standee flex flex-col items-center">
+                    <div
+                      className="island-walker-bob"
+                      style={{ transform: petPos.facingLeft ? 'scaleX(-1)' : undefined }}
+                    >
+                      <PetPreview
+                        speciesId={activePet.speciesId}
+                        outfitId={activePet.outfitId}
+                        accessoryId={activePet.accessoryId}
+                        className="w-11 h-11 sm:w-12 sm:h-12"
                       />
-                    )}
-                  </button>
-                );
-              }),
-            )}
+                    </div>
+                    <div className="w-7 h-2 -mt-1 rounded-full bg-slate-900/25 blur-[1px]" />
+                  </div>
+                </div>
+              )}
+
+              {/* 騎乘坐騎漫步 */}
+              {equippedMount && (
+                <div
+                  className="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-[2600ms] ease-in-out"
+                  style={{
+                    left: `${((mountPos.x + 0.5) / ISLAND_GRID_COLS) * 100}%`,
+                    top: `${((mountPos.y + 0.5) / ISLAND_GRID_ROWS) * 100}%`,
+                    zIndex: 19 + mountPos.y * 2,
+                  }}
+                >
+                  <div className="island-standee flex flex-col items-center">
+                    <div
+                      className="island-walker-bob"
+                      style={{ transform: mountPos.facingLeft ? 'scaleX(-1)' : undefined }}
+                    >
+                      <MountPreview mountId={equippedMount.mountId} className="w-15 h-13 sm:w-17 sm:h-15" />
+                    </div>
+                    <div className="w-11 h-2.5 -mt-1.5 rounded-full bg-slate-900/28 blur-[1px]" />
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
