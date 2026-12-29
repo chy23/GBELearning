@@ -8,6 +8,7 @@ export type {
   BatchCreateResult,
   ClassSummaryRow,
   ClassTruthTreeStatus,
+  ClassWrongStatRow,
   IRepository,
   RegisterPayload,
   StudentCreateInput,

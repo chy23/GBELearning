@@ -5,6 +5,7 @@ import type {
   AuthResult,
   BatchCreateResult,
   ClassSummaryRow,
+  ClassWrongStatRow,
   IRepository,
   RegisterPayload,
   StudentCreateInput,
@@ -260,6 +261,34 @@ export class LocalMockRepository implements IRepository {
       percent,
       stageLabel: percent >= 100 ? '終章：黎明新生' : percent >= 30 ? '中盤：知識之樹枝葉綻放' : '序章：啟程之森嫩芽初現',
     };
+  }
+
+  async fetchClassWrongStats(): Promise<ClassWrongStatRow[]> {
+    const users = readJson<StoredMockUser[]>(USERS_KEY, []).filter((u) => u.role === 'student');
+    const nameMap = new Map(users.map((u) => [u.userId, u.seatNo ? `${u.seatNo}號 ${u.displayName}` : u.displayName]));
+    const logs = readJson<AnswerLog[]>(LOGS_KEY, []);
+    const map = new Map<string, { subject: Subject; wrongCount: number; students: Set<string>; latest: string }>();
+
+    for (const l of logs) {
+      if (l.isCorrect) continue;
+      const cur = map.get(l.questionId) ?? { subject: l.subject, wrongCount: 0, students: new Set<string>(), latest: l.createdAt };
+      cur.wrongCount += 1;
+      cur.students.add(nameMap.get(l.userId) ?? l.userId);
+      if (l.createdAt > cur.latest) cur.latest = l.createdAt;
+      map.set(l.questionId, cur);
+    }
+
+    return Array.from(map.entries())
+      .map(([questionId, v]) => ({
+        questionId,
+        subject: v.subject,
+        wrongCount: v.wrongCount,
+        uniqueStudents: v.students.size,
+        studentNames: Array.from(v.students),
+        latestWrongAt: v.latest,
+      }))
+      .sort((a, b) => b.wrongCount - a.wrongCount)
+      .slice(0, 30);
   }
 
   async flushPendingQueue(): Promise<void> {

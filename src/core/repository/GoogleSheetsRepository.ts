@@ -7,6 +7,7 @@ import type {
   BatchCreateResult,
   ClassSummaryRow,
   ClassTruthTreeStatus,
+  ClassWrongStatRow,
   IRepository,
   RegisterPayload,
   StudentCreateInput,
@@ -236,6 +237,15 @@ export class GoogleSheetsRepository implements IRepository {
       return res.ok && res.truthTree ? res.truthTree : null;
     } catch {
       return null;
+    }
+  }
+
+  async fetchClassWrongStats(token: string): Promise<ClassWrongStatRow[]> {
+    try {
+      const res = await this.post<{ ok: boolean; rows?: ClassWrongStatRow[] }>('fetchClassWrongStats', { token });
+      return res.ok && Array.isArray(res.rows) ? res.rows : [];
+    } catch {
+      return [];
     }
   }
 

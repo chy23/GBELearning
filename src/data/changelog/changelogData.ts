@@ -88,6 +88,25 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.11.0',
+    date: '2026-12-30',
+    headline: '教師後台新增「全班高頻錯題排行榜」＋本機產出全三科 51 題看圖題終極包',
+    items: [
+      {
+        category: '功能',
+        title: '教師後台新增「全班高頻錯題排行榜（Top 30）」方便課堂精準檢討',
+        details:
+          '於 gas/core.js 新增 fetchClassWrongStats API 彙整全班作答錯誤次數、答錯人數與學生名單，教師後台「全班進度總覽」分頁可依國語／數學／社會篩選並即時呈現題幹、上下分數、附圖與解析。',
+      },
+      {
+        category: '題庫',
+        title: '完成國語第 7 課園區地圖題＋數學第 3 批 12 題進階看圖題（合計 51 題看圖題）',
+        details:
+          '本機產出國語 1 題、社會 14 題、數學 36 題（涵蓋葉片面積、操場半圓、圓內接正方形、太極對稱、正六邊形與方格線對稱、比例尺路徑、正方體展開圖、無蓋水槽容積、排水法與火柴棒／圓點規律）全三科看圖題終極包。',
+      },
+    ],
+  },
+  {
     version: 'v1.10.4',
     date: '2026-12-30',
     headline: '魔界副本開放掉落全七階與全職業所有裝備',

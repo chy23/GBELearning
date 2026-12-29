@@ -7,8 +7,9 @@ import {
   repository,
   saveLocalPublicSiteUrl,
 } from '@core/repository';
-import type { ClassSummaryRow, StudentCreateInput } from '@core/repository';
+import type { ClassSummaryRow, ClassWrongStatRow, StudentCreateInput } from '@core/repository';
 import { TEACHER_PREVIEW_STORAGE_KEY } from '@core/store';
+import { MathRichText } from '@core/zhuyin/MathRichText';
 import type { Question, Subject } from '@core/types';
 import { getQuestionTypeLabel, getSubjectLabel } from '@modules/question-bank';
 import {
@@ -108,6 +109,8 @@ export function TeacherDashboard({
   const [savingModules, setSavingModules] = useState(false);
   const [moduleSaveMsg, setModuleSaveMsg] = useState('');
   const [summaryRows, setSummaryRows] = useState<ClassSummaryRow[]>([]);
+  const [wrongStats, setWrongStats] = useState<ClassWrongStatRow[]>([]);
+  const [wrongSubjectFilter, setWrongSubjectFilter] = useState<'all' | Subject>('all');
   const [loadingSummary, setLoadingSummary] = useState(false);
   const [previewingUserId, setPreviewingUserId] = useState<string | null>(null);
   const [overviewMessage, setOverviewMessage] = useState('');
@@ -384,8 +387,15 @@ export function TeacherDashboard({
   async function loadSummary() {
     setLoadingSummary(true);
     try {
-      const rows = await repository.fetchClassSummary(token);
+      const [rows, wrongRows] = await Promise.all([
+        repository.fetchClassSummary(token),
+        repository.fetchClassWrongStats(token),
+      ]);
       setSummaryRows(rows);
+      setWrongStats(wrongRows);
+      if (cloudQuestions.mandarin.length === 0 && cloudQuestions.math.length === 0 && cloudQuestions.social.length === 0) {
+        void refreshCloudQuestionCounts();
+      }
     } finally {
       setLoadingSummary(false);
     }
@@ -893,6 +903,7 @@ export function TeacherDashboard({
       )}
 
       {tab === 'overview' && (
+        <>
         <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -981,6 +992,128 @@ export function TeacherDashboard({
             </div>
           )}
         </div>
+
+        {/* 🔥 全班高頻錯題排行榜（課堂檢討專用） */}
+        <div className="mt-6 bg-white rounded-3xl border border-rose-200/80 p-6 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-extrabold text-slate-800 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-500" />
+                全班高頻錯題排行榜（Top 30・課堂檢討專用）
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                自動彙整全班作答紀錄與錯題本，一眼找出最多同學答錯的題目與迷思概念（支援數學上下分數與題目附圖顯示）。
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(['all', 'mandarin', 'math', 'social'] as const).map((subj) => (
+                <button
+                  key={subj}
+                  type="button"
+                  onClick={() => setWrongSubjectFilter(subj)}
+                  className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
+                    wrongSubjectFilter === subj
+                      ? 'bg-rose-600 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {subj === 'all' ? `全部 (${wrongStats.length})` : getSubjectLabel(subj)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {(() => {
+            const qMap = new Map<string, Question>();
+            for (const q of [...cloudQuestions.mandarin, ...cloudQuestions.math, ...cloudQuestions.social]) {
+              qMap.set(q.id, q);
+            }
+            const visibleStats = wrongStats.filter(
+              (r) => wrongSubjectFilter === 'all' || r.subject === wrongSubjectFilter,
+            );
+
+            if (loadingSummary) {
+              return <p className="text-sm text-slate-500 py-6 text-center">統計全班錯題中…</p>;
+            }
+            if (visibleStats.length === 0) {
+              return (
+                <p className="text-sm text-slate-500 py-6 text-center">
+                  目前此篩選尚無全班錯題紀錄（學生開始闖關作答後會自動彙整排行）。
+                </p>
+              );
+            }
+
+            return (
+              <div className="space-y-3">
+                {visibleStats.map((stat, idx) => {
+                  const q = qMap.get(stat.questionId);
+                  return (
+                    <div
+                      key={stat.questionId}
+                      className="rounded-2xl border border-rose-100 bg-rose-50/30 p-4 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="w-6 h-6 rounded-full bg-rose-600 text-white text-xs font-extrabold flex items-center justify-center">
+                            {idx + 1}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[11px] font-extrabold">
+                            {getSubjectLabel(stat.subject)}
+                          </span>
+                          <span className="font-mono text-xs font-bold text-slate-500">{stat.questionId}</span>
+                          {q && <span className="text-xs text-slate-500">{q.unit}</span>}
+                        </div>
+                        <div className="flex items-center gap-2 text-xs font-extrabold">
+                          <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700">
+                            累計錯 {stat.wrongCount} 次
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                            {stat.uniqueStudents} 位同學曾答錯
+                          </span>
+                        </div>
+                      </div>
+
+                      {q ? (
+                        <div className="space-y-2">
+                          <p className="text-sm font-bold text-slate-800 leading-relaxed">
+                            <MathRichText text={q.stem} enabled={q.subject === 'math'} />
+                          </p>
+                          {q.imageUrl && (
+                            <img
+                              src={q.imageUrl}
+                              alt="題目附圖"
+                              className="max-h-40 rounded-xl border border-slate-200 bg-white p-1 object-contain"
+                            />
+                          )}
+                          <div className="flex flex-wrap gap-3 text-xs">
+                            <span className="font-extrabold text-emerald-700">
+                              正解：<MathRichText text={q.answer} enabled={q.subject === 'math'} />
+                            </span>
+                            {q.explanation && (
+                              <span className="text-amber-900">
+                                💡 解析：<MathRichText text={q.explanation} enabled={q.subject === 'math'} />
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-500">（題目尚未載入於試算表題庫，題號：{stat.questionId}）</p>
+                      )}
+
+                      {stat.studentNames.length > 0 && (
+                        <div className="text-[11px] text-slate-600 pt-1 border-t border-rose-100/80">
+                          <span className="font-bold text-slate-700">曾答錯學生：</span>
+                          {stat.studentNames.join('、')}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
+        </div>
+        </>
       )}
 
       {tab === 'questions' && (

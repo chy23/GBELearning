@@ -59,6 +59,15 @@ export interface ClassTruthTreeStatus {
   stageLabel: string;
 }
 
+export interface ClassWrongStatRow {
+  questionId: string;
+  subject: Subject;
+  wrongCount: number;
+  uniqueStudents: number;
+  studentNames: string[];
+  latestWrongAt: string;
+}
+
 export interface IRepository {
   readonly mode: 'google_sheets' | 'local_mock';
   login(credentials: AuthCredentials): Promise<AuthResult>;
@@ -84,5 +93,6 @@ export interface IRepository {
   getAppSettings(token: string): Promise<Record<string, string>>;
   saveAppSettings(settings: Record<string, string>, token: string): Promise<{ ok: boolean; error?: string }>;
   fetchClassTruthTree(token: string): Promise<ClassTruthTreeStatus | null>;
+  fetchClassWrongStats(token: string): Promise<ClassWrongStatRow[]>;
   flushPendingQueue(): Promise<void>;
 }

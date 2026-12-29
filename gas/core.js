@@ -189,6 +189,8 @@ function handlePost(body) {
       return jsonResponse_(handleFetchClassTruthTree_(body));
     case 'updateStudentPasswords':
       return jsonResponse_(handleUpdateStudentPasswords_(body));
+    case 'fetchClassWrongStats':
+      return jsonResponse_(handleFetchClassWrongStats_(body));
     default:
       return jsonResponse_({ ok: false, error: '未知的 API 指令：' + action });
   }
@@ -895,6 +897,103 @@ function handleUpdateStudentPasswords_(body) {
 
     return { ok: true, updatedCount: updatedCount };
   });
+}
+
+/**
+ * 教師後台：全班高頻錯題排行榜（彙整 AnswerLogs 錯誤紀錄＋各學生錯題本）
+ */
+function handleFetchClassWrongStats_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, rows: [], error: '僅限教師檢視全班高頻錯題統計' };
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const usersRows = getSheet_(ss, SHEET_DEFS.USERS).getDataRange().getValues().slice(1);
+  const userNameMap = {};
+  for (let i = 0; i < usersRows.length; i++) {
+    if (String(usersRows[i][1]) === 'student') {
+      const uid = String(usersRows[i][0]);
+      const seat = String(usersRows[i][5] || '').trim();
+      const dname = String(usersRows[i][4] || usersRows[i][2] || uid);
+      userNameMap[uid] = seat ? seat + '號 ' + dname : dname;
+    }
+  }
+
+  const statsMap = {};
+  const logsRows = getSheet_(ss, SHEET_DEFS.LOGS).getDataRange().getValues().slice(1);
+  for (let i = 0; i < logsRows.length; i++) {
+    const row = logsRows[i];
+    const isCorrect = row[5] === true || String(row[5]).toUpperCase() === 'TRUE';
+    if (isCorrect) continue;
+    const uid = String(row[1] || '').trim();
+    const subject = String(row[2] || '').trim();
+    const qid = String(row[3] || '').trim();
+    const createdAt = String(row[7] || '');
+    if (!qid) continue;
+
+    if (!statsMap[qid]) {
+      statsMap[qid] = {
+        questionId: qid,
+        subject: subject || 'mandarin',
+        wrongCount: 0,
+        studentSet: {},
+        latestWrongAt: createdAt,
+      };
+    }
+    statsMap[qid].wrongCount += 1;
+    if (uid) statsMap[qid].studentSet[uid] = userNameMap[uid] || uid;
+    if (createdAt > statsMap[qid].latestWrongAt) statsMap[qid].latestWrongAt = createdAt;
+  }
+
+  // 若 AnswerLogs 較少，補充各學生 PlayerProgress 內的 wrong_book_json（取較大值避免重複加總）
+  const progRows = getSheet_(ss, SHEET_DEFS.PROGRESS).getDataRange().getValues().slice(1);
+  for (let i = 0; i < progRows.length; i++) {
+    const uid = String(progRows[i][0] || '').trim();
+    if (!userNameMap[uid]) continue;
+    const wb = safeParseJson_(progRows[i][13], {});
+    if (!wb || typeof wb !== 'object') continue;
+    const qids = Object.keys(wb);
+    for (let j = 0; j < qids.length; j++) {
+      const qid = qids[j];
+      const entry = wb[qid];
+      if (!entry) continue;
+      if (!statsMap[qid]) {
+        statsMap[qid] = {
+          questionId: qid,
+          subject: String(entry.subject || 'mandarin'),
+          wrongCount: Number(entry.wrongCount || 1),
+          studentSet: {},
+          latestWrongAt: String(entry.lastWrongAt || ''),
+        };
+      }
+      statsMap[qid].studentSet[uid] = userNameMap[uid];
+      if (statsMap[qid].wrongCount < Number(entry.wrongCount || 1)) {
+        statsMap[qid].wrongCount = Number(entry.wrongCount || 1);
+      }
+    }
+  }
+
+  const result = Object.keys(statsMap)
+    .map(function (qid) {
+      const s = statsMap[qid];
+      const names = Object.keys(s.studentSet).map(function (u) { return s.studentSet[u]; });
+      return {
+        questionId: s.questionId,
+        subject: s.subject,
+        wrongCount: s.wrongCount,
+        uniqueStudents: names.length,
+        studentNames: names,
+        latestWrongAt: s.latestWrongAt,
+      };
+    })
+    .sort(function (a, b) {
+      if (b.wrongCount !== a.wrongCount) return b.wrongCount - a.wrongCount;
+      return b.uniqueStudents - a.uniqueStudents;
+    })
+    .slice(0, 30);
+
+  return { ok: true, rows: result };
 }
 
 function jsonResponse_(obj) {
