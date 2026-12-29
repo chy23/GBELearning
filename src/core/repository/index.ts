@@ -15,6 +15,8 @@ export type {
 
 export const CUSTOM_GAS_URL_KEY = 'gbe_custom_gas_url_v1';
 export const PUBLIC_SITE_URL_KEY = 'gbe_public_site_url_v1';
+export const DEFAULT_GAS_API_URL =
+  'https://script.google.com/macros/s/AKfycbxWJ6dE1v5r5niYxCVwf3mEm94GX9HSJ1NwHyWUJtELU9NrXwlJZVMiD0zSQhNQVIKj1A/exec';
 
 export function normalizePublicSiteUrl(raw: string): string {
   const trimmed = raw.trim();
@@ -47,9 +49,10 @@ export function getConfiguredGasUrl(): string {
   const envUrl = (import.meta.env.VITE_GAS_API_URL as string | undefined)?.trim();
   if (envUrl) return envUrl;
   if (typeof window !== 'undefined') {
-    return (localStorage.getItem(CUSTOM_GAS_URL_KEY) ?? '').trim();
+    const saved = (localStorage.getItem(CUSTOM_GAS_URL_KEY) ?? '').trim();
+    if (saved) return saved;
   }
-  return '';
+  return DEFAULT_GAS_API_URL;
 }
 
 const activeGasUrl = getConfiguredGasUrl();
