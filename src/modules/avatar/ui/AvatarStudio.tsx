@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import type { AvatarConfig, EquipmentSlots, HeroClass, PlayerProgress } from '@core/types';
+import type { AvatarConfig, PlayerProgress } from '@core/types';
 import { appStore } from '@core/store';
-import { getGearBySlot, getRarityLabel, HERO_CLASSES } from '@data/catalogs/equipmentCatalog';
-import { computeCombatStats, getOwnedInventorySet, switchHeroClass } from '@modules/economy-shop';
 import {
   EYE_COLORS,
   EYE_STYLES,
@@ -13,45 +11,34 @@ import {
   OUTFIT_PATTERNS,
   SKIN_COLORS,
 } from '../logic/avatarCatalog';
+import { soundVfx } from '@modules/sound-vfx';
 import { AvatarPreview } from './AvatarPreview';
 import { ContinuousColorPicker } from './ContinuousColorPicker';
-import { ArrowLeft, Dices, Save, Sparkles, Check, Lock, Swords, Shield, Clover, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, Check, Dices, Palette, Save, Shield } from 'lucide-react';
 
 interface AvatarStudioProps {
   progress: PlayerProgress;
   onBack: () => void;
-  onOpenShop: () => void;
+  onOpenEquipment: () => void;
 }
 
 function pickRandom<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps) {
-  const [heroClass, setHeroClass] = useState<HeroClass>(progress.heroClass ?? 'swordsman');
+/**
+ * 純粹的「主角捏臉與造型工作室」：
+ * 專注於膚色、髮型、髮色、五官與服裝配色／花紋（支援 256+ 連續色盤）；
+ * 穿戴武器／防具／衣服款式／飾品與切換職業已獨立至「裝備背包」。
+ */
+export function AvatarStudio({ progress, onBack, onOpenEquipment }: AvatarStudioProps) {
   const [avatar, setAvatar] = useState<AvatarConfig>(progress.avatar);
-  const [equipment, setEquipment] = useState<EquipmentSlots>(progress.equipment);
-  const [tab, setTab] = useState<'face' | 'outfit' | 'gear'>('face');
+  const [tab, setTab] = useState<'face' | 'style'>('face');
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
 
-  const ownedSet = getOwnedInventorySet(progress);
-  const previewProgress: PlayerProgress = { ...progress, heroClass, avatar, equipment };
-  const liveStats = computeCombatStats(previewProgress);
-
-  const weaponList = getGearBySlot('weapon').filter((w) => w.classReq === 'all' || w.classReq === heroClass);
-  const armorList = getGearBySlot('armor');
-  const outfitList = getGearBySlot('outfit');
-  const accessoryList = getGearBySlot('accessory');
-
-  function handleSelectClass(nextClass: HeroClass) {
-    const switched = switchHeroClass(previewProgress, nextClass);
-    setHeroClass(switched.heroClass);
-    setEquipment(switched.equipment);
-    setSavedNotice(false);
-  }
-
   function handleRandomizeFace() {
+    soundVfx.playClick();
     setAvatar((prev) => ({
       ...prev,
       skinColor: pickRandom(SKIN_COLORS).value,
@@ -73,12 +60,11 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
       await appStore.updateProgress(
         (prev) => ({
           ...prev,
-          heroClass,
           avatar,
-          equipment,
         }),
         'avatar_customized',
       );
+      soundVfx.playPetHappy();
       setSavedNotice(true);
     } finally {
       setSaving(false);
@@ -91,17 +77,20 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={onBack}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-sm font-semibold text-slate-700"
+            onClick={() => {
+              soundVfx.playClick();
+              onBack();
+            }}
+            className="clay-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border-2 border-blue-200 border-b-blue-300 text-sm font-bold text-slate-700"
           >
             <ArrowLeft className="w-4 h-4" /> 返回大廳
           </button>
           <div>
-            <h2 className="text-xl font-extrabold text-slate-800 flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-amber-500" /> 主角捏臉與裝備工作室
+            <h2 className="font-display text-xl font-extrabold text-slate-900 flex items-center gap-2">
+              <Palette className="w-5 h-5 text-amber-500" /> 主角捏臉造型室
             </h2>
             <p className="text-xs text-slate-500">
-              捏臉與配色完全免費；替換已擁有的武器、防具、衣服與飾品可即時提升戰鬥力！
+              免費自由設計臉型、髮型與 256+ 連續光譜配色；要穿戴武器防具請前往「裝備背包」！
             </p>
           </div>
         </div>
@@ -109,119 +98,66 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
-            onClick={onOpenShop}
-            className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold"
+            onClick={() => {
+              soundVfx.playClick();
+              onOpenEquipment();
+            }}
+            className="clay-btn min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 border-blue-800 text-white text-xs font-extrabold"
           >
-            <ShoppingBag className="w-4 h-4" /> 前往裝備商店
+            <Shield className="w-4 h-4" /> 前往裝備背包
           </button>
           <button
             type="button"
             onClick={handleRandomizeFace}
-            className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold"
+            className="clay-btn min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs font-extrabold"
           >
-            <Dices className="w-4 h-4" /> 隨機臉型配色
+            <Dices className="w-4 h-4" /> 隨機造型
           </button>
           <button
             type="button"
             disabled={saving}
-            onClick={handleSave}
-            className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-extrabold shadow-xs"
+            onClick={() => void handleSave()}
+            className="clay-btn min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 border-emerald-700 disabled:opacity-60 text-white text-xs font-extrabold"
           >
             {savedNotice ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
-            {saving ? '儲存中…' : savedNotice ? '已儲存至雲端！' : '儲存外觀與裝備'}
+            {saving ? '儲存中…' : savedNotice ? '已儲存至雲端！' : '儲存捏臉造型'}
           </button>
         </div>
       </div>
 
       <div className="grid lg:grid-cols-12 gap-6">
-        {/* 左側即時預覽舞台＋即時戰鬥力數值 */}
-        <div className="lg:col-span-5 space-y-4">
-          <div className="bg-gradient-to-b from-sky-100 via-indigo-50 to-amber-50 rounded-3xl border border-slate-200 p-5 sm:p-6 flex flex-col items-center justify-center relative overflow-hidden min-h-56 sm:min-h-72">
+        {/* 左側即時預覽 */}
+        <div className="lg:col-span-5">
+          <div className="clay-card bg-gradient-to-b from-sky-100 via-indigo-50 to-amber-50 p-6 flex flex-col items-center justify-center relative overflow-hidden min-h-60 sm:min-h-80">
             <div className="absolute inset-x-10 bottom-10 h-10 rounded-full bg-indigo-200/50 blur-md" />
-            <AvatarPreview avatar={avatar} equipment={equipment} className="w-44 h-48 sm:w-56 sm:h-60 relative z-10" />
-            <div className="mt-2 px-3 py-1 rounded-full bg-slate-900/85 text-amber-300 text-xs font-extrabold relative z-10">
-              ⚡ 總戰鬥力 CP：{liveStats.combatPower}
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 grid grid-cols-3 gap-2 text-center shadow-xs">
-            <div className="rounded-xl bg-rose-50 p-2.5">
-              <div className="text-[11px] font-bold text-rose-700 flex items-center justify-center gap-1">
-                <Swords className="w-3 h-3" /> 攻擊力
-              </div>
-              <div className="text-lg font-extrabold text-rose-800">{liveStats.attack}</div>
-            </div>
-            <div className="rounded-xl bg-sky-50 p-2.5">
-              <div className="text-[11px] font-bold text-sky-700 flex items-center justify-center gap-1">
-                <Shield className="w-3 h-3" /> 防禦力
-              </div>
-              <div className="text-lg font-extrabold text-sky-800">{liveStats.defense}</div>
-            </div>
-            <div className="rounded-xl bg-emerald-50 p-2.5">
-              <div className="text-[11px] font-bold text-emerald-700 flex items-center justify-center gap-1">
-                <Clover className="w-3 h-3" /> 幸運值
-              </div>
-              <div className="text-lg font-extrabold text-emerald-800">{liveStats.luck}</div>
-              <div className="text-[10px] text-emerald-600">掉寶 {liveStats.dropChancePct}%</div>
-            </div>
+            <AvatarPreview
+              avatar={avatar}
+              equipment={progress.equipment}
+              className="w-48 h-52 sm:w-60 sm:h-64 relative z-10"
+            />
           </div>
         </div>
 
-        {/* 右側客製化面板 */}
-        <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
-          {/* 四大職業切換列 */}
-          <div>
-            <div className="text-xs font-extrabold text-slate-600 mb-2">選擇冒險職業（不同職業有專屬武器與屬性加成）</div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {(['swordsman', 'mage', 'archer', 'rogue'] as const).map((cls) => {
-                const info = HERO_CLASSES[cls];
-                const active = heroClass === cls;
-                return (
-                  <button
-                    key={cls}
-                    type="button"
-                    onClick={() => handleSelectClass(cls)}
-                    className={`p-2.5 rounded-xl border text-left transition ${
-                      active
-                        ? 'bg-indigo-50 border-indigo-500 text-indigo-900 ring-2 ring-indigo-100'
-                        : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
-                    }`}
-                  >
-                    <div className="text-xs font-extrabold">{info.name}</div>
-                    <div className="text-[10px] text-slate-500 mt-0.5 leading-snug">{info.tagline}</div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 p-1 bg-slate-100 rounded-xl">
+        {/* 右側捏臉與配色面板 */}
+        <div className="lg:col-span-7 clay-card p-6 space-y-5">
+          <div className="grid grid-cols-2 gap-2 p-1.5 bg-slate-100 rounded-2xl">
             <button
               type="button"
               onClick={() => setTab('face')}
-              className={`py-2 text-xs font-extrabold rounded-lg transition ${
-                tab === 'face' ? 'bg-white text-sky-700 shadow-xs' : 'text-slate-500'
+              className={`min-h-[42px] text-xs sm:text-sm font-extrabold rounded-xl transition cursor-pointer ${
+                tab === 'face' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-500'
               }`}
             >
-              捏臉＆髮型
+              臉型・髮型・五官
             </button>
             <button
               type="button"
-              onClick={() => setTab('outfit')}
-              className={`py-2 text-xs font-extrabold rounded-lg transition ${
-                tab === 'outfit' ? 'bg-white text-sky-700 shadow-xs' : 'text-slate-500'
+              onClick={() => setTab('style')}
+              className={`min-h-[42px] text-xs sm:text-sm font-extrabold rounded-xl transition cursor-pointer ${
+                tab === 'style' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-500'
               }`}
             >
-              衣服＆配色花紋
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('gear')}
-              className={`py-2 text-xs font-extrabold rounded-lg transition ${
-                tab === 'gear' ? 'bg-white text-sky-700 shadow-xs' : 'text-slate-500'
-              }`}
-            >
-              武器・防具・飾品
+              服裝配色＆印花花紋
             </button>
           </div>
 
@@ -249,7 +185,7 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
                         setAvatar((prev) => ({ ...prev, hairStyle: h.id }));
                         setSavedNotice(false);
                       }}
-                      className={`px-3 py-2 rounded-xl text-xs font-bold border transition ${
+                      className={`px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
                         avatar.hairStyle === h.id
                           ? 'bg-sky-50 border-sky-400 text-sky-800'
                           : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -282,7 +218,7 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
                         setAvatar((prev) => ({ ...prev, eyeStyle: e.id }));
                         setSavedNotice(false);
                       }}
-                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border ${
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
                         avatar.eyeStyle === e.id
                           ? 'bg-sky-50 border-sky-400 text-sky-800'
                           : 'border-slate-200 text-slate-600'
@@ -315,7 +251,7 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
                         setAvatar((prev) => ({ ...prev, mouthStyle: m.id }));
                         setSavedNotice(false);
                       }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
                         avatar.mouthStyle === m.id
                           ? 'bg-sky-50 border-sky-400 text-sky-800'
                           : 'border-slate-200 text-slate-600'
@@ -329,45 +265,8 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
             </div>
           )}
 
-          {tab === 'outfit' && (
+          {tab === 'style' && (
             <div className="space-y-4">
-              <div>
-                <div className="text-xs font-bold text-slate-600 mb-2">衣服款式（提升攻防與幸運）</div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {outfitList.map((o) => {
-                    const owned = ownedSet.has(o.id);
-                    const selected = avatar.outfitId === o.id;
-                    return (
-                      <button
-                        key={o.id}
-                        type="button"
-                        disabled={!owned}
-                        onClick={() => {
-                          setAvatar((prev) => ({ ...prev, outfitId: o.id }));
-                          setSavedNotice(false);
-                        }}
-                        className={`p-3 rounded-xl text-left border transition ${
-                          selected
-                            ? 'bg-sky-50 border-sky-400 text-sky-900'
-                            : owned
-                              ? 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
-                              : 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between text-xs font-extrabold">
-                          <span>{o.name}</span>
-                          {!owned && <Lock className="w-3.5 h-3.5" />}
-                        </div>
-                        <div className="text-[11px] mt-1 opacity-80">
-                          [{getRarityLabel(o.rarity)}] 攻+{o.atk} 防+{o.def} 幸+{o.luck}
-                          {!owned ? (o.coinPrice ? `（${o.coinPrice}金幣）` : o.badgePrice ? `（${o.badgePrice}徽章）` : '（魔界/高層掉落）') : ''}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
               <ContinuousColorPicker
                 label="服裝主色（免費自由改色）"
                 value={avatar.outfitPrimaryColor}
@@ -399,10 +298,10 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
                         setAvatar((prev) => ({ ...prev, outfitPattern: p.id }));
                         setSavedNotice(false);
                       }}
-                      className={`px-3 py-2 rounded-xl text-xs font-bold border ${
+                      className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
                         avatar.outfitPattern === p.id
                           ? 'bg-sky-50 border-sky-400 text-sky-800'
-                          : 'border-slate-200 text-slate-600'
+                          : 'bg-white border-slate-200 text-slate-600'
                       }`}
                     >
                       {p.label}
@@ -410,62 +309,6 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
                   ))}
                 </div>
               </div>
-            </div>
-          )}
-
-          {tab === 'gear' && (
-            <div className="space-y-4">
-              {(
-                [
-                  { title: '武器（大幅提升攻擊力）', items: weaponList, slotKey: 'weaponId' as const },
-                  { title: '防具（大幅提升防禦力與血量）', items: armorList, slotKey: 'armorId' as const },
-                  { title: '飾品（大幅提升幸運值與掉寶率）', items: accessoryList, slotKey: 'accessoryId' as const },
-                ] as const
-              ).map((group) => (
-                <div key={group.slotKey}>
-                  <div className="text-xs font-bold text-slate-600 mb-2">{group.title}</div>
-                  <div className="grid sm:grid-cols-2 gap-2">
-                    {group.items.map((item) => {
-                      const owned = ownedSet.has(item.id);
-                      const selected = equipment[group.slotKey] === item.id;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          disabled={!owned}
-                          onClick={() => {
-                            setEquipment((prev) => ({ ...prev, [group.slotKey]: item.id }));
-                            setSavedNotice(false);
-                          }}
-                          className={`p-2.5 rounded-xl text-left border transition ${
-                            selected
-                              ? 'bg-amber-50 border-amber-400 text-amber-950'
-                              : owned
-                                ? 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
-                                : 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between text-xs font-extrabold">
-                            <span>{item.name}</span>
-                            {!owned && <Lock className="w-3.5 h-3.5" />}
-                          </div>
-                          <div className="text-[11px] mt-0.5 opacity-80">
-                            [{getRarityLabel(item.rarity)}] 攻+{item.atk} 防+{item.def} 幸+{item.luck}
-                            {item.hp > 0 ? ` 血+${item.hp}` : ''}
-                            {!owned
-                              ? item.coinPrice
-                                ? `｜${item.coinPrice}金幣`
-                                : item.badgePrice
-                                  ? `｜${item.badgePrice}徽章`
-                                  : '｜魔界/高層掉落'
-                              : ''}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
             </div>
           )}
         </div>

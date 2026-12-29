@@ -88,6 +88,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.9.5',
+    date: '2026-12-29',
+    headline: '「主角捏臉造型室」與「裝備背包＆轉職」獨立分離',
+    items: [
+      {
+        category: '優化',
+        title: '將「穿裝備／轉職」與「捏臉造型」拆分為兩個獨立功能頁',
+        details:
+          '建立獨立的 EquipmentView（專注四大職業切換、即時戰力面板與武器／防具／衣服／飾品穿戴），AvatarStudio 精簡為純粹的臉型、髮型、五官與 256+ 連續調色造型室，導覽列與大廳各自擁有清楚入口。',
+      },
+    ],
+  },
+  {
     version: 'v1.9.4',
     date: '2026-12-29',
     headline: '修正戰鬥舞台寵物／坐騎 SVG 貼圖黑塊問題',

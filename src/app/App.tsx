@@ -6,7 +6,7 @@ import type { ClassTruthTreeStatus } from '@core/repository';
 import { useAppStore } from '@core/store/useAppStore';
 import { appStore, TEACHER_PREVIEW_STORAGE_KEY } from '@core/store';
 import { AuthGate, IdentityConfirmModal } from '@modules/auth-account';
-import { AvatarPreview, AvatarStudio } from '@modules/avatar';
+import { AvatarPreview, AvatarStudio, EquipmentView } from '@modules/avatar';
 import { BattleView } from '@modules/battle';
 import {
   computeCombatStats,
@@ -70,6 +70,7 @@ type ActiveScreen =
   | { view: 'battle'; subject: BattleMode; isReviewMode: boolean }
   | { view: 'wrong_book' }
   | { view: 'avatar_studio' }
+  | { view: 'equipment' }
   | { view: 'shop' }
   | { view: 'pets' }
   | { view: 'mounts' }
@@ -277,7 +278,18 @@ export function App() {
                 }}
                 className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs font-extrabold"
               >
-                <Palette className="w-3.5 h-3.5" /> 捏臉換裝
+                <Palette className="w-3.5 h-3.5" /> 捏臉
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundVfx.playClick();
+                  setScreen({ view: 'equipment' });
+                }}
+                className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500 border-sky-700 text-white text-xs font-extrabold"
+              >
+                <Shield className="w-3.5 h-3.5" /> 裝備
               </button>
 
               <button
@@ -419,7 +431,16 @@ export function App() {
         <AvatarStudio
           progress={progress}
           onBack={() => setScreen({ view: 'lobby' })}
+          onOpenEquipment={() => setScreen({ view: 'equipment' })}
+        />
+      )}
+
+      {screen.view === 'equipment' && (
+        <EquipmentView
+          progress={progress}
+          onBack={() => setScreen({ view: 'lobby' })}
           onOpenShop={() => setScreen({ view: 'shop' })}
+          onOpenAvatar={() => setScreen({ view: 'avatar_studio' })}
         />
       )}
 
@@ -520,18 +541,25 @@ export function App() {
               </div>
             </div>
 
-            <div className="flex flex-wrap sm:flex-col gap-2.5 shrink-0 w-full sm:w-auto">
+            <div className="flex flex-wrap sm:flex-col gap-2 shrink-0 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setScreen({ view: 'avatar_studio' })}
-                className="clay-btn flex-1 sm:flex-none px-5 py-2.5 rounded-2xl bg-amber-400 border-amber-600 text-slate-900 font-extrabold text-sm shadow-md inline-flex items-center justify-center gap-2"
+                className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-amber-400 border-amber-600 text-slate-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
               >
-                <Palette className="w-4 h-4" /> 主角捏臉與換裝
+                <Palette className="w-4 h-4" /> 主角捏臉造型
+              </button>
+              <button
+                type="button"
+                onClick={() => setScreen({ view: 'equipment' })}
+                className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-sky-400 border-sky-600 text-slate-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
+              >
+                <Shield className="w-4 h-4" /> 穿戴裝備＆轉職
               </button>
               <button
                 type="button"
                 onClick={() => setScreen({ view: 'shop' })}
-                className="clay-btn flex-1 sm:flex-none px-5 py-2.5 rounded-2xl bg-pink-500 border-pink-700 text-white font-extrabold text-sm shadow-md inline-flex items-center justify-center gap-2"
+                className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-pink-500 border-pink-700 text-white font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
               >
                 <ShoppingBag className="w-4 h-4" /> 購買強化裝備
               </button>
@@ -784,12 +812,12 @@ export function App() {
           <div className="max-w-xl mx-auto grid grid-cols-7 gap-0.5 px-1 pt-1.5">
             {[
               { id: 'lobby' as const, label: '大廳', icon: Home, badge: 0 },
+              { id: 'avatar_studio' as const, label: '捏臉', icon: Palette, badge: 0 },
+              { id: 'equipment' as const, label: '裝備', icon: Shield, badge: 0 },
               { id: 'shop' as const, label: '商店', icon: ShoppingBag, badge: 0 },
-              { id: 'avatar_studio' as const, label: '換裝', icon: Palette, badge: 0 },
               { id: 'pets' as const, label: '寵物', icon: PawPrint, badge: 0 },
               { id: 'mounts' as const, label: '坐騎', icon: Compass, badge: 0 },
               { id: 'island' as const, label: '小島', icon: Palmtree, badge: 0 },
-              { id: 'analytics' as const, label: '巡邏', icon: BarChart3, badge: claimablePatrolCount },
             ].map((item) => {
               const Icon = item.icon;
               const active = screen.view === item.id;
