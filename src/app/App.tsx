@@ -26,6 +26,7 @@ import {
   STORY_CHAPTERS,
 } from '@modules/narrative';
 import type { LeafyDialogueLine } from '@modules/narrative';
+import { CHANGELOG_ENTRIES, ChangelogModal, CURRENT_APP_VERSION } from '@modules/changelog';
 import { WrongBookView } from '@modules/question-bank';
 import { soundVfx } from '@modules/sound-vfx';
 import { MODULE_REGISTRY } from '@modules/index';
@@ -55,6 +56,7 @@ import {
   Compass,
   Music,
   Home,
+  History,
 } from 'lucide-react';
 
 type ActiveScreen =
@@ -100,6 +102,7 @@ export function App() {
   const [muted, setMuted] = useState(() => soundVfx.isMuted());
   const [bgmOn, setBgmOn] = useState(() => soundVfx.isBgmEnabled());
   const [showLoreArchive, setShowLoreArchive] = useState(false);
+  const [showChangelog, setShowChangelog] = useState(false);
   const [lobbyLeafy, setLobbyLeafy] = useState<LeafyDialogueLine>(() => getNpcLine('first_meet'));
 
   useEffect(() => {
@@ -199,6 +202,9 @@ export function App() {
                 <h1 className="font-display text-lg font-extrabold text-slate-900 tracking-tight">
                   GBELearning 冒險島
                 </h1>
+                <span className="font-mono text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
+                  {CURRENT_APP_VERSION}
+                </span>
               </div>
               <p className="text-xs font-semibold text-slate-500">
                 {user.displayName}
@@ -621,6 +627,39 @@ export function App() {
           </section>
 
           <section>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <History className="w-5 h-5 text-blue-600" />
+                <h2 className="font-display text-lg font-extrabold text-slate-800">
+                  最新更新公告（{CURRENT_APP_VERSION}）
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  soundVfx.playClick();
+                  setShowChangelog(true);
+                }}
+                className="text-xs font-extrabold text-blue-600 hover:text-blue-800 cursor-pointer"
+              >
+                查看全部版本紀錄 ▸
+              </button>
+            </div>
+            <div className="clay-card p-4">
+              <ul className="space-y-2">
+                {CHANGELOG_ENTRIES[0].items.map((item, idx) => (
+                  <li key={idx} className="flex items-center gap-2 text-sm font-bold text-slate-800">
+                    <span className="shrink-0 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
+                      {item.category}
+                    </span>
+                    <span>{item.title}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+
+          <section>
             <div className="flex items-center gap-2 mb-4">
               <ShieldCheck className="w-5 h-5 text-blue-600" />
               <h2 className="font-display text-lg font-extrabold text-slate-800">冒險功能模組</h2>
@@ -694,6 +733,9 @@ export function App() {
 
       {showLoreArchive && (
         <LoreArchiveModal progress={progress} onClose={() => setShowLoreArchive(false)} />
+      )}
+      {showChangelog && (
+        <ChangelogModal audience="student" onClose={() => setShowChangelog(false)} />
       )}
     </div>
   );

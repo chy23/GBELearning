@@ -3,8 +3,9 @@ import { getSavedPublicSiteUrl } from '@core/repository';
 import { useAppStore } from '@core/store/useAppStore';
 import { appStore } from '@core/store';
 import { AuthGate } from '@modules/auth-account';
+import { CHANGELOG_ENTRIES, ChangelogModal, CURRENT_APP_VERSION } from '@modules/changelog';
 import { TeacherDashboard } from '@modules/teacher-admin';
-import { ExternalLink, GraduationCap, LogOut } from 'lucide-react';
+import { ExternalLink, GraduationCap, History, LogOut } from 'lucide-react';
 
 /**
  * 獨立的教師管理後台網站（teacher.html）。
@@ -13,10 +14,13 @@ import { ExternalLink, GraduationCap, LogOut } from 'lucide-react';
 export function TeacherPortalApp() {
   const { user, token } = useAppStore();
   const [studentUrl, setStudentUrl] = useState<string>(() => getSavedPublicSiteUrl());
+  const [showChangelog, setShowChangelog] = useState(false);
 
   if (!user || !token || user.role !== 'teacher') {
     return <AuthGate portal="teacher" />;
   }
+
+  const latestRelease = CHANGELOG_ENTRIES[0];
 
   return (
     <div className="min-h-screen bg-[#F0FDFA] text-[#134E4A]">
@@ -27,16 +31,29 @@ export function TeacherPortalApp() {
               <GraduationCap className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="font-display font-bold text-[#134E4A] tracking-tight">
-                GBELearning 教師管理後台
-              </h1>
+              <div className="flex items-center gap-2">
+                <h1 className="font-display font-bold text-[#134E4A] tracking-tight">
+                  GBELearning 教師管理後台
+                </h1>
+                <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-teal-100 text-teal-800">
+                  {CURRENT_APP_VERSION}
+                </span>
+              </div>
               <p className="text-xs text-teal-700/80">
                 目前登入：{user.displayName}（{user.username}）
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowChangelog(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold transition cursor-pointer"
+            >
+              <History className="w-3.5 h-3.5" /> 更新紀錄 ({CURRENT_APP_VERSION})
+            </button>
+
             <a
               href={studentUrl}
               target="_blank"
@@ -65,6 +82,52 @@ export function TeacherPortalApp() {
         backButtonLabel="開啟學生遊戲網站"
         onSiteUrlChange={(nextUrl) => setStudentUrl(nextUrl)}
       />
+
+      {/* 教師端詳細系統更新紀錄區塊 */}
+      <section className="max-w-6xl mx-auto px-4 pb-10 print:hidden">
+        <div className="lms-card p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <History className="w-4 h-4 text-teal-600" />
+              <h2 className="font-display text-base font-bold text-[#134E4A]">
+                系統更新紀錄（教師詳細版）
+              </h2>
+              <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-teal-600 text-white">
+                {latestRelease.version}
+              </span>
+              <span className="text-xs font-bold text-slate-600">{latestRelease.headline}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowChangelog(true)}
+              className="text-xs font-bold text-teal-700 hover:text-teal-900 cursor-pointer"
+            >
+              檢視完整連續版本紀錄 ({CHANGELOG_ENTRIES.length} 版) ▸
+            </button>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-3">
+            {latestRelease.items.map((item, idx) => (
+              <div
+                key={idx}
+                className="rounded-xl border border-teal-100 bg-teal-50/30 p-3.5 space-y-1.5"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800">
+                    {item.category}
+                  </span>
+                  <h3 className="text-sm font-bold text-slate-900">{item.title}</h3>
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">{item.details}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {showChangelog && (
+        <ChangelogModal audience="teacher" onClose={() => setShowChangelog(false)} />
+      )}
     </div>
   );
 }
