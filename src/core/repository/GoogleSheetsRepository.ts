@@ -1,0 +1,145 @@
+import { eventBus } from '../event-bus';
+import { createDefaultProgress } from '../types';
+import type { AnswerLog, PlayerProgress, Question, Subject } from '../types';
+import type { AuthCredentials, AuthResult, ClassSummaryRow, IRepository, RegisterPayload } from './types';
+
+const PENDING_PROGRESS_KEY = 'gbe_pending_progress_v1';
+const PENDING_LOGS_KEY = 'gbe_pending_logs_v1';
+
+interface PendingSave {
+  progress: PlayerProgress;
+  token: string;
+}
+
+/**
+ * 串接 Google Apps Script (gas/Code.gs) 的雲端儲存庫。
+ * 內建「本機緩衝＋斷線自動補傳」機制，避免教室網路不穩造成學生資料遺失。
+ */
+export class GoogleSheetsRepository implements IRepository {
+  readonly mode = 'google_sheets' as const;
+  private readonly apiUrl: string;
+
+  constructor(apiUrl: string) {
+    this.apiUrl = apiUrl;
+  }
+
+  private async post<T>(action: string, payload: Record<string, unknown>): Promise<T> {
+    const response = await fetch(this.apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, ...payload }),
+    });
+    if (!response.ok) {
+      throw new Error(`GAS API HTTP ${response.status}`);
+    }
+    return (await response.json()) as T;
+  }
+
+  async login(credentials: AuthCredentials): Promise<AuthResult> {
+    eventBus.emit('sync:status_changed', { status: 'syncing', message: '正在載入雲端存檔…' });
+    try {
+      const res = await this.post<AuthResult>('login', {
+        username: credentials.username.trim(),
+        password: credentials.password,
+      });
+      eventBus.emit('sync:status_changed', { status: res.ok ? 'synced' : 'error', message: res.error });
+      return res;
+    } catch (err) {
+      eventBus.emit('sync:status_changed', { status: 'error', message: '無法連線至 Google 試算表' });
+      return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async register(payload: RegisterPayload): Promise<AuthResult> {
+    eventBus.emit('sync:status_changed', { status: 'syncing', message: '正在建立學生帳號…' });
+    try {
+      const res = await this.post<AuthResult>('register', {
+        username: payload.username.trim(),
+        password: payload.password,
+        displayName: payload.displayName.trim(),
+        seatNo: payload.seatNo?.trim() ?? '',
+      });
+      eventBus.emit('sync:status_changed', { status: res.ok ? 'synced' : 'error', message: res.error });
+      return res;
+    } catch (err) {
+      eventBus.emit('sync:status_changed', { status: 'error', message: '無法連線至 Google 試算表' });
+      return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async loadProgress(userId: string, token: string): Promise<PlayerProgress> {
+    const res = await this.post<{ ok: boolean; progress?: PlayerProgress }>('loadProgress', {
+      userId,
+      token,
+    });
+    return res.progress ?? createDefaultProgress(userId);
+  }
+
+  async saveProgress(progress: PlayerProgress, token: string): Promise<{ ok: boolean; error?: string }> {
+    const updated: PlayerProgress = { ...progress, updatedAt: new Date().toISOString() };
+    localStorage.setItem(PENDING_PROGRESS_KEY, JSON.stringify({ progress: updated, token } satisfies PendingSave));
+    eventBus.emit('sync:status_changed', { status: 'syncing', message: '自動儲存至試算表中…' });
+
+    try {
+      const res = await this.post<{ ok: boolean; error?: string }>('saveProgress', {
+        progress: updated,
+        token,
+      });
+      if (res.ok) {
+        localStorage.removeItem(PENDING_PROGRESS_KEY);
+        eventBus.emit('sync:status_changed', { status: 'synced', message: '已同步至 Google 試算表' });
+      } else {
+        eventBus.emit('sync:status_changed', { status: 'offline_queued', message: res.error ?? '待重試同步' });
+      }
+      return res;
+    } catch {
+      eventBus.emit('sync:status_changed', {
+        status: 'offline_queued',
+        message: '暫存於本機，恢復連線後自動補傳',
+      });
+      return { ok: false, error: 'offline_queued' };
+    }
+  }
+
+  async fetchQuestions(subject: Subject): Promise<Question[]> {
+    const res = await this.post<{ ok: boolean; questions?: Question[] }>('fetchQuestions', { subject });
+    return res.questions ?? [];
+  }
+
+  async appendAnswerLogs(logs: AnswerLog[], token: string): Promise<{ ok: boolean }> {
+    try {
+      const res = await this.post<{ ok: boolean }>('appendAnswerLogs', { logs, token });
+      if (res.ok) return res;
+    } catch {
+      // Queue for retry
+    }
+    const existingRaw = localStorage.getItem(PENDING_LOGS_KEY);
+    const existing = existingRaw ? (JSON.parse(existingRaw) as { logs: AnswerLog[]; token: string }) : { logs: [], token };
+    localStorage.setItem(PENDING_LOGS_KEY, JSON.stringify({ logs: [...existing.logs, ...logs], token }));
+    return { ok: false };
+  }
+
+  async fetchClassSummary(token: string): Promise<ClassSummaryRow[]> {
+    const res = await this.post<{ ok: boolean; rows?: ClassSummaryRow[] }>('fetchClassSummary', { token });
+    return res.rows ?? [];
+  }
+
+  async flushPendingQueue(): Promise<void> {
+    const pendingRaw = localStorage.getItem(PENDING_PROGRESS_KEY);
+    if (pendingRaw) {
+      const pending = JSON.parse(pendingRaw) as PendingSave;
+      await this.saveProgress(pending.progress, pending.token);
+    }
+    const logsRaw = localStorage.getItem(PENDING_LOGS_KEY);
+    if (logsRaw) {
+      const pendingLogs = JSON.parse(logsRaw) as { logs: AnswerLog[]; token: string };
+      if (pendingLogs.logs.length > 0) {
+        const res = await this.post<{ ok: boolean }>('appendAnswerLogs', {
+          logs: pendingLogs.logs,
+          token: pendingLogs.token,
+        });
+        if (res.ok) localStorage.removeItem(PENDING_LOGS_KEY);
+      }
+    }
+  }
+}

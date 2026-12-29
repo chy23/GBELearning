@@ -1,0 +1,142 @@
+import { createDefaultProgress } from '../types';
+import type { AnswerLog, PlayerProgress, Question, Subject, UserProfile } from '../types';
+import type { AuthCredentials, AuthResult, ClassSummaryRow, IRepository, RegisterPayload } from './types';
+import { SAMPLE_QUESTIONS } from '@data/questions/sampleQuestions';
+
+const USERS_KEY = 'gbe_mock_users_v1';
+const PROGRESS_PREFIX = 'gbe_mock_progress_v1_';
+const LOGS_KEY = 'gbe_mock_logs_v1';
+
+interface StoredMockUser extends UserProfile {
+  password: string;
+}
+
+function readJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export class LocalMockRepository implements IRepository {
+  readonly mode = 'local_mock' as const;
+
+  private getUsers(): StoredMockUser[] {
+    const users = readJson<StoredMockUser[]>(USERS_KEY, []);
+    if (users.length === 0) {
+      const seed: StoredMockUser[] = [
+        {
+          userId: 'teacher-01',
+          role: 'teacher',
+          username: 'teacher',
+          password: '1234',
+          displayName: '班導師（示範）',
+        },
+        {
+          userId: 'student-01',
+          role: 'student',
+          username: 's01',
+          password: '1234',
+          displayName: '小宇（示範）',
+          seatNo: '01',
+        },
+      ];
+      localStorage.setItem(USERS_KEY, JSON.stringify(seed));
+      return seed;
+    }
+    return users;
+  }
+
+  async login(credentials: AuthCredentials): Promise<AuthResult> {
+    const users = this.getUsers();
+    const found = users.find(
+      (u) => u.username === credentials.username.trim() && u.password === credentials.password,
+    );
+    if (!found) {
+      return { ok: false, error: '帳號或密碼錯誤（本機示範帳號：s01 / 1234，老師：teacher / 1234）' };
+    }
+    const { password: _pw, ...profile } = found;
+    const progress = await this.loadProgress(profile.userId);
+    return { ok: true, token: `mock-${profile.userId}`, user: profile, progress };
+  }
+
+  async register(payload: RegisterPayload): Promise<AuthResult> {
+    const users = this.getUsers();
+    const username = payload.username.trim();
+    if (!username || !payload.password) {
+      return { ok: false, error: '請輸入帳號與密碼' };
+    }
+    if (users.some((u) => u.username === username)) {
+      return { ok: false, error: '這個帳號已經被使用囉，請換一個帳號' };
+    }
+    const newUser: StoredMockUser = {
+      userId: `stu-${Date.now()}`,
+      role: 'student',
+      username,
+      password: payload.password,
+      displayName: payload.displayName.trim() || username,
+      seatNo: payload.seatNo?.trim(),
+      lastLogin: new Date().toISOString(),
+    };
+    users.push(newUser);
+    localStorage.setItem(USERS_KEY, JSON.stringify(users));
+
+    const progress = createDefaultProgress(newUser.userId);
+    localStorage.setItem(`${PROGRESS_PREFIX}${newUser.userId}`, JSON.stringify(progress));
+    const { password: _pw, ...profile } = newUser;
+    return { ok: true, token: `mock-${newUser.userId}`, user: profile, progress };
+  }
+
+  async loadProgress(userId: string): Promise<PlayerProgress> {
+    const saved = readJson<PlayerProgress | null>(`${PROGRESS_PREFIX}${userId}`, null);
+    if (saved) return saved;
+    const fresh = createDefaultProgress(userId);
+    localStorage.setItem(`${PROGRESS_PREFIX}${userId}`, JSON.stringify(fresh));
+    return fresh;
+  }
+
+  async saveProgress(progress: PlayerProgress): Promise<{ ok: boolean }> {
+    const updated: PlayerProgress = { ...progress, updatedAt: new Date().toISOString() };
+    localStorage.setItem(`${PROGRESS_PREFIX}${progress.userId}`, JSON.stringify(updated));
+    return { ok: true };
+  }
+
+  async fetchQuestions(subject: Subject): Promise<Question[]> {
+    return SAMPLE_QUESTIONS.filter((q) => q.subject === subject);
+  }
+
+  async appendAnswerLogs(logs: AnswerLog[]): Promise<{ ok: boolean }> {
+    const existing = readJson<AnswerLog[]>(LOGS_KEY, []);
+    localStorage.setItem(LOGS_KEY, JSON.stringify([...existing, ...logs]));
+    return { ok: true };
+  }
+
+  async fetchClassSummary(): Promise<ClassSummaryRow[]> {
+    const users = this.getUsers().filter((u) => u.role === 'student');
+    const logs = readJson<AnswerLog[]>(LOGS_KEY, []);
+    return users.map((u) => {
+      const progress = readJson<PlayerProgress>(
+        `${PROGRESS_PREFIX}${u.userId}`,
+        createDefaultProgress(u.userId),
+      );
+      const userLogs = logs.filter((l) => l.userId === u.userId);
+      const correctCount = userLogs.filter((l) => l.isCorrect).length;
+      return {
+        userId: u.userId,
+        displayName: u.displayName,
+        seatNo: u.seatNo,
+        level: progress.level,
+        coins: progress.coins,
+        totalAnswered: userLogs.length,
+        correctRate: userLogs.length ? Math.round((correctCount / userLogs.length) * 100) : 0,
+        updatedAt: progress.updatedAt,
+      };
+    });
+  }
+
+  async flushPendingQueue(): Promise<void> {
+    // Local mode saves immediately.
+  }
+}

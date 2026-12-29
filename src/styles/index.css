@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+/* 臺灣標準直式注音樣式 */
+.zhuyin-ruby {
+  ruby-position: over;
+}
+
+.zhuyin-rt {
+  font-size: 0.55em;
+  line-height: 1.1;
+  color: #475569;
+  font-weight: 500;
+}
