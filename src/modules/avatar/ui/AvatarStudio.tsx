@@ -14,6 +14,7 @@ import {
   SKIN_COLORS,
 } from '../logic/avatarCatalog';
 import { AvatarPreview } from './AvatarPreview';
+import { ContinuousColorPicker } from './ContinuousColorPicker';
 import { ArrowLeft, Dices, Save, Sparkles, Check, Lock, Swords, Shield, Clover, ShoppingBag } from 'lucide-react';
 
 interface AvatarStudioProps {
@@ -226,26 +227,16 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
 
           {tab === 'face' && (
             <div className="space-y-4">
-              <div>
-                <div className="text-xs font-bold text-slate-600 mb-2">膚色</div>
-                <div className="flex flex-wrap gap-2">
-                  {SKIN_COLORS.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => {
-                        setAvatar((prev) => ({ ...prev, skinColor: s.value }));
-                        setSavedNotice(false);
-                      }}
-                      className={`w-9 h-9 rounded-full border-2 transition ${
-                        avatar.skinColor === s.value ? 'border-sky-500 scale-110 ring-2 ring-sky-200' : 'border-slate-300'
-                      }`}
-                      style={{ backgroundColor: s.value }}
-                      title={s.label}
-                    />
-                  ))}
-                </div>
-              </div>
+              <ContinuousColorPicker
+                label="膚色"
+                value={avatar.skinColor}
+                presets={SKIN_COLORS}
+                spectrumMode="skin"
+                onChange={(hex) => {
+                  setAvatar((prev) => ({ ...prev, skinColor: hex }));
+                  setSavedNotice(false);
+                }}
+              />
 
               <div>
                 <div className="text-xs font-bold text-slate-600 mb-2">髮型</div>
@@ -270,72 +261,48 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
                 </div>
               </div>
 
+              <ContinuousColorPicker
+                label="髮色"
+                value={avatar.hairColor}
+                presets={HAIR_COLORS}
+                onChange={(hex) => {
+                  setAvatar((prev) => ({ ...prev, hairColor: hex }));
+                  setSavedNotice(false);
+                }}
+              />
+
               <div>
-                <div className="text-xs font-bold text-slate-600 mb-2">髮色</div>
-                <div className="flex flex-wrap gap-2">
-                  {HAIR_COLORS.map((c) => (
+                <div className="text-xs font-bold text-slate-600 mb-2">眼型</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {EYE_STYLES.map((e) => (
                     <button
-                      key={c.id}
+                      key={e.id}
                       type="button"
                       onClick={() => {
-                        setAvatar((prev) => ({ ...prev, hairColor: c.value }));
+                        setAvatar((prev) => ({ ...prev, eyeStyle: e.id }));
                         setSavedNotice(false);
                       }}
-                      className={`w-8 h-8 rounded-full border-2 transition ${
-                        avatar.hairColor === c.value ? 'border-sky-500 scale-110 ring-2 ring-sky-200' : 'border-slate-300'
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border ${
+                        avatar.eyeStyle === e.id
+                          ? 'bg-sky-50 border-sky-400 text-sky-800'
+                          : 'border-slate-200 text-slate-600'
                       }`}
-                      style={{ backgroundColor: c.value }}
-                      title={c.label}
-                    />
+                    >
+                      {e.label}
+                    </button>
                   ))}
                 </div>
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div>
-                  <div className="text-xs font-bold text-slate-600 mb-2">眼型</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {EYE_STYLES.map((e) => (
-                      <button
-                        key={e.id}
-                        type="button"
-                        onClick={() => {
-                          setAvatar((prev) => ({ ...prev, eyeStyle: e.id }));
-                          setSavedNotice(false);
-                        }}
-                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border ${
-                          avatar.eyeStyle === e.id
-                            ? 'bg-sky-50 border-sky-400 text-sky-800'
-                            : 'border-slate-200 text-slate-600'
-                        }`}
-                      >
-                        {e.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-xs font-bold text-slate-600 mb-2">瞳孔顏色</div>
-                  <div className="flex flex-wrap gap-2">
-                    {EYE_COLORS.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => {
-                          setAvatar((prev) => ({ ...prev, eyeColor: c.value }));
-                          setSavedNotice(false);
-                        }}
-                        className={`w-7 h-7 rounded-full border-2 ${
-                          avatar.eyeColor === c.value ? 'border-sky-500 scale-110 ring-2 ring-sky-200' : 'border-slate-300'
-                        }`}
-                        style={{ backgroundColor: c.value }}
-                        title={c.label}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
+              <ContinuousColorPicker
+                label="瞳孔顏色"
+                value={avatar.eyeColor}
+                presets={EYE_COLORS}
+                onChange={(hex) => {
+                  setAvatar((prev) => ({ ...prev, eyeColor: hex }));
+                  setSavedNotice(false);
+                }}
+              />
 
               <div>
                 <div className="text-xs font-bold text-slate-600 mb-2">嘴型表情</div>
@@ -401,51 +368,25 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
                 </div>
               </div>
 
-              <div>
-                <div className="text-xs font-bold text-slate-600 mb-2">服裝主色（免費自由改色）</div>
-                <div className="flex flex-wrap gap-2">
-                  {OUTFIT_COLORS.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => {
-                        setAvatar((prev) => ({ ...prev, outfitPrimaryColor: c.value }));
-                        setSavedNotice(false);
-                      }}
-                      className={`w-8 h-8 rounded-full border-2 ${
-                        avatar.outfitPrimaryColor === c.value
-                          ? 'border-sky-500 scale-110 ring-2 ring-sky-200'
-                          : 'border-slate-300'
-                      }`}
-                      style={{ backgroundColor: c.value }}
-                      title={c.label}
-                    />
-                  ))}
-                </div>
-              </div>
+              <ContinuousColorPicker
+                label="服裝主色（免費自由改色）"
+                value={avatar.outfitPrimaryColor}
+                presets={OUTFIT_COLORS}
+                onChange={(hex) => {
+                  setAvatar((prev) => ({ ...prev, outfitPrimaryColor: hex }));
+                  setSavedNotice(false);
+                }}
+              />
 
-              <div>
-                <div className="text-xs font-bold text-slate-600 mb-2">披風／領巾配色</div>
-                <div className="flex flex-wrap gap-2">
-                  {OUTFIT_COLORS.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => {
-                        setAvatar((prev) => ({ ...prev, outfitSecondaryColor: c.value }));
-                        setSavedNotice(false);
-                      }}
-                      className={`w-8 h-8 rounded-full border-2 ${
-                        avatar.outfitSecondaryColor === c.value
-                          ? 'border-sky-500 scale-110 ring-2 ring-sky-200'
-                          : 'border-slate-300'
-                      }`}
-                      style={{ backgroundColor: c.value }}
-                      title={c.label}
-                    />
-                  ))}
-                </div>
-              </div>
+              <ContinuousColorPicker
+                label="披風／領巾配色"
+                value={avatar.outfitSecondaryColor}
+                presets={OUTFIT_COLORS}
+                onChange={(hex) => {
+                  setAvatar((prev) => ({ ...prev, outfitSecondaryColor: hex }));
+                  setSavedNotice(false);
+                }}
+              />
 
               <div>
                 <div className="text-xs font-bold text-slate-600 mb-2">服裝印花圖案</div>
