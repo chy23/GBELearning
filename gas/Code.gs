@@ -52,6 +52,8 @@ function loadRemoteCore_(forceRefresh) {
 
 /** 首次授權與初始化 6 個試算表分頁 */
 function setupSheets() {
+  // 顯式呼叫讓 GAS 靜態掃描自動要求 Google 試算表讀寫權限
+  SpreadsheetApp.getActiveSpreadsheet();
   return loadRemoteCore_(true).setupSheets();
 }
 
