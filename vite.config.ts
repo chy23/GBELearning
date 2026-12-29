@@ -14,4 +14,12 @@ export default defineConfig({
       '@app': path.resolve(__dirname, 'src/app'),
     },
   },
+  build: {
+    rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        teacher: path.resolve(__dirname, 'teacher.html'),
+      },
+    },
+  },
 });

@@ -20,6 +20,7 @@ import {
 interface TeacherDashboardProps {
   token: string;
   onBack: () => void;
+  backButtonLabel?: string;
 }
 
 const SLIP_DRAFT_KEY = 'gbe_teacher_slip_draft_v1';
@@ -37,15 +38,17 @@ function createInitialDraft(): StudentCreateInput[] {
   ];
 }
 
-export function TeacherDashboard({ token, onBack }: TeacherDashboardProps) {
+export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大廳' }: TeacherDashboardProps) {
   const [tab, setTab] = useState<'overview' | 'accounts' | 'questions'>('accounts');
   const [summaryRows, setSummaryRows] = useState<ClassSummaryRow[]>([]);
   const [loadingSummary, setLoadingSummary] = useState(false);
 
   const [draftStudents, setDraftStudents] = useState<StudentCreateInput[]>(createInitialDraft);
-  const [siteUrl, setSiteUrl] = useState(
-    () => (typeof window !== 'undefined' ? window.location.origin + window.location.pathname : 'https://chy23.github.io/GBELearning/'),
-  );
+  const [siteUrl, setSiteUrl] = useState(() => {
+    if (typeof window === 'undefined') return 'https://chy23.github.io/GBELearning/';
+    // 自動將 teacher.html 轉換為純學生遊戲網站網址，確保通知單連到學生端
+    return new URL('./', window.location.href).toString();
+  });
   const [creating, setCreating] = useState(false);
   const [createMessage, setCreateMessage] = useState('');
   const [showSlips, setShowSlips] = useState(false);
@@ -172,7 +175,7 @@ export function TeacherDashboard({ token, onBack }: TeacherDashboardProps) {
             onClick={onBack}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-sm font-semibold text-slate-700"
           >
-            <ArrowLeft className="w-4 h-4" /> 返回大廳
+            <ArrowLeft className="w-4 h-4" /> {backButtonLabel}
           </button>
           <div>
             <h2 className="text-xl font-extrabold text-slate-800">老師管理後台</h2>

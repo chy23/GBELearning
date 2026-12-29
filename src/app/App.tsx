@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { Subject } from '@core/types';
 import { useAppStore } from '@core/store/useAppStore';
 import { appStore } from '@core/store';
@@ -6,7 +6,6 @@ import { AuthGate, IdentityConfirmModal } from '@modules/auth-account';
 import { AvatarPreview, AvatarStudio } from '@modules/avatar';
 import { BattleView } from '@modules/battle';
 import { WrongBookView } from '@modules/question-bank';
-import { TeacherDashboard } from '@modules/teacher-admin';
 import { soundVfx } from '@modules/sound-vfx';
 import { MODULE_REGISTRY } from '@modules/index';
 import {
@@ -22,7 +21,6 @@ import {
   Sparkles,
   Swords,
   BookMarked,
-  GraduationCap,
   Volume2,
   VolumeX,
   Palette,
@@ -32,8 +30,7 @@ type ActiveScreen =
   | { view: 'lobby' }
   | { view: 'battle'; subject: Subject; isReviewMode: boolean }
   | { view: 'wrong_book' }
-  | { view: 'avatar_studio' }
-  | { view: 'teacher_admin' };
+  | { view: 'avatar_studio' };
 
 const SUBJECT_CARDS = [
   {
@@ -59,26 +56,21 @@ const SUBJECT_CARDS = [
   },
 ];
 
+/**
+ * 純學生端遊戲網站（index.html）。
+ * 不包含任何教師後台介面或入口，確保學生端無法進入教師後台。
+ */
 export function App() {
   const { user, token, progress, needsIdentityConfirm, syncStatus, syncMessage } = useAppStore();
   const [screen, setScreen] = useState<ActiveScreen>({ view: 'lobby' });
   const [muted, setMuted] = useState(() => soundVfx.isMuted());
 
-  // 老師登入後直接進入教師管理後台，仍可隨時點「返回大廳」體驗學生端
-  useEffect(() => {
-    if (user?.role === 'teacher') {
-      setScreen({ view: 'teacher_admin' });
-    } else {
-      setScreen({ view: 'lobby' });
-    }
-  }, [user?.userId, user?.role]);
-
   if (!user || !token || !progress) {
-    return <AuthGate />;
+    return <AuthGate portal="student" />;
   }
 
   const wrongCount = Object.keys(progress.wrongBook).length;
-  const visibleModules = MODULE_REGISTRY.filter((m) => !m.teacherOnly || user.role === 'teacher');
+  const studentModules = MODULE_REGISTRY.filter((m) => !m.teacherOnly);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-sky-50 via-white to-amber-50/40">
@@ -106,9 +98,6 @@ export function App() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-extrabold text-slate-800">GBELearning 冒險島</h1>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">
-                  Phase 1 戰鬥上線
-                </span>
               </div>
               <p className="text-xs text-slate-500">
                 {user.displayName}
@@ -138,16 +127,6 @@ export function App() {
             >
               <BookMarked className="w-3.5 h-3.5" /> 錯題本 ({wrongCount})
             </button>
-
-            {user.role === 'teacher' && (
-              <button
-                type="button"
-                onClick={() => setScreen({ view: 'teacher_admin' })}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold transition"
-              >
-                <GraduationCap className="w-3.5 h-3.5" /> 老師後台
-              </button>
-            )}
 
             <button
               type="button"
@@ -211,13 +190,8 @@ export function App() {
         />
       )}
 
-      {screen.view === 'teacher_admin' && user.role === 'teacher' && (
-        <TeacherDashboard token={token} onBack={() => setScreen({ view: 'lobby' })} />
-      )}
-
       {screen.view === 'lobby' && (
         <main className="max-w-6xl mx-auto px-4 py-8 space-y-8">
-          {/* 主角即時展示與捏臉入口 */}
           <section className="bg-gradient-to-r from-indigo-600 via-sky-600 to-cyan-500 rounded-3xl p-6 text-white shadow-lg flex flex-col sm:flex-row items-center justify-between gap-6">
             <div className="flex items-center gap-5">
               <div className="w-28 h-32 rounded-2xl bg-white/15 backdrop-blur border border-white/25 flex items-center justify-center p-1 shrink-0">
@@ -282,12 +256,10 @@ export function App() {
           <section>
             <div className="flex items-center gap-2 mb-4">
               <ShieldCheck className="w-5 h-5 text-sky-600" />
-              <h2 className="text-lg font-extrabold text-slate-800">
-                嚴格模組化功能藍圖（共 {visibleModules.length} 個獨立模組）
-              </h2>
+              <h2 className="text-lg font-extrabold text-slate-800">冒險功能模組</h2>
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {visibleModules.map((mod) => (
+              {studentModules.map((mod) => (
                 <div
                   key={mod.id}
                   className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs"
@@ -301,11 +273,10 @@ export function App() {
                           : 'bg-slate-100 text-slate-600'
                       }`}
                     >
-                      {mod.phase <= 1 ? '已上線' : `Phase ${mod.phase}`}
+                      {mod.phase <= 1 ? '已上線' : `即將推出`}
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 leading-relaxed">{mod.description}</p>
-                  <p className="text-[11px] text-slate-400 font-mono mt-2">src/modules/{mod.id}/</p>
                 </div>
               ))}
             </div>
