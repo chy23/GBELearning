@@ -37,6 +37,7 @@ const SHEET_DEFS = {
       '更新時間 (updated_at)',
       '錯題本 (wrong_book_json)',
       '每日挑戰數 (daily_battle_json)',
+      '樓層進度 (floors_json)',
     ],
   },
   Q_MANDARIN: {
@@ -668,6 +669,7 @@ function loadProgressRow_(ss, userId) {
         updatedAt: String(r[12] || new Date().toISOString()),
         wrongBook: safeParseJson_(r[13], fallback.wrongBook),
         dailyBattleCounts: safeParseJson_(r[14], fallback.dailyBattleCounts),
+        floors: safeParseJson_(r[15], fallback.floors),
       };
     }
   }
@@ -693,6 +695,7 @@ function saveProgressRow_(ss, progress) {
     new Date().toISOString(),
     JSON.stringify(progress.wrongBook || {}),
     JSON.stringify(progress.dailyBattleCounts || {}),
+    JSON.stringify(progress.floors || { mandarin: 1, math: 1, social: 1 }),
   ];
 
   for (let i = 1; i < rows.length; i++) {
@@ -712,6 +715,7 @@ function createDefaultProgress_(userId) {
     exp: 0,
     coins: 100,
     badges: { mandarin: 0, math: 0, social: 0 },
+    floors: { mandarin: 1, math: 1, social: 1 },
     avatar: {
       skinColor: '#FFE0C4',
       hairStyle: 'fluffy_short',

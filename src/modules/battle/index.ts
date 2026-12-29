@@ -8,6 +8,7 @@ export {
   computeDamage,
   createBattleState,
   getMonsterForSubject,
+  MIN_QUESTIONS_TO_CLEAR,
   submitBattleAnswer,
 } from './logic/battleEngine';
 export { BattleView } from './ui/BattleView';

@@ -2,13 +2,15 @@ import type { AnswerLog, PlayerProgress, Question, Subject } from '@core/types';
 import { checkQuestionAnswer } from '@modules/question-bank';
 import type { BattleRewards, BattleState, MonsterProfile } from '../types';
 
-const MONSTERS: Record<Subject, MonsterProfile> = {
+export const MIN_QUESTIONS_TO_CLEAR = 8;
+
+const BASE_MONSTERS: Record<Subject, Omit<MonsterProfile, 'floor'>> = {
   mandarin: {
     id: 'mon-ink-golem',
     name: '文墨靈狐',
     subject: 'mandarin',
-    maxHp: 120,
-    attack: 22,
+    maxHp: 180,
+    attack: 20,
     defense: 12,
     primaryColor: 0xf43f5e,
     accentColor: 0xfda4af,
@@ -17,9 +19,9 @@ const MONSTERS: Record<Subject, MonsterProfile> = {
     id: 'mon-geo-bot',
     name: '幾何星核魔像',
     subject: 'math',
-    maxHp: 130,
-    attack: 24,
-    defense: 15,
+    maxHp: 190,
+    attack: 22,
+    defense: 14,
     primaryColor: 0x3b82f6,
     accentColor: 0x93c5fd,
   },
@@ -27,16 +29,28 @@ const MONSTERS: Record<Subject, MonsterProfile> = {
     id: 'mon-time-guard',
     name: '時光羅盤幼龍',
     subject: 'social',
-    maxHp: 125,
-    attack: 21,
-    defense: 14,
+    maxHp: 185,
+    attack: 20,
+    defense: 13,
     primaryColor: 0x10b981,
     accentColor: 0x6ee7b7,
   },
 };
 
-export function getMonsterForSubject(subject: Subject): MonsterProfile {
-  return MONSTERS[subject];
+/**
+ * 依樓層計算怪物血量與屬性：每上升一層血量穩定大幅提升 (+50 HP / 層)。
+ */
+export function getMonsterForSubject(subject: Subject, floor = 1): MonsterProfile {
+  const safeFloor = Math.max(1, Math.floor(floor));
+  const base = BASE_MONSTERS[subject];
+  return {
+    ...base,
+    floor: safeFloor,
+    name: `第 ${safeFloor} 層・${base.name}`,
+    maxHp: base.maxHp + (safeFloor - 1) * 50,
+    attack: base.attack + (safeFloor - 1) * 2,
+    defense: base.defense + Math.floor((safeFloor - 1) * 1.5),
+  };
 }
 
 /**
@@ -54,21 +68,28 @@ export function createBattleState(
   progress: PlayerProgress,
   isReviewMode = false,
 ): BattleState {
-  const monster = getMonsterForSubject(subject);
-  const heroMaxHp = 100 + (progress.level - 1) * 10;
+  const floor = isReviewMode ? 1 : Math.max(1, progress.floors?.[subject] ?? 1);
+  const monster = getMonsterForSubject(subject, floor);
+  const heroMaxHp = 100 + (progress.level - 1) * 12;
   const heroAttack = 28 + (progress.level - 1) * 3;
   const heroDefense = 10 + (progress.level - 1) * 2;
-  const scaledMonsterHp = Math.max(60, Math.min(monster.maxHp, deck.length * 26));
+  const minQuestionsRequired = isReviewMode
+    ? Math.min(MIN_QUESTIONS_TO_CLEAR, Math.max(1, deck.length))
+    : MIN_QUESTIONS_TO_CLEAR;
 
+  const reviewMonsterHp = Math.max(20, deck.length * 22);
   return {
     subject,
+    floor,
     isReviewMode,
-    monster: { ...monster, maxHp: scaledMonsterHp },
+    minQuestionsRequired,
+    answeredCount: 0,
+    monster: isReviewMode ? { ...monster, maxHp: reviewMonsterHp } : monster,
     heroHp: heroMaxHp,
     heroMaxHp,
     heroAttack,
     heroDefense,
-    monsterHp: scaledMonsterHp,
+    monsterHp: isReviewMode ? reviewMonsterHp : monster.maxHp,
     combo: 0,
     maxCombo: 0,
     deck,
@@ -79,6 +100,11 @@ export function createBattleState(
     masteredWrongIds: [],
     newWrongEntries: [],
   };
+}
+
+function advanceIndex(currentIndex: number, deckLength: number): number {
+  if (deckLength <= 0) return 0;
+  return (currentIndex + 1) % deckLength;
 }
 
 export function submitBattleAnswer(
@@ -92,8 +118,9 @@ export function submitBattleAnswer(
   if (!question) return state;
 
   const isCorrect = checkQuestionAnswer(question, submittedAnswer);
+  const nextAnsweredCount = state.answeredCount + 1;
   const log: AnswerLog = {
-    logId: `log-${Date.now()}-${state.currentIndex}`,
+    logId: `log-${Date.now()}-${nextAnsweredCount}`,
     userId,
     subject: state.subject,
     questionId: question.id,
@@ -114,15 +141,17 @@ export function submitBattleAnswer(
       ? [...state.masteredWrongIds, question.id]
       : state.masteredWrongIds;
 
-    const reachedEnd = nextMonsterHp <= 0 || state.currentIndex + 1 >= state.deck.length;
+    // 過關條件：將怪物打敗 (monsterHp <= 0) 且至少答完 minQuestionsRequired (8) 題
+    const hasCleared = nextMonsterHp <= 0 && nextAnsweredCount >= state.minQuestionsRequired;
 
     return {
       ...state,
+      answeredCount: nextAnsweredCount,
       monsterHp: nextMonsterHp,
       combo: nextCombo,
       maxCombo: Math.max(state.maxCombo, nextCombo),
-      currentIndex: reachedEnd ? state.currentIndex : state.currentIndex + 1,
-      status: reachedEnd ? 'victory' : 'answering',
+      currentIndex: hasCleared ? state.currentIndex : advanceIndex(state.currentIndex, state.deck.length),
+      status: hasCleared ? 'victory' : 'answering',
       lastOutcome: {
         isCorrect: true,
         submittedAnswer,
@@ -136,12 +165,13 @@ export function submitBattleAnswer(
     };
   }
 
-  // 答錯：怪物反擊、Combo 歸零、強制進入「錯題說明」階段並記錄錯題
+  // 答錯：怪物反擊、Combo 歸零、強制顯示錯題說明並記錄錯題
   const damageTaken = computeDamage(state.monster.attack, state.heroDefense, 1);
   const nextHeroHp = Math.max(0, state.heroHp - damageTaken);
 
   return {
     ...state,
+    answeredCount: nextAnsweredCount,
     heroHp: nextHeroHp,
     combo: 0,
     status: 'showing_explanation',
@@ -160,45 +190,45 @@ export function submitBattleAnswer(
 
 export function acknowledgeExplanation(state: BattleState): BattleState {
   if (state.status !== 'showing_explanation') return state;
+  // 失敗條件：被怪物擊敗 (heroHp <= 0)
   if (state.heroHp <= 0) {
     return { ...state, status: 'defeat' };
   }
-  if (state.currentIndex + 1 >= state.deck.length) {
-    const correctCount = state.logs.filter((l) => l.isCorrect).length;
-    return {
-      ...state,
-      status: correctCount >= Math.ceil(state.deck.length * 0.5) ? 'victory' : 'defeat',
-    };
+  // 若怪物早已被擊倒且答完第 8 題（即使第 8 題答錯但主角仍存活），仍達成過關條件
+  if (state.monsterHp <= 0 && state.answeredCount >= state.minQuestionsRequired) {
+    return { ...state, status: 'victory' };
   }
   return {
     ...state,
-    currentIndex: state.currentIndex + 1,
+    currentIndex: advanceIndex(state.currentIndex, state.deck.length),
     status: 'answering',
   };
 }
 
 /**
- * 計算戰鬥結算獎勵（含每日防刷分遞減＋錯題複習雙倍獎勵）。
+ * 計算戰鬥結算獎勵（含樓層加成、每日防刷分遞減＋錯題複習雙倍獎勵）。
  */
 export function calculateBattleRewards(
   state: BattleState,
   todayBattleCountForSubject: number,
 ): BattleRewards {
   const correctCount = state.logs.filter((l) => l.isCorrect).length;
-  const baseCoins = correctCount * 12 + (state.status === 'victory' ? 25 : 5);
-  const baseExp = correctCount * 15 + (state.status === 'victory' ? 30 : 10);
+  const floorBonus = 1 + (state.floor - 1) * 0.2;
+  const baseCoins = (correctCount * 10 + (state.status === 'victory' ? 30 : 5)) * floorBonus;
+  const baseExp = (correctCount * 14 + (state.status === 'victory' ? 35 : 10)) * floorBonus;
 
   let rewardMultiplier = 1;
   if (state.isReviewMode) {
-    rewardMultiplier = 2; // 錯題複習戰雙倍獎勵
+    rewardMultiplier = 2;
   } else if (todayBattleCountForSubject >= 3) {
-    rewardMultiplier = 0.6; // 同領域當日超過 3 場獎勵遞減，避免只刷簡單題
+    rewardMultiplier = 0.6;
   }
 
   return {
     coinsEarned: Math.round(baseCoins * rewardMultiplier),
     expEarned: Math.round(baseExp * rewardMultiplier),
     badgeEarned: state.status === 'victory' ? 1 : 0,
+    floorAdvanced: state.status === 'victory' && !state.isReviewMode,
     rewardMultiplier,
   };
 }
@@ -217,12 +247,10 @@ export function applyRewardsAndWrongBook(
 
   const nextWrongBook = { ...prev.wrongBook };
 
-  // 移除在錯題複習戰中已答對的題目
   for (const masteredId of state.masteredWrongIds) {
     delete nextWrongBook[masteredId];
   }
 
-  // 寫入本場答錯的題目
   const now = new Date().toISOString();
   for (const item of state.newWrongEntries) {
     const existing = nextWrongBook[item.questionId];
@@ -241,6 +269,12 @@ export function applyRewardsAndWrongBook(
     [todayKey]: (prev.dailyBattleCounts[todayKey] ?? 0) + 1,
   };
 
+  const currentFloor = prev.floors?.[state.subject] ?? 1;
+  const nextFloors = {
+    ...(prev.floors ?? { mandarin: 1, math: 1, social: 1 }),
+    [state.subject]: rewards.floorAdvanced ? currentFloor + 1 : currentFloor,
+  };
+
   return {
     ...prev,
     level: nextLevel,
@@ -250,6 +284,7 @@ export function applyRewardsAndWrongBook(
       ...prev.badges,
       [state.subject]: prev.badges[state.subject] + rewards.badgeEarned,
     },
+    floors: nextFloors,
     wrongBook: nextWrongBook,
     dailyBattleCounts: nextDailyCounts,
     updatedAt: now,

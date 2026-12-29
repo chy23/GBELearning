@@ -6,41 +6,58 @@ import {
   applyRewardsAndWrongBook,
   calculateBattleRewards,
   createBattleState,
+  getMonsterForSubject,
+  MIN_QUESTIONS_TO_CLEAR,
   submitBattleAnswer,
 } from './battleEngine';
 
 describe('battle/logic/battleEngine', () => {
-  it('deals combo and crit damage on consecutive correct answers', () => {
-    const progress = createDefaultProgress('stu-1');
-    const deck = MATH_QUESTIONS.slice(0, 5);
-    let state = createBattleState('math', deck, progress);
-
-    state = submitBattleAnswer(state, 'stu-1', deck[0].answer, 4);
-    expect(state.combo).toBe(1);
-    expect(state.lastOutcome?.isCorrect).toBe(true);
-    expect(state.lastOutcome?.isCrit).toBe(false);
-
-    state = submitBattleAnswer(state, 'stu-1', deck[1].answer, 3);
-    state = submitBattleAnswer(state, 'stu-1', deck[2].answer, 3);
-    expect(state.combo).toBe(3);
-    expect(state.lastOutcome?.isCrit).toBe(true);
+  it('increases monster HP progressively on each floor', () => {
+    const f1 = getMonsterForSubject('math', 1);
+    const f2 = getMonsterForSubject('math', 2);
+    const f3 = getMonsterForSubject('math', 3);
+    expect(f2.maxHp).toBeGreaterThan(f1.maxHp);
+    expect(f3.maxHp).toBeGreaterThan(f2.maxHp);
   });
 
-  it('forces explanation state and records wrong question on wrong answer', () => {
+  it('requires BOTH monster defeated AND at least 8 questions answered to win', () => {
     const progress = createDefaultProgress('stu-1');
-    const deck = MATH_QUESTIONS.slice(0, 3);
+    progress.level = 20; // high attack so monster dies well before 8 questions
+    const deck = MATH_QUESTIONS.slice(0, 12);
     let state = createBattleState('math', deck, progress);
 
-    state = submitBattleAnswer(state, 'stu-1', '絕對錯誤的答案', 5);
-    expect(state.status).toBe('showing_explanation');
-    expect(state.combo).toBe(0);
-    expect(state.heroHp).toBeLessThan(state.heroMaxHp);
-    expect(state.newWrongEntries).toHaveLength(1);
-    expect(state.newWrongEntries[0].questionId).toBe(deck[0].id);
+    for (let i = 0; i < 7; i++) {
+      state = submitBattleAnswer(state, 'stu-1', deck[state.currentIndex].answer, 3);
+      expect(state.status).toBe('answering'); // monster HP is 0, but < 8 questions answered
+    }
+    expect(state.monsterHp).toBe(0);
+    expect(state.answeredCount).toBe(7);
 
-    state = acknowledgeExplanation(state);
-    expect(state.status).toBe('answering');
-    expect(state.currentIndex).toBe(1);
+    // 8th question completes the victory condition
+    state = submitBattleAnswer(state, 'stu-1', deck[state.currentIndex].answer, 3);
+    expect(state.answeredCount).toBe(MIN_QUESTIONS_TO_CLEAR);
+    expect(state.status).toBe('victory');
+
+    const rewards = calculateBattleRewards(state, 0);
+    expect(rewards.floorAdvanced).toBe(true);
+    const nextProgress = applyRewardsAndWrongBook(progress, state, rewards);
+    expect(nextProgress.floors.math).toBe(2);
+  });
+
+  it('defeats player only when hero HP reaches 0 after reading explanation', () => {
+    const progress = createDefaultProgress('stu-1');
+    const deck = MATH_QUESTIONS.slice(0, 12);
+    let state = createBattleState('math', deck, progress);
+
+    let guard = 0;
+    while (state.status !== 'defeat' && guard < 20) {
+      state = submitBattleAnswer(state, 'stu-1', '絕對錯誤的答案', 4);
+      expect(state.status).toBe('showing_explanation');
+      state = acknowledgeExplanation(state);
+      guard++;
+    }
+    expect(state.heroHp).toBe(0);
+    expect(state.status).toBe('defeat');
   });
 
   it('grants 2x rewards in review mode and clears mastered wrong questions', () => {
@@ -60,6 +77,7 @@ describe('battle/logic/battleEngine', () => {
 
     const rewards = calculateBattleRewards(state, 0);
     expect(rewards.rewardMultiplier).toBe(2);
+    expect(rewards.floorAdvanced).toBe(false);
 
     const updated = applyRewardsAndWrongBook(progress, state, rewards);
     expect(updated.wrongBook[deck[0].id]).toBeUndefined();

@@ -49,6 +49,7 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
     coinsEarned: number;
     expEarned: number;
     badgeEarned: number;
+    floorAdvanced: boolean;
     rewardMultiplier: number;
   } | null>(null);
 
@@ -61,7 +62,7 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
       setLoading(true);
       const allQuestions: Question[] = await loadSubjectQuestions(subject);
       const deck = buildBattleDeck(allQuestions, {
-        count: 5,
+        count: 24,
         wrongBookOnly: isReviewMode,
         wrongBook: progress.wrongBook,
       });
@@ -182,9 +183,18 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
           <ArrowLeft className="w-4 h-4" /> 撤退回大廳
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-slate-800 text-white">
-            {getSubjectLabel(subject)}挑戰・第 {Math.min(battle.currentIndex + 1, battle.deck.length)} / {battle.deck.length} 題
+            {getSubjectLabel(subject)}・第 {battle.floor} 層
+          </span>
+          <span
+            className={`px-3 py-1 rounded-full text-xs font-extrabold ${
+              battle.answeredCount >= battle.minQuestionsRequired
+                ? 'bg-emerald-100 text-emerald-800'
+                : 'bg-sky-100 text-sky-800'
+            }`}
+          >
+            已答 {battle.answeredCount} / 至少 {battle.minQuestionsRequired} 題
           </span>
           {isReviewMode && (
             <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-700">
@@ -233,6 +243,14 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
           </div>
         </div>
       </div>
+
+      {/* 過關條件即時提示（若怪物先歸零但未滿 8 題，或已滿 8 題但怪物未倒） */}
+      {battle.status === 'answering' && battle.monsterHp <= 0 && battle.answeredCount < battle.minQuestionsRequired && (
+        <div className="rounded-2xl bg-amber-50 border border-amber-300 px-4 py-2.5 text-xs font-extrabold text-amber-900 flex items-center justify-between">
+          <span>✨ 怪物已被擊倒！再完成 {battle.minQuestionsRequired - battle.answeredCount} 題即可完成封印並晉升第 {battle.floor + 1} 層！</span>
+          <span>({battle.answeredCount}/{battle.minQuestionsRequired})</span>
+        </div>
+      )}
 
       {/* Phaser 3 戰鬥舞台 */}
       <BattlePhaserCanvas
@@ -412,6 +430,12 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
               <div className="text-xl font-extrabold text-emerald-800">+{savedRewards.badgeEarned}</div>
             </div>
           </div>
+
+          {savedRewards.floorAdvanced && (
+            <p className="text-sm font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl py-2 px-4 inline-block">
+              🏰 恭喜通關第 {battle.floor} 層！已解鎖【第 {battle.floor + 1} 層】（下層怪物血量將進一步提升！）
+            </p>
+          )}
 
           {battle.masteredWrongIds.length > 0 && (
             <p className="text-sm font-bold text-emerald-700">

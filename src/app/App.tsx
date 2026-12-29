@@ -282,9 +282,14 @@ export function App() {
                       <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center">
                         <Icon className="w-6 h-6" />
                       </div>
-                      <span className="text-xs font-bold bg-white/20 px-2.5 py-1 rounded-full">
-                        徽章：{progress.badges[card.id]}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-extrabold bg-amber-300 text-slate-900 px-2.5 py-1 rounded-full">
+                          第 {progress.floors?.[card.id] ?? 1} 層
+                        </span>
+                        <span className="text-xs font-bold bg-white/20 px-2.5 py-1 rounded-full">
+                          徽章：{progress.badges[card.id]}
+                        </span>
+                      </div>
                     </div>
                     <div className="mt-4">
                       <h3 className="text-lg font-extrabold">{card.title}</h3>

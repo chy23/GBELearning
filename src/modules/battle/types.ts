@@ -4,6 +4,7 @@ export interface MonsterProfile {
   id: string;
   name: string;
   subject: Subject;
+  floor: number;
   maxHp: number;
   attack: number;
   defense: number;
@@ -20,7 +21,10 @@ export interface BattleVisualCue {
 
 export interface BattleState {
   subject: Subject;
+  floor: number;
   isReviewMode: boolean;
+  minQuestionsRequired: number;
+  answeredCount: number;
   monster: MonsterProfile;
   heroHp: number;
   heroMaxHp: number;
@@ -49,5 +53,6 @@ export interface BattleRewards {
   coinsEarned: number;
   expEarned: number;
   badgeEarned: number;
+  floorAdvanced: boolean;
   rewardMultiplier: number;
 }

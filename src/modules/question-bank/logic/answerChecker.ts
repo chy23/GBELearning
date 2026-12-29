@@ -20,8 +20,10 @@ export function checkQuestionAnswer(question: Question, submitted: string): bool
     const normExpected = normalizeAnswer(question.answer);
     if (normSubmitted === normExpected) return true;
     const isExpectedTrue = normExpected.includes('○') || normExpected.includes('正確') || normExpected === 'o';
-    const isSubmittedTrue = normSubmitted.includes('○') || normSubmitted.includes('正確') || normSubmitted === 'o' || normSubmitted === '對';
-    const isSubmittedFalse = normSubmitted.includes('✕') || normSubmitted.includes('錯誤') || normSubmitted === 'x' || normSubmitted === '錯';
+    const isSubmittedTrue =
+      normSubmitted === '○' || normSubmitted === '○正確' || normSubmitted === '正確' || normSubmitted === 'o' || normSubmitted === '對';
+    const isSubmittedFalse =
+      normSubmitted === '✕' || normSubmitted === '✕錯誤' || normSubmitted === '錯誤' || normSubmitted === 'x' || normSubmitted === '錯';
     return isExpectedTrue ? isSubmittedTrue : isSubmittedFalse;
   }
 

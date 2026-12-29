@@ -82,6 +82,7 @@ export interface PlayerProgress {
   exp: number;
   coins: number;
   badges: Record<Subject, number>;
+  floors: Record<Subject, number>;
   avatar: AvatarConfig;
   equipment: EquipmentSlots;
   inventoryIds: string[];
@@ -134,6 +135,7 @@ export function createDefaultProgress(userId: string): PlayerProgress {
     exp: 0,
     coins: 100,
     badges: { mandarin: 0, math: 0, social: 0 },
+    floors: { mandarin: 1, math: 1, social: 1 },
     avatar: {
       skinColor: '#FFE0C4',
       hairStyle: 'fluffy_short',
@@ -175,6 +177,7 @@ export function migrateProgress(raw: Partial<PlayerProgress> & { userId: string 
     ...raw,
     schemaVersion: SAVE_SCHEMA_VERSION,
     badges: { ...base.badges, ...(raw.badges ?? {}) },
+    floors: { ...base.floors, ...(raw.floors ?? {}) },
     avatar: { ...base.avatar, ...(raw.avatar ?? {}) },
     equipment: { ...base.equipment, ...(raw.equipment ?? {}) },
     island: { ...base.island, ...(raw.island ?? {}) },
