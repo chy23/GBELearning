@@ -13,6 +13,8 @@ import {
   ShopView,
 } from '@modules/economy-shop';
 import { HERO_CLASSES } from '@data/catalogs/equipmentCatalog';
+import { getActivePet, PetPreview, PetStudioView } from '@modules/pet';
+import { getEquippedMount, MountPreview, MountStableView } from '@modules/mount';
 import { WrongBookView } from '@modules/question-bank';
 import { soundVfx } from '@modules/sound-vfx';
 import { MODULE_REGISTRY } from '@modules/index';
@@ -38,6 +40,9 @@ import {
   Clover,
   Flame,
   Lock,
+  PawPrint,
+  Compass,
+  Music,
 } from 'lucide-react';
 
 type ActiveScreen =
@@ -45,7 +50,9 @@ type ActiveScreen =
   | { view: 'battle'; subject: BattleMode; isReviewMode: boolean }
   | { view: 'wrong_book' }
   | { view: 'avatar_studio' }
-  | { view: 'shop' };
+  | { view: 'shop' }
+  | { view: 'pets' }
+  | { view: 'mounts' };
 
 const SUBJECT_CARDS = [
   {
@@ -79,6 +86,16 @@ export function App() {
   const { user, token, progress, needsIdentityConfirm, isTeacherPreview, syncStatus, syncMessage } = useAppStore();
   const [screen, setScreen] = useState<ActiveScreen>({ view: 'lobby' });
   const [muted, setMuted] = useState(() => soundVfx.isMuted());
+  const [bgmOn, setBgmOn] = useState(() => soundVfx.isBgmEnabled());
+
+  useEffect(() => {
+    if (!user) return;
+    if (screen.view === 'battle') {
+      soundVfx.startBgm(screen.subject === 'demon' ? 'demon' : 'battle');
+    } else {
+      soundVfx.startBgm('lobby');
+    }
+  }, [screen, user]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -111,6 +128,8 @@ export function App() {
   const combatStats = computeCombatStats(progress);
   const demonUnlocked = isDemonRealmUnlocked(progress);
   const currentClassInfo = HERO_CLASSES[progress.heroClass ?? 'swordsman'];
+  const activePet = getActivePet(progress);
+  const equippedMount = getEquippedMount(progress);
 
   return (
     <div className="min-h-screen student-bg">
@@ -178,32 +197,81 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setScreen({ view: 'shop' })}
-              className="clay-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 border-blue-800 text-white text-xs font-extrabold"
+              onClick={() => {
+                soundVfx.playClick();
+                setScreen({ view: 'shop' });
+              }}
+              className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 border-blue-800 text-white text-xs font-extrabold"
             >
-              <ShoppingBag className="w-3.5 h-3.5" /> 裝備商店
+              <ShoppingBag className="w-3.5 h-3.5" /> 商店
             </button>
 
             <button
               type="button"
-              onClick={() => setScreen({ view: 'avatar_studio' })}
-              className="clay-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs font-extrabold"
+              onClick={() => {
+                soundVfx.playClick();
+                setScreen({ view: 'avatar_studio' });
+              }}
+              className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs font-extrabold"
             >
               <Palette className="w-3.5 h-3.5" /> 捏臉換裝
             </button>
 
             <button
               type="button"
-              onClick={() => setScreen({ view: 'wrong_book' })}
-              className="clay-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-500 border-rose-700 text-white text-xs font-extrabold"
+              onClick={() => {
+                soundVfx.playClick();
+                setScreen({ view: 'pets' });
+              }}
+              className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-pink-500 border-pink-700 text-white text-xs font-extrabold"
             >
-              <BookMarked className="w-3.5 h-3.5" /> 錯題本 ({wrongCount})
+              <PawPrint className="w-3.5 h-3.5" /> 寵物
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundVfx.playClick();
+                setScreen({ view: 'mounts' });
+              }}
+              className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 border-emerald-700 text-white text-xs font-extrabold"
+            >
+              <Compass className="w-3.5 h-3.5" /> 坐騎
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundVfx.playClick();
+                setScreen({ view: 'wrong_book' });
+              }}
+              className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500 border-rose-700 text-white text-xs font-extrabold"
+            >
+              <BookMarked className="w-3.5 h-3.5" /> 錯題 ({wrongCount})
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const next = soundVfx.toggleBgm(
+                  screen.view === 'battle' ? (screen.subject === 'demon' ? 'demon' : 'battle') : 'lobby',
+                );
+                setBgmOn(next);
+              }}
+              className={`p-2 rounded-xl border transition cursor-pointer ${
+                bgmOn && !muted
+                  ? 'border-blue-300 bg-blue-50 text-blue-700'
+                  : 'border-slate-200 hover:bg-slate-100 text-slate-500'
+              }`}
+              title={bgmOn ? '關閉背景音樂' : '開啟遊戲背景音樂'}
+            >
+              <Music className="w-4 h-4" />
             </button>
 
             <button
               type="button"
               onClick={() => setMuted(soundVfx.toggleMute())}
-              className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600"
+              className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer"
               title={muted ? '開啟音效' : '教室一鍵靜音'}
             >
               {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
@@ -266,12 +334,47 @@ export function App() {
         <ShopView progress={progress} onBack={() => setScreen({ view: 'lobby' })} />
       )}
 
+      {screen.view === 'pets' && (
+        <PetStudioView progress={progress} onBack={() => setScreen({ view: 'lobby' })} />
+      )}
+
+      {screen.view === 'mounts' && (
+        <MountStableView progress={progress} onBack={() => setScreen({ view: 'lobby' })} />
+      )}
+
       {screen.view === 'lobby' && (
         <main className="max-w-6xl mx-auto px-4 py-8 space-y-8">
           <section className="rounded-[26px] p-6 text-white bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 border-2 border-blue-400/50 border-b-4 border-b-indigo-900/60 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-6">
-            <div className="flex items-center gap-5 w-full sm:w-auto">
-              <div className="w-28 h-32 rounded-2xl bg-white/18 backdrop-blur border-2 border-white/35 flex items-center justify-center p-1 shrink-0 shadow-inner">
-                <AvatarPreview avatar={progress.avatar} equipment={progress.equipment} className="w-24 h-28" />
+            <div className="flex items-center gap-4 w-full sm:w-auto">
+              <div className="flex items-end gap-2 shrink-0">
+                <div className="w-28 h-32 rounded-2xl bg-white/18 backdrop-blur border-2 border-white/35 flex items-center justify-center p-1 shadow-inner">
+                  <AvatarPreview avatar={progress.avatar} equipment={progress.equipment} className="w-24 h-28" />
+                </div>
+                {activePet && (
+                  <button
+                    type="button"
+                    onClick={() => setScreen({ view: 'pets' })}
+                    title={`出戰寵物：${activePet.nickname} Lv.${activePet.level}`}
+                    className="w-16 h-16 rounded-2xl bg-white/18 hover:bg-white/28 border border-white/35 flex items-center justify-center p-1 transition cursor-pointer"
+                  >
+                    <PetPreview
+                      speciesId={activePet.speciesId}
+                      outfitId={activePet.outfitId}
+                      accessoryId={activePet.accessoryId}
+                      className="w-14 h-14"
+                    />
+                  </button>
+                )}
+                {equippedMount && (
+                  <button
+                    type="button"
+                    onClick={() => setScreen({ view: 'mounts' })}
+                    title="目前騎乘坐騎（點擊切換）"
+                    className="w-16 h-16 rounded-2xl bg-white/18 hover:bg-white/28 border border-white/35 flex items-center justify-center p-1 transition cursor-pointer"
+                  >
+                    <MountPreview mountId={equippedMount.mountId} className="w-14 h-12" />
+                  </button>
+                )}
               </div>
               <div className="space-y-2.5 flex-1">
                 <div className="flex flex-wrap items-center gap-2">

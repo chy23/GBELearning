@@ -7,6 +7,8 @@ import {
   STARTER_ITEM_IDS,
 } from '@data/catalogs/equipmentCatalog';
 import type { GearItem, ItemRarity } from '@data/catalogs/equipmentCatalog';
+import { getActivePetBonus } from '@modules/pet/logic/petEngine';
+import { getEquippedMountBonus } from '@modules/mount/logic/mountEngine';
 
 export const DEMON_REALM_REQUIRED_CLEAR_FLOOR = 15;
 
@@ -84,6 +86,16 @@ export function computeCombatStats(progress: PlayerProgress): CombatStats {
       luck: gear.luck,
       hp: gear.hp,
     });
+  }
+
+  // 加入出戰寵物與騎乘坐騎的屬性加成
+  const petBonus = getActivePetBonus(progress);
+  if (petBonus.atk || petBonus.def || petBonus.luck || petBonus.hp) {
+    mods.push({ source: 'active_pet', ...petBonus });
+  }
+  const mountBonus = getEquippedMountBonus(progress);
+  if (mountBonus.atk || mountBonus.def || mountBonus.luck || mountBonus.hp) {
+    mods.push({ source: 'equipped_mount', ...mountBonus });
   }
 
   const attack = baseAtk + mods.reduce((sum, m) => sum + m.atk, 0);

@@ -18,6 +18,7 @@ import {
   getOwnedInventorySet,
   purchaseGearItem,
 } from '../logic/statsCalculator';
+import { soundVfx } from '@modules/sound-vfx';
 import {
   ArrowLeft,
   Coins,
@@ -84,6 +85,7 @@ export function ShopView({ progress, onBack }: ShopViewProps) {
         return;
       }
       await appStore.updateProgress(() => res.nextProgress!, `shop_buy_${item.id}`);
+      soundVfx.playCoin();
       eventBus.emit('shop:item_purchased', { itemId: item.id, cost: item.coinPrice ?? 0 });
       setNotice(`🎉 成功以金幣購買【${item.name}】！`);
     } finally {
@@ -101,6 +103,7 @@ export function ShopView({ progress, onBack }: ShopViewProps) {
         return;
       }
       await appStore.updateProgress(() => res.nextProgress!, `shop_badge_${item.id}`);
+      soundVfx.playLoot();
       setNotice(`🏅 成功以 ${item.badgePrice} 枚徽章兌換【${item.name}】！`);
     } finally {
       setBusyId(null);
@@ -117,6 +120,7 @@ export function ShopView({ progress, onBack }: ShopViewProps) {
         return;
       }
       await appStore.updateProgress(() => res.nextProgress!, `shop_equip_${item.id}`);
+      soundVfx.playEquip();
       setNotice(`✨ 已換上【${item.name}】，戰鬥力即時更新！`);
     } finally {
       setBusyId(null);

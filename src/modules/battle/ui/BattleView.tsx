@@ -98,11 +98,16 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
     if (battle.status === 'victory') {
       soundVfx.playVictory();
       setCue({ id: Date.now(), type: 'victory' });
+    } else {
+      soundVfx.playDefeat();
     }
 
     const todayKey = `${new Date().toISOString().slice(0, 10)}_${subject}`;
     const todayCount = progress.dailyBattleCounts[todayKey] ?? 0;
     const rewards = calculateBattleRewards(battle, todayCount, progress.inventoryIds, progress.heroClass);
+    if (battle.status === 'victory' && rewards.lootDrop) {
+      window.setTimeout(() => soundVfx.playLoot(), 450);
+    }
     setSavedRewards(rewards);
 
     void appStore.updateProgress(
