@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { repository } from '@core/repository';
+import { CUSTOM_GAS_URL_KEY, getConfiguredGasUrl, repository } from '@core/repository';
 import type { ClassSummaryRow, StudentCreateInput } from '@core/repository';
 import type { Subject } from '@core/types';
 import { SEED_QUESTIONS } from '@data/questions/sampleQuestions';
@@ -15,6 +15,8 @@ import {
   Wand2,
   Trash2,
   CheckCircle2,
+  Cloud,
+  AlertTriangle,
 } from 'lucide-react';
 
 interface TeacherDashboardProps {
@@ -53,6 +55,7 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
   const [createMessage, setCreateMessage] = useState('');
   const [showSlips, setShowSlips] = useState(false);
   const [questionSubject, setQuestionSubject] = useState<Subject>('mandarin');
+  const [gasUrlInput, setGasUrlInput] = useState(() => getConfiguredGasUrl());
 
   useEffect(() => {
     localStorage.setItem(SLIP_DRAFT_KEY, JSON.stringify(draftStudents));
@@ -114,7 +117,13 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
       if (res.ok) {
         const skippedNote =
           res.skippedUsernames.length > 0 ? `（略過已存在帳號：${res.skippedUsernames.join('、')}）` : '';
-        setCreateMessage(`✅ 已成功在試算表建立 ${res.createdCount} 位學生帳號！${skippedNote}`);
+        if (repository.mode === 'google_sheets') {
+          setCreateMessage(`✅ 已成功寫入 Google 試算表「Users」與「PlayerProgress」分頁，建立 ${res.createdCount} 位學生帳號！${skippedNote}`);
+        } else {
+          setCreateMessage(
+            `⚠️ 目前為【本機測試模式】：已暫存 ${res.createdCount} 位學生於此瀏覽器（尚未寫入 Google 試算表）。請先在上方填入你的 GAS 網址以連線真實試算表！${skippedNote}`,
+          );
+        }
       } else {
         setCreateMessage(`⚠️ 建立失敗：${res.error ?? '請確認 GAS 連線設定'}`);
       }
@@ -214,6 +223,67 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
             <BookOpen className="w-3.5 h-3.5" /> 三科題庫 ({SEED_QUESTIONS.length})
           </button>
         </div>
+      </div>
+
+      {/* Google 試算表連線狀態與設定區塊 */}
+      <div
+        className={`rounded-2xl border p-4 space-y-3 ${
+          repository.mode === 'google_sheets'
+            ? 'bg-emerald-50/80 border-emerald-200'
+            : 'bg-amber-50/90 border-amber-300'
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-extrabold">
+            {repository.mode === 'google_sheets' ? (
+              <>
+                <Cloud className="w-4 h-4 text-emerald-600" />
+                <span className="text-emerald-800">已連線至你的 Google 試算表（所有建帳與進度會即時寫入試算表）</span>
+              </>
+            ) : (
+              <>
+                <AlertTriangle className="w-4 h-4 text-amber-600" />
+                <span className="text-amber-900">
+                  目前為「本機測試模式」：資料僅暫存於此瀏覽器，尚未連線至你的 Google 試算表！
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="url"
+            value={gasUrlInput}
+            onChange={(e) => setGasUrlInput(e.target.value)}
+            placeholder="請貼上部署 gas/Code.gs 後的網址（https://script.google.com/macros/s/.../exec）"
+            className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              const cleaned = gasUrlInput.trim();
+              if (cleaned) {
+                localStorage.setItem(CUSTOM_GAS_URL_KEY, cleaned);
+              } else {
+                localStorage.removeItem(CUSTOM_GAS_URL_KEY);
+              }
+              window.location.reload();
+            }}
+            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shrink-0"
+          >
+            套用 GAS 網址並重新連線
+          </button>
+        </div>
+
+        <p className="text-[11px] text-slate-600 leading-relaxed">
+          💡 若要讓全班 25 位學生的電腦／平板打開網址就自動連到你的試算表，請至 GitHub 儲存庫的{' '}
+          <code className="bg-white px-1.5 py-0.5 rounded border border-slate-200">
+            Settings → Secrets and variables → Actions → Variables
+          </code>{' '}
+          新增變數 <code className="bg-white px-1.5 py-0.5 rounded border border-slate-200">VITE_GAS_API_URL</code>{' '}
+          並貼上相同 GAS 網址（重新觸發一次部署即可）。
+        </p>
       </div>
 
       {tab === 'accounts' && (

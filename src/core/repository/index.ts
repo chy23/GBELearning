@@ -12,8 +12,19 @@ export type {
   StudentCreateInput,
 } from './types';
 
-const gasUrl = (import.meta.env.VITE_GAS_API_URL as string | undefined)?.trim();
+export const CUSTOM_GAS_URL_KEY = 'gbe_custom_gas_url_v1';
 
-export const repository: IRepository = gasUrl
-  ? new GoogleSheetsRepository(gasUrl)
+export function getConfiguredGasUrl(): string {
+  const envUrl = (import.meta.env.VITE_GAS_API_URL as string | undefined)?.trim();
+  if (envUrl) return envUrl;
+  if (typeof window !== 'undefined') {
+    return (localStorage.getItem(CUSTOM_GAS_URL_KEY) ?? '').trim();
+  }
+  return '';
+}
+
+const activeGasUrl = getConfiguredGasUrl();
+
+export const repository: IRepository = activeGasUrl
+  ? new GoogleSheetsRepository(activeGasUrl)
   : new LocalMockRepository();
