@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { repository } from '@core/repository';
+import { CUSTOM_GAS_URL_KEY, getConfiguredGasUrl, repository } from '@core/repository';
 import { appStore } from '@core/store';
 import { parseQuickLoginFromSearch } from '../logic/quickLoginLink';
-import { LogIn, GraduationCap, Sparkles, Cloud, HardDrive, Loader2 } from 'lucide-react';
+import { LogIn, GraduationCap, Sparkles, Cloud, HardDrive, Loader2, Settings } from 'lucide-react';
 
 interface AuthGateProps {
   portal: 'student' | 'teacher';
@@ -15,6 +15,8 @@ export function AuthGate({ portal }: AuthGateProps) {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [autoLoggingIn, setAutoLoggingIn] = useState(false);
+  const [showGasConfig, setShowGasConfig] = useState(false);
+  const [gasUrlDraft, setGasUrlDraft] = useState(() => getConfiguredGasUrl());
   const attemptedQuickLogin = useRef(false);
 
   // 僅在學生端偵測個人小通知單快速登入連結 (?ql=...)
@@ -178,6 +180,55 @@ export function AuthGate({ portal }: AuthGateProps) {
                 : '登入並載入進度'}
           </button>
         </form>
+
+        {isTeacherPortal && (
+          <div className="mt-5 pt-4 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setShowGasConfig((v) => !v)}
+              className="w-full text-xs font-semibold text-slate-500 hover:text-indigo-600 inline-flex items-center justify-center gap-1.5"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              {showGasConfig ? '收合 GAS 連線設定' : '更換或重設 Google 試算表（GAS）網址'}
+            </button>
+
+            {showGasConfig && (
+              <div className="mt-3 space-y-2 bg-slate-50 rounded-2xl p-3 border border-slate-200">
+                <input
+                  type="url"
+                  value={gasUrlDraft}
+                  onChange={(e) => setGasUrlDraft(e.target.value)}
+                  placeholder="https://script.google.com/macros/s/.../exec"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const cleaned = gasUrlDraft.trim();
+                      if (cleaned) localStorage.setItem(CUSTOM_GAS_URL_KEY, cleaned);
+                      else localStorage.removeItem(CUSTOM_GAS_URL_KEY);
+                      window.location.reload();
+                    }}
+                    className="py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+                  >
+                    套用新 GAS 網址
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      localStorage.removeItem(CUSTOM_GAS_URL_KEY);
+                      window.location.reload();
+                    }}
+                    className="py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold"
+                  >
+                    切回本機測試模式
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
