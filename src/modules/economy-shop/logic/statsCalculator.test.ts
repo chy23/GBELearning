@@ -68,5 +68,15 @@ describe('economy-shop/logic/statsCalculator (4 classes × 7 tiers × Demon Real
     );
     expect(drop.dropped).toBe(true);
     expect(['mythic', 'eternal']).toContain(drop.item?.rarity);
+
+    // 高幸運時掉寶率仍受軟上限約束（一般 ≤ 35%，魔界 ≤ 48%）
+    const highLuck = createDefaultProgress('stu-lucky');
+    highLuck.level = 30;
+    expect(computeCombatStats(highLuck).dropChancePct).toBeLessThanOrEqual(35);
+    const missNormal = rollBattleLoot(
+      { luck: 200, floor: 10, isDemonRealm: false, heroClass: 'rogue', ownedIds: [] },
+      () => 0.4,
+    );
+    expect(missNormal.dropped).toBe(false);
   });
 });

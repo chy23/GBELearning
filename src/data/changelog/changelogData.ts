@@ -20,6 +20,19 @@ export interface ChangelogRelease {
  */
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.8.2',
+    date: '2026-12-29',
+    headline: '裝備掉寶率平衡調整（軟上限遞減曲線）',
+    items: [
+      {
+        category: '優化',
+        title: '調整戰鬥裝備掉寶率，讓高階神裝更具收集價值',
+        details:
+          '將一般三科戰鬥掉寶率由 22%–85% 調降為軟上限曲線 8%–35%（新手約 11%、中期約 19%、滿幸運上限 35%），魔界副本調整為中機率 28%–48%，並下修一般關卡高階裝備權重以維持商店購買與掉寶驚喜感。',
+      },
+    ],
+  },
+  {
     version: 'v1.8.1',
     date: '2026-12-29',
     headline: '多軌和聲奇幻音效升級、Lyria MP3 音訊管線與版本號快捷檢視',

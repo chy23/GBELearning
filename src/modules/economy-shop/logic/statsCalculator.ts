@@ -104,7 +104,8 @@ export function computeCombatStats(progress: PlayerProgress): CombatStats {
   const maxHp = baseHp + mods.reduce((sum, m) => sum + m.hp, 0);
 
   const combatPower = Math.round(attack * 3.5 + defense * 2.5 + luck * 2 + maxHp * 0.5);
-  const dropChancePct = Math.min(85, Math.round(22 + luck * 1.1));
+  // 採遞減曲線避免後期幸運疊高後場場掉裝：基礎 8%，上限 35%
+  const dropChancePct = Math.min(35, Math.round(8 + (luck * 28) / (luck + 45)));
 
   return { maxHp, attack, defense, luck, combatPower, dropChancePct };
 }
@@ -247,9 +248,9 @@ export function equipGearItem(
 }
 
 /**
- * 戰鬥勝利掉寶計算：
- * - 魔界副本：中機率（基礎 40% + 幸運加成，最高 80%）直接掉落「神話」或「永恆」裝備！
- * - 一般三科副本：依幸運值決定是否掉寶，並隨樓層難度上升逐步解鎖並提高史詩／傳說／神話／永恆權重！
+ * 戰鬥勝利掉寶計算（遞減平衡曲線）：
+ * - 一般三科副本：基礎 8% + 幸運軟上限加成（最高 35%），維持裝備稀缺與商店消費樂趣。
+ * - 魔界副本：中機率（基礎 28% + 幸運軟上限加成，最高 48%）掉落「神話」或「永恆」裝備。
  */
 export function rollBattleLoot(
   params: LootRollParams,
@@ -258,8 +259,8 @@ export function rollBattleLoot(
   const { luck, floor, isDemonRealm, heroClass, ownedIds } = params;
 
   const dropChance = isDemonRealm
-    ? Math.min(0.8, 0.4 + luck * 0.008)
-    : Math.min(0.85, 0.22 + luck * 0.011);
+    ? Math.min(0.48, 0.28 + (luck * 0.22) / (luck + 50))
+    : Math.min(0.35, 0.08 + (luck * 0.28) / (luck + 45));
 
   if (rng() > dropChance) {
     return { dropped: false };
@@ -267,20 +268,20 @@ export function rollBattleLoot(
 
   let rarityWeights: Partial<Record<ItemRarity, number>>;
   if (isDemonRealm) {
-    // 魔界專屬：中機率直接出神話與永恆（幸運與魔界層數越高，永恆權重越高）
+    // 魔界專屬：中機率出神話與永恆（神話為主、永恆更稀有）
     rarityWeights = {
-      mythic: 65,
-      eternal: 35 + Math.min(25, floor * 2 + luck * 0.2),
+      mythic: 75,
+      eternal: 25 + Math.min(18, floor * 1.5 + luck * 0.12),
     };
   } else {
     rarityWeights = {
-      common: Math.max(10, 45 - floor * 2),
-      uncommon: 35,
-      rare: 20 + Math.min(20, floor * 1.5),
-      epic: floor >= 3 ? 6 + (floor - 2) * 2.2 : 0,
-      legendary: floor >= 6 ? 2 + (floor - 5) * 1.5 : 0,
-      mythic: floor >= 10 ? 0.6 + (floor - 9) * 0.45 : 0,
-      eternal: floor >= 14 ? 0.2 + (floor - 13) * 0.25 : 0,
+      common: Math.max(18, 52 - floor * 2),
+      uncommon: 34,
+      rare: 16 + Math.min(16, floor * 1.1),
+      epic: floor >= 4 ? 3.5 + (floor - 3) * 1.2 : 0,
+      legendary: floor >= 8 ? 1 + (floor - 7) * 0.8 : 0,
+      mythic: floor >= 12 ? 0.3 + (floor - 11) * 0.2 : 0,
+      eternal: floor >= 15 ? 0.1 + (floor - 14) * 0.12 : 0,
     };
   }
 
