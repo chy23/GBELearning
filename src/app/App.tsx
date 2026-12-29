@@ -3,6 +3,7 @@ import type { Subject } from '@core/types';
 import { useAppStore } from '@core/store/useAppStore';
 import { appStore } from '@core/store';
 import { AuthGate, IdentityConfirmModal } from '@modules/auth-account';
+import { AvatarPreview, AvatarStudio } from '@modules/avatar';
 import { BattleView } from '@modules/battle';
 import { WrongBookView } from '@modules/question-bank';
 import { TeacherDashboard } from '@modules/teacher-admin';
@@ -24,12 +25,14 @@ import {
   GraduationCap,
   Volume2,
   VolumeX,
+  Palette,
 } from 'lucide-react';
 
 type ActiveScreen =
   | { view: 'lobby' }
   | { view: 'battle'; subject: Subject; isReviewMode: boolean }
   | { view: 'wrong_book' }
+  | { view: 'avatar_studio' }
   | { view: 'teacher_admin' };
 
 const SUBJECT_CARDS = [
@@ -122,6 +125,14 @@ export function App() {
 
             <button
               type="button"
+              onClick={() => setScreen({ view: 'avatar_studio' })}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold transition"
+            >
+              <Palette className="w-3.5 h-3.5" /> 捏臉換裝
+            </button>
+
+            <button
+              type="button"
               onClick={() => setScreen({ view: 'wrong_book' })}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition"
             >
@@ -192,12 +203,46 @@ export function App() {
         />
       )}
 
+      {screen.view === 'avatar_studio' && (
+        <AvatarStudio
+          initialAvatar={progress.avatar}
+          initialEquipment={progress.equipment}
+          onBack={() => setScreen({ view: 'lobby' })}
+        />
+      )}
+
       {screen.view === 'teacher_admin' && user.role === 'teacher' && (
         <TeacherDashboard token={token} onBack={() => setScreen({ view: 'lobby' })} />
       )}
 
       {screen.view === 'lobby' && (
         <main className="max-w-6xl mx-auto px-4 py-8 space-y-8">
+          {/* 主角即時展示與捏臉入口 */}
+          <section className="bg-gradient-to-r from-indigo-600 via-sky-600 to-cyan-500 rounded-3xl p-6 text-white shadow-lg flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div className="flex items-center gap-5">
+              <div className="w-28 h-32 rounded-2xl bg-white/15 backdrop-blur border border-white/25 flex items-center justify-center p-1 shrink-0">
+                <AvatarPreview avatar={progress.avatar} equipment={progress.equipment} className="w-24 h-28" />
+              </div>
+              <div className="space-y-1.5">
+                <span className="inline-block text-xs font-bold bg-white/20 px-2.5 py-0.5 rounded-full">
+                  Lv.{progress.level} 冒險者
+                </span>
+                <h2 className="text-2xl font-extrabold">{user.displayName} 的冒險基地</h2>
+                <p className="text-xs text-white/90">
+                  自由捏臉、設計服裝配色與武器飾品，帶著專屬造型挑戰三大領域奇幻怪物！
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setScreen({ view: 'avatar_studio' })}
+              className="shrink-0 px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-extrabold text-sm shadow-md inline-flex items-center gap-2 transition"
+            >
+              <Palette className="w-4 h-4" /> 進入主角捏臉與換裝
+            </button>
+          </section>
+
           <section>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <h2 className="text-lg font-extrabold text-slate-800">三大領域回合制挑戰（點選開始戰鬥）</h2>

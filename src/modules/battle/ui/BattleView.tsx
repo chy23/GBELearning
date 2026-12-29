@@ -236,6 +236,7 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
       <BattlePhaserCanvas
         subject={subject}
         avatar={progress.avatar}
+        equipment={progress.equipment}
         monster={battle.monster}
         cue={cue}
       />

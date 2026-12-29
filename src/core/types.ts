@@ -22,6 +22,7 @@ export interface AvatarConfig {
   hairStyle: string;
   hairColor: string;
   eyeStyle: string;
+  eyeColor: string;
   mouthStyle: string;
   outfitId: string;
   outfitPrimaryColor: string;
@@ -134,18 +135,19 @@ export function createDefaultProgress(userId: string): PlayerProgress {
     coins: 100,
     badges: { mandarin: 0, math: 0, social: 0 },
     avatar: {
-      skinColor: '#FDE2C4',
-      hairStyle: 'short_bob',
-      hairColor: '#3B2F2F',
-      eyeStyle: 'bright',
+      skinColor: '#FFE0C4',
+      hairStyle: 'fluffy_short',
+      hairColor: '#3B2C35',
+      eyeStyle: 'sparkle',
+      eyeColor: '#2563EB',
       mouthStyle: 'smile',
-      outfitId: 'starter_tunic',
+      outfitId: 'adventurer_cape',
       outfitPrimaryColor: '#38BDF8',
       outfitSecondaryColor: '#FBBF24',
-      outfitPattern: 'none',
+      outfitPattern: 'stars',
     },
     equipment: {
-      weaponId: null,
+      weaponId: 'star_wand',
       armorId: null,
       accessoryId: null,
     },

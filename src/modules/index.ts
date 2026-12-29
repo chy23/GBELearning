@@ -23,7 +23,7 @@ export const MODULE_REGISTRY: ModuleDescriptor[] = [
   { id: 'auth-account', name: '帳號與雲端同步', phase: 0, description: '學生帳密登入、自動載入與儲存至 Google 試算表' },
   { id: 'question-bank', name: '三大領域題庫', phase: 1, description: '國語、數學、社會抽題引擎、直式注音與錯題本' },
   { id: 'battle', name: '回合制答題戰鬥', phase: 1, description: 'Phaser 3 戰鬥演出、答題攻擊、技能與獎勵結算' },
-  { id: 'avatar', name: '主角捏臉與裝扮', phase: 2, description: 'SVG 紙娃娃捏臉、服裝配色設計、裝備與飾品' },
+  { id: 'avatar', name: '主角捏臉與裝扮', phase: 1, description: 'SVG 紙娃娃捏臉、服裝配色設計、裝備與飾品' },
   { id: 'pet', name: '寵物養成與換裝', phase: 2, description: '寵物餵食、親密度、寵物專屬服裝與助戰技能' },
   { id: 'mount', name: '坐騎收集系統', phase: 2, description: '坐騎解鎖、騎乘展示與戰鬥/掉落加成' },
   { id: 'economy-shop', name: '商店與背包', phase: 2, description: '金幣與三領域徽章交易、道具與裝扮管理' },

@@ -5,7 +5,7 @@ import type { BattleRewards, BattleState, MonsterProfile } from '../types';
 const MONSTERS: Record<Subject, MonsterProfile> = {
   mandarin: {
     id: 'mon-ink-golem',
-    name: '文墨魔偶',
+    name: '文墨靈狐',
     subject: 'mandarin',
     maxHp: 120,
     attack: 22,
@@ -15,7 +15,7 @@ const MONSTERS: Record<Subject, MonsterProfile> = {
   },
   math: {
     id: 'mon-geo-bot',
-    name: '幾何魔像',
+    name: '幾何星核魔像',
     subject: 'math',
     maxHp: 130,
     attack: 24,
@@ -25,7 +25,7 @@ const MONSTERS: Record<Subject, MonsterProfile> = {
   },
   social: {
     id: 'mon-time-guard',
-    name: '時光守衛',
+    name: '時光羅盤幼龍',
     subject: 'social',
     maxHp: 125,
     attack: 21,

@@ -1,40 +1,65 @@
 import Phaser from 'phaser';
-import type { AvatarConfig, Subject } from '@core/types';
+import type { AvatarConfig, EquipmentSlots, Subject } from '@core/types';
+import { buildAvatarDataUrl } from '@modules/avatar';
 import type { BattleVisualCue, MonsterProfile } from '../types';
+import { buildMonsterDataUrl } from './MonsterSvg';
 
 export interface BattleSceneInitData {
   subject: Subject;
   avatar: AvatarConfig;
+  equipment: EquipmentSlots;
   monster: MonsterProfile;
 }
 
-const ARENA_BG: Record<Subject, { top: number; ground: number }> = {
-  mandarin: { top: 0xfff1f2, ground: 0xfecdd3 },
-  math: { top: 0xeff6ff, ground: 0xbfdbfe },
-  social: { top: 0xecfdf5, ground: 0xa7f3d0 },
+const ARENA_THEMES: Record<
+  Subject,
+  { skyTop: number; skyBottom: number; hillFar: number; hillNear: number; magicColor: number; spellColor: number }
+> = {
+  mandarin: {
+    skyTop: 0x31102f,
+    skyBottom: 0x9f1239,
+    hillFar: 0x881337,
+    hillNear: 0x4c0519,
+    magicColor: 0xfbbf24,
+    spellColor: 0xf43f5e,
+  },
+  math: {
+    skyTop: 0x0f172a,
+    skyBottom: 0x1d4ed8,
+    hillFar: 0x1e3a8a,
+    hillNear: 0x0f172a,
+    magicColor: 0x38bdf8,
+    spellColor: 0x60a5fa,
+  },
+  social: {
+    skyTop: 0x064e3b,
+    skyBottom: 0x0d9488,
+    hillFar: 0x115e59,
+    hillNear: 0x042f2e,
+    magicColor: 0x6ee7b7,
+    spellColor: 0x34d399,
+  },
 };
 
-function hexToNumber(hex: string, fallback: number): number {
-  const cleaned = hex.replace('#', '');
-  const parsed = Number.parseInt(cleaned, 16);
-  return Number.isNaN(parsed) ? fallback : parsed;
-}
-
 /**
- * Phaser 3 回合制戰鬥視覺場景（遵守 phaser-core & game-feel 規範）：
- * - 純視覺呈現，不持有任何遊戲規則狀態
- * - 具備 trauma-based 相機震動、受擊擠壓回彈（squash & stretch）、飄字傷害與粒子爆發
+ * 升級版 Phaser 3 史詩回合制戰鬥舞台：
+ * - 將玩家在捏臉工作室設計的 SVG 紙娃娃與全新設計的奇幻怪物轉為高清貼圖上場
+ * - 具備多層奇幻背景、腳下旋轉魔法陣、元素魔法光束、3 連擊必殺鏡頭震動與暗幕閃光
  */
 export class BattleScene extends Phaser.Scene {
   private initData!: BattleSceneInitData;
-  private heroContainer!: Phaser.GameObjects.Container;
-  private monsterContainer!: Phaser.GameObjects.Container;
-  private heroBaseX = 180;
-  private heroBaseY = 175;
-  private monsterBaseX = 540;
-  private monsterBaseY = 170;
+  private heroSprite?: Phaser.GameObjects.Image;
+  private monsterSprite?: Phaser.GameObjects.Image;
+  private heroRing?: Phaser.GameObjects.Ellipse;
+  private monsterRing?: Phaser.GameObjects.Ellipse;
+  private heroBaseX = 185;
+  private heroBaseY = 176;
+  private monsterBaseX = 545;
+  private monsterBaseY = 168;
   private trauma = 0;
   private shakeTime = 0;
+  private heroTexKey = '';
+  private monsterTexKey = '';
 
   constructor() {
     super('battle-scene');
@@ -47,52 +72,131 @@ export class BattleScene extends Phaser.Scene {
   }
 
   create() {
-    const palette = ARENA_BG[this.initData.subject];
+    const theme = ARENA_THEMES[this.initData.subject];
     const w = this.scale.width;
     const h = this.scale.height;
 
-    // 背景天空與草地舞台
-    this.add.rectangle(w / 2, h / 2, w, h, palette.top);
-    this.add.ellipse(w / 2, h - 22, w * 1.15, 110, palette.ground);
-    this.add.ellipse(this.heroBaseX, this.heroBaseY + 46, 90, 20, 0x0f172a, 0.14);
-    this.add.ellipse(this.monsterBaseX, this.monsterBaseY + 50, 110, 24, 0x0f172a, 0.16);
+    // 1. 多層奇幻漸層天空與星月背景
+    const bg = this.add.graphics();
+    bg.fillGradientStyle(theme.skyTop, theme.skyTop, theme.skyBottom, theme.skyBottom, 1);
+    bg.fillRect(0, 0, w, h);
 
-    // 繪製主角（依 AvatarConfig 配色）
-    this.heroContainer = this.buildHeroSprite(this.initData.avatar);
-    this.heroContainer.setPosition(this.heroBaseX, this.heroBaseY);
+    // 發光星月
+    this.add.circle(w * 0.52, 68, 42, 0xfef3c7, 0.16);
+    this.add.circle(w * 0.52, 68, 24, 0xfef9c3, 0.45);
 
-    // 繪製領域怪物
-    this.monsterContainer = this.buildMonsterSprite(this.initData.monster);
-    this.monsterContainer.setPosition(this.monsterBaseX, this.monsterBaseY);
+    // 閃爍背景星點
+    for (let i = 0; i < 24; i++) {
+      const star = this.add.circle(
+        Phaser.Math.Between(20, w - 20),
+        Phaser.Math.Between(16, 135),
+        Phaser.Math.FloatBetween(1, 2.4),
+        0xffffff,
+        Phaser.Math.FloatBetween(0.25, 0.85),
+      );
+      this.tweens.add({
+        targets: star,
+        alpha: 0.15,
+        duration: Phaser.Math.Between(900, 2200),
+        yoyo: true,
+        repeat: -1,
+      });
+    }
 
-    // 待命呼吸浮動動畫
+    // 遠山與戰鬥平台
+    this.add.ellipse(w * 0.25, h - 20, 420, 140, theme.hillFar, 0.65);
+    this.add.ellipse(w * 0.78, h - 18, 460, 155, theme.hillFar, 0.65);
+    this.add.ellipse(w / 2, h + 12, w * 1.15, 130, theme.hillNear, 0.96);
+
+    // 腳下發光魔法陣
+    this.heroRing = this.add
+      .ellipse(this.heroBaseX, this.heroBaseY + 62, 124, 28, theme.magicColor, 0.18)
+      .setStrokeStyle(2, theme.magicColor, 0.75);
+    this.monsterRing = this.add
+      .ellipse(this.monsterBaseX, this.monsterBaseY + 68, 138, 30, theme.spellColor, 0.18)
+      .setStrokeStyle(2, theme.spellColor, 0.75);
+
     this.tweens.add({
-      targets: this.heroContainer,
-      y: this.heroBaseY - 6,
-      duration: 900,
+      targets: [this.heroRing, this.monsterRing],
+      scaleX: 1.07,
+      alpha: 0.9,
+      duration: 1300,
       yoyo: true,
       repeat: -1,
       ease: 'Sine.easeInOut',
     });
 
-    this.tweens.add({
-      targets: this.monsterContainer,
-      y: this.monsterBaseY - 8,
-      duration: 1100,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
+    // 怪物頭上名稱光牌
+    this.add
+      .text(this.monsterBaseX, 34, `✦ ${this.initData.monster.name} ✦`, {
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#fef3c7',
+        backgroundColor: '#0f172a99',
+        padding: { x: 12, y: 4 },
+      })
+      .setOrigin(0.5);
+
+    // 2. 載入高解析 SVG 主角與怪物貼圖
+    this.loadSvgSprite(
+      buildAvatarDataUrl(this.initData.avatar, this.initData.equipment),
+      `hero-${Date.now()}`,
+      (key) => {
+        this.heroTexKey = key;
+        this.heroSprite = this.add.image(this.heroBaseX, this.heroBaseY, key).setDisplaySize(150, 165);
+        this.tweens.add({
+          targets: this.heroSprite,
+          y: this.heroBaseY - 7,
+          duration: 950,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
+      },
+    );
+
+    this.loadSvgSprite(
+      buildMonsterDataUrl(this.initData.subject),
+      `monster-${Date.now()}`,
+      (key) => {
+        this.monsterTexKey = key;
+        this.monsterSprite = this.add.image(this.monsterBaseX, this.monsterBaseY, key).setDisplaySize(172, 172);
+        this.tweens.add({
+          targets: this.monsterSprite,
+          y: this.monsterBaseY - 9,
+          duration: 1150,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
+      },
+    );
+
+    this.events.once('shutdown', () => {
+      if (this.heroTexKey && this.textures.exists(this.heroTexKey)) this.textures.remove(this.heroTexKey);
+      if (this.monsterTexKey && this.textures.exists(this.monsterTexKey)) this.textures.remove(this.monsterTexKey);
     });
+  }
+
+  private loadSvgSprite(dataUrl: string, key: string, onReady: (textureKey: string) => void) {
+    const img = new Image();
+    img.onload = () => {
+      if (!this.scene || !this.scene.isActive()) return;
+      if (this.textures.exists(key)) this.textures.remove(key);
+      this.textures.addImage(key, img);
+      onReady(key);
+    };
+    img.src = dataUrl;
   }
 
   update(_time: number, delta: number) {
     if (this.trauma <= 0) return;
     const dt = delta / 1000;
-    this.trauma = Math.max(0, this.trauma - 1.8 * dt);
-    this.shakeTime += dt * 36;
+    this.trauma = Math.max(0, this.trauma - 1.9 * dt);
+    this.shakeTime += dt * 40;
     const intensity = this.trauma * this.trauma;
-    const offsetX = Math.sin(this.shakeTime * 1.7) * 10 * intensity;
-    const offsetY = Math.sin(this.shakeTime * 2.3) * 7 * intensity;
+    const offsetX = Math.sin(this.shakeTime * 1.7) * 14 * intensity;
+    const offsetY = Math.sin(this.shakeTime * 2.3) * 9 * intensity;
     this.cameras.main.setScroll(offsetX, offsetY);
     if (this.trauma === 0) {
       this.cameras.main.setScroll(0, 0);
@@ -101,69 +205,125 @@ export class BattleScene extends Phaser.Scene {
 
   public triggerCue(cue: BattleVisualCue) {
     if (!this.scene.isActive()) return;
+    const theme = ARENA_THEMES[this.initData.subject];
 
-    if (cue.type === 'hero_attack' || cue.type === 'hero_crit') {
+    if ((cue.type === 'hero_attack' || cue.type === 'hero_crit') && this.heroSprite && this.monsterSprite) {
       const isCrit = cue.type === 'hero_crit';
+
+      // 主角前衝施法
       this.tweens.add({
-        targets: this.heroContainer,
-        x: this.heroBaseX + 120,
-        duration: 140,
+        targets: this.heroSprite,
+        x: this.heroBaseX + 52,
+        duration: 120,
         ease: 'Quad.easeOut',
         yoyo: true,
-        onYoyo: () => {
-          this.trauma = Math.min(1, this.trauma + (isCrit ? 0.85 : 0.45));
-          this.popSquash(this.monsterContainer, 1.25, 0.78);
-          this.spawnBurst(this.monsterBaseX, this.monsterBaseY, isCrit ? 0xf59e0b : 0x38bdf8, isCrit ? 18 : 10);
+      });
+
+      // 發射元素魔法彈道
+      const orb = this.add.circle(this.heroBaseX + 50, this.heroBaseY - 10, isCrit ? 18 : 11, isCrit ? 0xfde047 : theme.magicColor);
+      orb.setStrokeStyle(3, 0xffffff);
+
+      this.tweens.add({
+        targets: orb,
+        x: this.monsterBaseX,
+        y: this.monsterBaseY - 8,
+        scale: isCrit ? 1.6 : 1.2,
+        duration: 210,
+        ease: 'Cubic.easeIn',
+        onComplete: () => {
+          orb.destroy();
+          this.trauma = Math.min(1, this.trauma + (isCrit ? 0.95 : 0.5));
+
+          if (isCrit) {
+            this.cameras.main.flash(180, 255, 245, 180);
+            this.tweens.add({
+              targets: this.cameras.main,
+              zoom: 1.05,
+              duration: 110,
+              yoyo: true,
+              ease: 'Quad.easeOut',
+            });
+          }
+
+          if (this.monsterSprite) {
+            this.monsterSprite.setTintFill(0xffffff);
+            this.time.delayedCall(90, () => this.monsterSprite?.clearTint());
+            this.popSquash(this.monsterSprite, 1.28, 0.76);
+          }
+
+          this.spawnShockwave(this.monsterBaseX, this.monsterBaseY, isCrit ? 0xfde047 : theme.magicColor);
+          this.spawnBurst(this.monsterBaseX, this.monsterBaseY, isCrit ? 0xfde047 : theme.magicColor, isCrit ? 28 : 14);
           this.spawnFloatingText(
             this.monsterBaseX,
-            this.monsterBaseY - 52,
-            isCrit ? `必殺爆擊 -${cue.damage ?? 0}!` : `-${cue.damage ?? 0}`,
-            isCrit ? '#d97706' : '#0284c7',
-            isCrit ? '24px' : '20px',
+            this.monsterBaseY - 68,
+            isCrit ? `⚡ 必殺爆擊 -${cue.damage ?? 0}!` : `-${cue.damage ?? 0}`,
+            isCrit ? '#fde047' : '#38bdf8',
+            isCrit ? '26px' : '22px',
           );
         },
       });
-    } else if (cue.type === 'monster_attack') {
+    } else if (cue.type === 'monster_attack' && this.monsterSprite && this.heroSprite) {
       this.tweens.add({
-        targets: this.monsterContainer,
-        x: this.monsterBaseX - 120,
-        duration: 150,
+        targets: this.monsterSprite,
+        x: this.monsterBaseX - 78,
+        duration: 160,
         ease: 'Quad.easeOut',
         yoyo: true,
         onYoyo: () => {
-          this.trauma = Math.min(1, this.trauma + 0.55);
-          this.popSquash(this.heroContainer, 0.8, 1.2);
-          this.spawnBurst(this.heroBaseX, this.heroBaseY, 0xf43f5e, 10);
+          this.trauma = Math.min(1, this.trauma + 0.65);
+          this.cameras.main.flash(140, 244, 63, 94);
+          if (this.heroSprite) {
+            this.heroSprite.setTintFill(0xfda4af);
+            this.time.delayedCall(100, () => this.heroSprite?.clearTint());
+            this.popSquash(this.heroSprite, 0.78, 1.24);
+          }
+          this.spawnBurst(this.heroBaseX, this.heroBaseY, 0xf43f5e, 14);
           this.spawnFloatingText(
             this.heroBaseX,
-            this.heroBaseY - 52,
+            this.heroBaseY - 68,
             `-${cue.damage ?? 0}`,
-            '#e11d48',
-            '20px',
+            '#fb7185',
+            '22px',
           );
         },
       });
-    } else if (cue.type === 'victory') {
-      this.spawnBurst(this.monsterBaseX, this.monsterBaseY, 0xfbbf24, 24);
+    } else if (cue.type === 'victory' && this.monsterSprite) {
+      this.spawnShockwave(this.monsterBaseX, this.monsterBaseY, 0xfde047);
+      this.spawnBurst(this.monsterBaseX, this.monsterBaseY, 0xfbbf24, 34);
       this.tweens.add({
-        targets: this.monsterContainer,
-        alpha: 0.15,
-        scaleX: 0.5,
-        scaleY: 0.5,
-        duration: 450,
+        targets: this.monsterSprite,
+        alpha: 0,
+        scaleX: 0.2,
+        scaleY: 0.2,
+        angle: 25,
+        duration: 520,
         ease: 'Back.easeIn',
       });
     }
   }
 
-  private popSquash(target: Phaser.GameObjects.Container, sx: number, sy: number) {
-    target.setScale(sx, sy);
+  private popSquash(target: Phaser.GameObjects.Image, sx: number, sy: number) {
+    const baseScaleX = target.scaleX;
+    const baseScaleY = target.scaleY;
+    target.setScale(baseScaleX * sx, baseScaleY * sy);
     this.tweens.add({
       targets: target,
-      scaleX: 1,
-      scaleY: 1,
-      duration: 220,
+      scaleX: baseScaleX,
+      scaleY: baseScaleY,
+      duration: 240,
       ease: 'Back.easeOut',
+    });
+  }
+
+  private spawnShockwave(x: number, y: number, color: number) {
+    const ring = this.add.circle(x, y, 16, color, 0).setStrokeStyle(4, color, 0.95);
+    this.tweens.add({
+      targets: ring,
+      scale: 4.2,
+      alpha: 0,
+      duration: 360,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy(),
     });
   }
 
@@ -171,14 +331,14 @@ export class BattleScene extends Phaser.Scene {
     for (let i = 0; i < count; i++) {
       const dot = this.add.circle(x, y, Phaser.Math.Between(3, 6), color);
       const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
-      const dist = Phaser.Math.Between(28, 72);
+      const dist = Phaser.Math.Between(36, 96);
       this.tweens.add({
         targets: dot,
         x: x + Math.cos(angle) * dist,
         y: y + Math.sin(angle) * dist,
         alpha: 0,
-        scale: 0.2,
-        duration: Phaser.Math.Between(300, 520),
+        scale: 0.15,
+        duration: Phaser.Math.Between(320, 580),
         ease: 'Quad.easeOut',
         onComplete: () => dot.destroy(),
       });
@@ -191,58 +351,18 @@ export class BattleScene extends Phaser.Scene {
         fontSize,
         fontStyle: 'bold',
         color,
-        stroke: '#ffffff',
-        strokeThickness: 5,
+        stroke: '#0f172a',
+        strokeThickness: 6,
       })
       .setOrigin(0.5);
 
     this.tweens.add({
       targets: label,
-      y: y - 44,
+      y: y - 52,
       alpha: 0,
-      duration: 800,
+      duration: 850,
       ease: 'Cubic.easeOut',
       onComplete: () => label.destroy(),
     });
-  }
-
-  private buildHeroSprite(avatar: AvatarConfig): Phaser.GameObjects.Container {
-    const skin = hexToNumber(avatar.skinColor, 0xfde2c4);
-    const hair = hexToNumber(avatar.hairColor, 0x3b2f2f);
-    const outfit = hexToNumber(avatar.outfitPrimaryColor, 0x38bdf8);
-    const accent = hexToNumber(avatar.outfitSecondaryColor, 0xfbbf24);
-
-    const body = this.add.rectangle(0, 18, 42, 40, outfit).setStrokeStyle(2, 0x1e293b);
-    const scarf = this.add.rectangle(0, 2, 44, 10, accent);
-    const head = this.add.circle(0, -22, 24, skin).setStrokeStyle(2, 0x1e293b);
-    const hairTop = this.add.ellipse(0, -34, 48, 22, hair);
-    const eyeL = this.add.circle(-8, -22, 3.2, 0x1e293b);
-    const eyeR = this.add.circle(8, -22, 3.2, 0x1e293b);
-    const wand = this.add.rectangle(28, 8, 8, 42, 0x92400e).setAngle(18);
-    const gem = this.add.circle(34, -12, 7, accent).setStrokeStyle(2, 0xffffff);
-
-    return this.add.container(0, 0, [wand, gem, body, scarf, head, hairTop, eyeL, eyeR]);
-  }
-
-  private buildMonsterSprite(monster: MonsterProfile): Phaser.GameObjects.Container {
-    const body = this.add.ellipse(0, 6, 86, 78, monster.primaryColor).setStrokeStyle(3, 0x1e293b);
-    const belly = this.add.ellipse(0, 16, 52, 40, monster.accentColor);
-    const hornL = this.add.triangle(-24, -36, 0, 18, 10, 0, 20, 18, 0xfef08a).setStrokeStyle(2, 0x1e293b);
-    const hornR = this.add.triangle(24, -36, 0, 18, 10, 0, 20, 18, 0xfef08a).setStrokeStyle(2, 0x1e293b);
-    const eyeL = this.add.circle(-16, -6, 6, 0xffffff).setStrokeStyle(2, 0x1e293b);
-    const eyeR = this.add.circle(16, -6, 6, 0xffffff).setStrokeStyle(2, 0x1e293b);
-    const pupilL = this.add.circle(-18, -6, 2.8, 0x0f172a);
-    const pupilR = this.add.circle(14, -6, 2.8, 0x0f172a);
-    const nameTag = this.add
-      .text(0, -64, monster.name, {
-        fontSize: '14px',
-        fontStyle: 'bold',
-        color: '#334155',
-        backgroundColor: '#ffffffcc',
-        padding: { x: 8, y: 3 },
-      })
-      .setOrigin(0.5);
-
-    return this.add.container(0, 0, [hornL, hornR, body, belly, eyeL, eyeR, pupilL, pupilR, nameTag]);
   }
 }

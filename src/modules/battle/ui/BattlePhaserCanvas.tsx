@@ -1,17 +1,18 @@
 import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
-import type { AvatarConfig, Subject } from '@core/types';
+import type { AvatarConfig, EquipmentSlots, Subject } from '@core/types';
 import type { BattleVisualCue, MonsterProfile } from '../types';
 import { BattleScene } from './BattleScene';
 
 interface BattlePhaserCanvasProps {
   subject: Subject;
   avatar: AvatarConfig;
+  equipment: EquipmentSlots;
   monster: MonsterProfile;
   cue: BattleVisualCue | null;
 }
 
-export function BattlePhaserCanvas({ subject, avatar, monster, cue }: BattlePhaserCanvasProps) {
+export function BattlePhaserCanvas({ subject, avatar, equipment, monster, cue }: BattlePhaserCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<BattleScene | null>(null);
 
@@ -25,9 +26,9 @@ export function BattlePhaserCanvas({ subject, avatar, monster, cue }: BattlePhas
       type: Phaser.AUTO,
       parent: containerRef.current,
       width: 720,
-      height: 250,
+      height: 270,
       transparent: false,
-      backgroundColor: '#f8fafc',
+      backgroundColor: '#0f172a',
       scale: {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_HORIZONTALLY,
@@ -35,13 +36,13 @@ export function BattlePhaserCanvas({ subject, avatar, monster, cue }: BattlePhas
       scene: [battleScene],
     });
 
-    game.scene.start('battle-scene', { subject, avatar, monster });
+    game.scene.start('battle-scene', { subject, avatar, equipment, monster });
 
     return () => {
       sceneRef.current = null;
       game.destroy(true);
     };
-  }, [subject, avatar, monster]);
+  }, [subject, avatar, equipment, monster]);
 
   useEffect(() => {
     if (cue && sceneRef.current) {
@@ -52,7 +53,7 @@ export function BattlePhaserCanvas({ subject, avatar, monster, cue }: BattlePhas
   return (
     <div
       ref={containerRef}
-      className="w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-inner"
+      className="w-full overflow-hidden rounded-3xl border-2 border-slate-800/80 bg-slate-900 shadow-lg"
     />
   );
 }
