@@ -162,6 +162,20 @@ export class GoogleSheetsRepository implements IRepository {
     }
   }
 
+  async updateStudentPasswords(
+    updates: Array<{ username: string; password: string }>,
+    token: string,
+  ): Promise<{ ok: boolean; updatedCount: number; error?: string }> {
+    try {
+      return await this.post<{ ok: boolean; updatedCount: number; error?: string }>(
+        'updateStudentPasswords',
+        { updates, token },
+      );
+    } catch (err) {
+      return { ok: false, updatedCount: 0, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
   async updateTeacherCredentials(
     newUsername: string,
     newPassword: string,

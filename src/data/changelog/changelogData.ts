@@ -88,6 +88,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.9.3',
+    date: '2026-12-29',
+    headline: '學生 6 位小寫英數混合密碼與教師後台個別／統一修改及隨機生成',
+    items: [
+      {
+        category: '功能',
+        title: '學生預設密碼升級為 6 位小寫英數混合，後台支援個別／統一修改與隨機生成',
+        details:
+          '產生學生帳密時預設使用避開混淆字元（0/o/1/l/i）的 6 位小寫英文＋數字混合密碼；教師後台新增單人隨機產生、全部隨機重設、全體統一套用密碼與 updateStudentPasswords 雲端覆寫 API（免重部署 GAS）。',
+      },
+    ],
+  },
+  {
     version: 'v1.9.2',
     date: '2026-12-29',
     headline: '公開專案全面移除題庫，100% 綁定教師私人 Google 試算表',

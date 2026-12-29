@@ -188,6 +188,24 @@ export class LocalMockRepository implements IRepository {
     return { ok: true, createdCount, skippedUsernames };
   }
 
+  async updateStudentPasswords(
+    updates: Array<{ username: string; password: string }>,
+  ): Promise<{ ok: boolean; updatedCount: number; error?: string }> {
+    const users = readJson<StoredMockUser[]>(USERS_KEY, []);
+    const map = new Map(updates.map((u) => [u.username.trim().toLowerCase(), u.password.trim()]));
+    let updatedCount = 0;
+    const next = users.map((u) => {
+      const nextPwd = map.get(u.username.trim().toLowerCase());
+      if (u.role === 'student' && nextPwd) {
+        updatedCount += 1;
+        return { ...u, password: nextPwd };
+      }
+      return u;
+    });
+    localStorage.setItem(USERS_KEY, JSON.stringify(next));
+    return { ok: true, updatedCount };
+  }
+
   async updateTeacherCredentials(newUsername: string, newPassword: string): Promise<{ ok: boolean; error?: string }> {
     const users = this.getUsers();
     const idx = users.findIndex((u) => u.role === 'teacher');

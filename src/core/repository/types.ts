@@ -70,6 +70,10 @@ export interface IRepository {
   fetchClassSummary(token: string): Promise<ClassSummaryRow[]>;
   fetchStudentSnapshot(targetUserId: string, token: string): Promise<StudentSnapshotResult>;
   batchCreateStudents(students: StudentCreateInput[], token: string): Promise<BatchCreateResult>;
+  updateStudentPasswords(
+    updates: Array<{ username: string; password: string }>,
+    token: string,
+  ): Promise<{ ok: boolean; updatedCount: number; error?: string }>;
   updateTeacherCredentials(newUsername: string, newPassword: string, token: string): Promise<{ ok: boolean; error?: string }>;
   importQuestions(
     subject: Subject,

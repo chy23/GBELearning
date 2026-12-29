@@ -33,7 +33,30 @@ import {
   KeyRound,
   Settings,
   Eye,
+  Dices,
 } from 'lucide-react';
+
+/**
+ * 產生 6 位小寫英文＋數字混合密碼（避開容易混淆的 0/o/1/l/i，並保證英數混合）
+ */
+function generateMixed6Password(): string {
+  const letters = 'abcdefghjkmnpqrstuvwxyz';
+  const digits = '23456789';
+  const all = letters + digits;
+  const chars: string[] = [
+    letters[Math.floor(Math.random() * letters.length)],
+    letters[Math.floor(Math.random() * letters.length)],
+    digits[Math.floor(Math.random() * digits.length)],
+    digits[Math.floor(Math.random() * digits.length)],
+    all[Math.floor(Math.random() * all.length)],
+    all[Math.floor(Math.random() * all.length)],
+  ];
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+}
 
 interface TeacherDashboardProps {
   token: string;
@@ -74,6 +97,8 @@ export function TeacherDashboard({
   const [savingSiteUrl, setSavingSiteUrl] = useState(false);
   const [siteUrlSavedMsg, setSiteUrlSavedMsg] = useState('');
   const [creating, setCreating] = useState(false);
+  const [updatingPwds, setUpdatingPwds] = useState(false);
+  const [uniformPasswordDraft, setUniformPasswordDraft] = useState('');
   const [createMessage, setCreateMessage] = useState('');
   const [showSlips, setShowSlips] = useState(false);
   const [questionSubject, setQuestionSubject] = useState<Subject>('mandarin');
@@ -250,24 +275,60 @@ export function TeacherDashboard({
   function handleGenerate25() {
     const generated: StudentCreateInput[] = Array.from({ length: 25 }, (_, i) => {
       const num = String(i + 1).padStart(2, '0');
-      const randomPin = String(1000 + Math.floor(Math.random() * 9000));
       return {
         seatNo: num,
         displayName: `${num}號學生`,
         username: `s${num}`,
-        password: randomPin,
+        password: generateMixed6Password(),
       };
     });
     setDraftStudents(generated);
-    setCreateMessage('已產生 1～25 號學生範本，可直接修改姓名後點擊「寫入 Google 試算表」！');
+    setCreateMessage('已產生 1～25 號學生名單與 6 位小寫英數混合密碼，可直接修改姓名或密碼後寫入 Google 試算表！');
   }
 
   function handleAddRow() {
     const nextNum = String(draftStudents.length + 1).padStart(2, '0');
     setDraftStudents((prev) => [
       ...prev,
-      { seatNo: nextNum, displayName: '', username: `s${nextNum}`, password: String(1000 + Math.floor(Math.random() * 9000)) },
+      { seatNo: nextNum, displayName: '', username: `s${nextNum}`, password: generateMixed6Password() },
     ]);
+  }
+
+  function handleRandomizeAllPasswords() {
+    setDraftStudents((prev) => prev.map((row) => ({ ...row, password: generateMixed6Password() })));
+    setCreateMessage('🎲 已為清單中所有學生重新隨機生成 6 位小寫英數混合密碼（若帳號已存在，請按「同步更新密碼至試算表」生效）！');
+  }
+
+  function handleApplyUniformPassword() {
+    const pwd = uniformPasswordDraft.trim();
+    if (!pwd) {
+      setCreateMessage('⚠️ 請先輸入欲統一套用的密碼！');
+      return;
+    }
+    setDraftStudents((prev) => prev.map((row) => ({ ...row, password: pwd })));
+    setCreateMessage(`🔑 已將清單中全體學生密碼統一改為「${pwd}」（若帳號已存在，請按「同步更新密碼至試算表」生效）！`);
+  }
+
+  async function handleSyncPasswordsToSheet(targetRows?: StudentCreateInput[]) {
+    const rows = (targetRows ?? draftStudents).filter((s) => s.username.trim() && s.password.trim());
+    if (rows.length === 0) return;
+    setUpdatingPwds(true);
+    setCreateMessage('');
+    try {
+      const res = await repository.updateStudentPasswords(
+        rows.map((r) => ({ username: r.username, password: r.password })),
+        token,
+      );
+      if (res.ok) {
+        setCreateMessage(
+          `✅ 已成功於試算表更新 ${res.updatedCount} 位既有學生的登入密碼！（別忘了按「匯出個人小通知單」印發新密碼）`,
+        );
+      } else {
+        setCreateMessage(`⚠️ 更新密碼失敗：${res.error ?? '請確認 GAS 核心已同步最新'}`);
+      }
+    } finally {
+      setUpdatingPwds(false);
+    }
   }
 
   function updateRow(idx: number, field: keyof StudentCreateInput, value: string) {
@@ -539,10 +600,47 @@ export function TeacherDashboard({
               </button>
               <button
                 type="button"
+                disabled={updatingPwds}
+                onClick={() => void handleSyncPasswordsToSheet()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-bold shadow-xs"
+                title="將下方名單中所有已存在帳號的密碼覆寫更新到 Google 試算表"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                {updatingPwds ? '更新密碼中…' : '同步更新密碼至試算表'}
+              </button>
+              <button
+                type="button"
                 onClick={() => setShowSlips(true)}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold shadow-xs"
               >
                 <Printer className="w-3.5 h-3.5" /> 匯出個人小通知單
+              </button>
+            </div>
+          </div>
+
+          {/* 密碼批次管理工具列（全部隨機生成 6 位英數 ／ 統一修改指定密碼） */}
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-slate-50 border border-slate-200 p-3">
+            <button
+              type="button"
+              onClick={handleRandomizeAllPasswords}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold cursor-pointer"
+            >
+              <Dices className="w-3.5 h-3.5" /> 全部隨機產生 6 位小寫英數密碼
+            </button>
+            <div className="flex items-center gap-1.5 flex-1 min-w-[220px]">
+              <input
+                type="text"
+                value={uniformPasswordDraft}
+                onChange={(e) => setUniformPasswordDraft(e.target.value)}
+                placeholder="輸入統一密碼（例如 abc123）"
+                className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-mono"
+              />
+              <button
+                type="button"
+                onClick={handleApplyUniformPassword}
+                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shrink-0 cursor-pointer"
+              >
+                統一套用密碼
               </button>
             </div>
           </div>
@@ -593,14 +691,33 @@ export function TeacherDashboard({
                       />
                     </td>
                     <td className="p-2">
-                      <input
-                        type="text"
-                        value={row.password}
-                        onChange={(e) => updateRow(idx, 'password', e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono"
-                      />
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="text"
+                          value={row.password}
+                          onChange={(e) => updateRow(idx, 'password', e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => updateRow(idx, 'password', generateMixed6Password())}
+                          className="p-1.5 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 shrink-0 cursor-pointer"
+                          title="個別隨機產生 6 位小寫英數密碼"
+                        >
+                          <Dices className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
-                    <td className="p-2 text-right">
+                    <td className="p-2 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        disabled={updatingPwds}
+                        onClick={() => void handleSyncPasswordsToSheet([row])}
+                        className="px-2 py-1 mr-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold cursor-pointer"
+                        title="僅將這位學生的密碼更新寫入試算表"
+                      >
+                        改密碼
+                      </button>
                       <button
                         type="button"
                         onClick={() => removeRow(idx)}

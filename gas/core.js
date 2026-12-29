@@ -187,6 +187,8 @@ function handlePost(body) {
       return jsonResponse_(handleSaveAppSettings_(body));
     case 'fetchClassTruthTree':
       return jsonResponse_(handleFetchClassTruthTree_(body));
+    case 'updateStudentPasswords':
+      return jsonResponse_(handleUpdateStudentPasswords_(body));
     default:
       return jsonResponse_({ ok: false, error: '未知的 API 指令：' + action });
   }
@@ -854,6 +856,45 @@ function handleFetchClassTruthTree_(body) {
       stageLabel: stageLabel,
     },
   };
+}
+
+/**
+ * 教師批次／個別修改既有學生密碼（寫入 帳號與權限 (Users) 的 password_hash）
+ */
+function handleUpdateStudentPasswords_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, updatedCount: 0, error: '僅限教師修改學生密碼' };
+  }
+  const updates = Array.isArray(body.updates) ? body.updates : [];
+  if (updates.length === 0) {
+    return { ok: false, updatedCount: 0, error: '未提供欲修改的學生密碼清單' };
+  }
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const usersSheet = getSheet_(ss, SHEET_DEFS.USERS);
+    const rows = usersSheet.getDataRange().getValues();
+
+    const updateMap = {};
+    for (let i = 0; i < updates.length; i++) {
+      const uname = String(updates[i].username || '').trim().toLowerCase();
+      const pwd = String(updates[i].password || '').trim();
+      if (uname && pwd) updateMap[uname] = pwd;
+    }
+
+    let updatedCount = 0;
+    for (let r = 1; r < rows.length; r++) {
+      const role = String(rows[r][1] || '').trim();
+      const uname = String(rows[r][2] || '').trim().toLowerCase();
+      if (role === 'student' && updateMap[uname]) {
+        usersSheet.getRange(r + 1, 4).setValue(hashPassword_(updateMap[uname]));
+        updatedCount += 1;
+      }
+    }
+
+    return { ok: true, updatedCount: updatedCount };
+  });
 }
 
 function jsonResponse_(obj) {
