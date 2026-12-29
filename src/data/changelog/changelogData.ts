@@ -92,6 +92,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.11.2',
+    date: '2026-12-30',
+    headline: '個人 2.5D 小島全數 12 件家具升級 Nano Banana 3 原生透明精繪圖',
+    items: [
+      {
+        category: '美術',
+        title: '個人小島 12 件家園家具全制霸！全部升級為 Nano Banana 3 原生透明精繪圖',
+        details:
+          '透過 gemini-api CLI 呼叫 Nano Banana 3（原生透明 RGBA）補齊剩餘 10 件 2.5D 等角家具（真理櫻花樹、星光學習書桌、守望者營火、草地休憩長椅、彩虹花圃、文墨紅燈籠柱、星光寶藏箱、智慧許願噴泉、幾何觀星天文台、時空羅盤燈塔），全站 12 件小島家具與 3 款小島景觀全數精繪化。',
+      },
+    ],
+  },
+  {
     version: 'v1.11.1',
     date: '2026-12-30',
     headline: '全面實裝 Google Lyria 3.5 五大場景原創奇幻 RPG 配樂',
