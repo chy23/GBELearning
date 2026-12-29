@@ -88,6 +88,31 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.10.3',
+    date: '2026-12-30',
+    headline: '掉寶率上限重設為 20%＋新增基礎／中階／進階三階段 45 關挑戰制度',
+    items: [
+      {
+        category: '優化',
+        title: '重新設計裝備掉寶率曲線，最高上限嚴格鎖定為 20%',
+        details:
+          '一般副本調整為基礎 4% 起跳、隨幸運值遞減曲線最高至 20%（魔界為 8%～20%），維持各階裝備稀有度與商店／背包交易價值。',
+      },
+      {
+        category: '功能',
+        title: '建立基礎（15 關）／中階（30 關）／進階（45 關）三階段挑戰與 45 關頂層重刷',
+        details:
+          '三大領域闖關改採三階段里程碑顯示：累計 15 關為「基礎挑戰」、30 關為「中階挑戰」、45 關為「進階挑戰」，完整通過 45 關後將穩定重複挑戰第 45 關；大廳與學習分析頁面同步顯示當前階段與精準百分比。',
+      },
+      {
+        category: '美術',
+        title: '個人小島首批 2.5D 等角家具精繪圖上線（冒險家小木屋、寵物暖暖窩）',
+        details:
+          '完成 Nano Banana 精繪小島家具 isl_house_wood 與 isl_pet_bed 去背與 AssetManifest 登錄（剩餘 10 件家具待額度重置後補齊），並於教師本機產出數學第 2 批 12 題立體體積／速率線段圖／統計圖表 SVG 看圖題。',
+      },
+    ],
+  },
+  {
     version: 'v1.10.2',
     date: '2026-12-30',
     headline: '補齊全數 6 隻寵物、6 隻坐騎與 3 款小島主題 Nano Banana 精繪圖，並強化錯題本附圖顯示',

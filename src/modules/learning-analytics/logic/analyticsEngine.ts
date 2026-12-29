@@ -3,12 +3,16 @@ import { EQUIPMENT_CATALOG } from '@data/catalogs/equipmentCatalog';
 import { PET_SPECIES } from '@data/catalogs/petCatalog';
 import { MOUNT_CATALOG } from '@data/catalogs/mountCatalog';
 import { computeIslandComfortScore } from '@modules/island';
+import { getChallengeStageInfo } from '@modules/battle/logic/battleEngine';
 
 export interface SubjectMasteryRow {
   subject: Subject;
   label: string;
   realmName: string;
   clearedFloors: number;
+  stageName: '基礎挑戰' | '中階挑戰' | '進階挑戰';
+  stageTarget: 15 | 30 | 45;
+  isMaxCleared: boolean;
   stars: number; // 1..5
   badges: number;
   pendingWrongCount: number;
@@ -40,19 +44,23 @@ export function computeSubjectMastery(progress: PlayerProgress): SubjectMasteryR
   ];
 
   return defs.map((d) => {
-    const clearedFloors = Math.max(0, (progress.floors?.[d.subject] ?? 1) - 1);
+    const rawCleared = Math.max(0, (progress.floors?.[d.subject] ?? 1) - 1);
+    const stage = getChallengeStageInfo(rawCleared);
     const pendingWrongCount = wrongList.filter((w) => w.subject === d.subject).length;
-    const masteryPct = Math.min(100, Math.round((clearedFloors / 15) * 100));
-    const stars = Math.min(5, Math.max(1, Math.ceil((clearedFloors + 1) / 3)));
+    const tierProgress = stage.displayCleared > 0 && stage.displayCleared % 15 === 0 ? 15 : (stage.displayCleared % 15) + 1;
+    const stars = Math.min(5, Math.max(1, Math.ceil(tierProgress / 3)));
     return {
       subject: d.subject,
       label: d.label,
       realmName: d.realmName,
-      clearedFloors,
+      clearedFloors: stage.displayCleared,
+      stageName: stage.stageName,
+      stageTarget: stage.stageTarget,
+      isMaxCleared: stage.isMaxCleared,
       stars,
       badges: progress.badges?.[d.subject] ?? 0,
       pendingWrongCount,
-      masteryPct,
+      masteryPct: stage.pct,
     };
   });
 }

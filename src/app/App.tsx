@@ -7,7 +7,7 @@ import { useAppStore } from '@core/store/useAppStore';
 import { appStore, TEACHER_PREVIEW_STORAGE_KEY } from '@core/store';
 import { AuthGate, IdentityConfirmModal } from '@modules/auth-account';
 import { AvatarPreview, AvatarStudio, EquipmentView } from '@modules/avatar';
-import { BattleView } from '@modules/battle';
+import { BattleView, getChallengeStageInfo, MAX_SUBJECT_FLOOR } from '@modules/battle';
 import {
   BackpackView,
   computeCombatStats,
@@ -748,9 +748,9 @@ export function App() {
             <div className="grid md:grid-cols-3 gap-5">
               {SUBJECT_CARDS.map((card) => {
                 const Icon = card.icon;
-                const currentFloor = progress.floors?.[card.id] ?? 1;
-                const clearedFloors = Math.min(DEMON_REALM_REQUIRED_CLEAR_FLOOR, Math.max(0, currentFloor - 1));
-                const progressPct = Math.round((clearedFloors / DEMON_REALM_REQUIRED_CLEAR_FLOOR) * 100);
+                const rawFloor = progress.floors?.[card.id] ?? 1;
+                const battleFloor = Math.min(MAX_SUBJECT_FLOOR, rawFloor);
+                const stage = getChallengeStageInfo(Math.max(0, rawFloor - 1));
                 return (
                   <button
                     key={card.id}
@@ -762,9 +762,9 @@ export function App() {
                       <div className="w-12 h-12 rounded-2xl bg-white/22 backdrop-blur border border-white/30 flex items-center justify-center shadow-inner">
                         <Icon className="w-6 h-6" />
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
                         <span className="font-display text-xs font-extrabold bg-amber-300 text-slate-900 px-3 py-1 rounded-full shadow-xs">
-                          第 {currentFloor} 層
+                          {stage.isMaxCleared ? `重刷第 ${MAX_SUBJECT_FLOOR} 層` : `第 ${battleFloor} 層`}
                         </span>
                         <span className="text-xs font-bold bg-black/15 border border-white/20 px-2.5 py-1 rounded-full">
                           徽章 {progress.badges[card.id]}
@@ -778,15 +778,15 @@ export function App() {
                     <div className="mt-4 w-full space-y-2.5">
                       <div>
                         <div className="flex justify-between text-[11px] font-bold text-white/90 mb-1">
-                          <span>魔界解鎖進度</span>
+                          <span>{stage.isMaxCleared ? '進階挑戰完勝（頂層重刷）' : `${stage.stageName}進度`}</span>
                           <span>
-                            {clearedFloors} / {DEMON_REALM_REQUIRED_CLEAR_FLOOR} 關
+                            {stage.displayCleared} / {stage.stageTarget} 關
                           </span>
                         </div>
                         <div className="h-2 rounded-full bg-black/20 overflow-hidden">
                           <div
                             className="h-full rounded-full bg-amber-300 transition-all duration-300"
-                            style={{ width: `${progressPct}%` }}
+                            style={{ width: `${stage.pct}%` }}
                           />
                         </div>
                       </div>

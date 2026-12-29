@@ -7,6 +7,47 @@ import type { BattleRewards, BattleState, MonsterProfile } from '../types';
 
 export const MIN_QUESTIONS_TO_CLEAR = 8;
 
+/** 三大領域最高挑戰關卡數（15 基礎 → 30 中階 → 45 進階，過關後重複刷第 45 關） */
+export const MAX_SUBJECT_FLOOR = 45;
+
+export interface ChallengeStageInfo {
+  stageName: '基礎挑戰' | '中階挑戰' | '進階挑戰';
+  stageTarget: 15 | 30 | 45;
+  displayCleared: number;
+  pct: number;
+  isMaxCleared: boolean;
+}
+
+export function getChallengeStageInfo(rawClearedFloors: number): ChallengeStageInfo {
+  const cleared = Math.max(0, rawClearedFloors);
+  if (cleared < 15) {
+    return {
+      stageName: '基礎挑戰',
+      stageTarget: 15,
+      displayCleared: cleared,
+      pct: Math.min(100, Math.round((cleared / 15) * 100)),
+      isMaxCleared: false,
+    };
+  }
+  if (cleared < 30) {
+    return {
+      stageName: '中階挑戰',
+      stageTarget: 30,
+      displayCleared: cleared,
+      pct: Math.min(100, Math.round((cleared / 30) * 100)),
+      isMaxCleared: false,
+    };
+  }
+  const capped = Math.min(MAX_SUBJECT_FLOOR, cleared);
+  return {
+    stageName: '進階挑戰',
+    stageTarget: 45,
+    displayCleared: capped,
+    pct: Math.min(100, Math.round((capped / MAX_SUBJECT_FLOOR) * 100)),
+    isMaxCleared: cleared >= MAX_SUBJECT_FLOOR,
+  };
+}
+
 const BASE_MONSTERS: Record<BattleMode, Omit<MonsterProfile, 'floor'>> = {
   mandarin: {
     id: 'mon-ink-golem',
@@ -87,7 +128,13 @@ export function createBattleState(
   progress: PlayerProgress,
   isReviewMode = false,
 ): BattleState {
-  const floor = isReviewMode ? 1 : Math.max(1, progress.floors?.[subject] ?? 1);
+  const rawFloor = Math.max(1, progress.floors?.[subject] ?? 1);
+  // 三大領域通過第 45 關後，自動重複刷第 45 關（進階挑戰頂層）
+  const floor = isReviewMode
+    ? 1
+    : subject === 'demon'
+      ? rawFloor
+      : Math.min(MAX_SUBJECT_FLOOR, rawFloor);
   const monster = getMonsterForSubject(subject, floor);
   const combatStats = computeCombatStats(progress);
   const minQuestionsRequired = isReviewMode
@@ -316,9 +363,11 @@ export function applyRewardsAndWrongBook(
   };
 
   const currentFloor = prev.floors?.[state.subject] ?? 1;
+  const maxStoredFloor = state.subject === 'demon' ? Infinity : MAX_SUBJECT_FLOOR + 1;
+  const nextFloorVal = rewards.floorAdvanced ? Math.min(maxStoredFloor, currentFloor + 1) : currentFloor;
   const nextFloors = {
     ...(prev.floors ?? { mandarin: 1, math: 1, social: 1, demon: 1 }),
-    [state.subject]: rewards.floorAdvanced ? currentFloor + 1 : currentFloor,
+    [state.subject]: nextFloorVal,
   };
 
   const nextBadges =

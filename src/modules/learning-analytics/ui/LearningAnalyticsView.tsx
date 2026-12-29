@@ -152,7 +152,20 @@ export function LearningAnalyticsView({ progress, onBack }: LearningAnalyticsVie
             <div key={row.subject} className="clay-card p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-xs font-bold text-slate-500">{row.realmName}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-slate-500">{row.realmName}</span>
+                    <span
+                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                        row.stageTarget === 45
+                          ? 'bg-purple-100 text-purple-700'
+                          : row.stageTarget === 30
+                            ? 'bg-sky-100 text-sky-700'
+                            : 'bg-emerald-100 text-emerald-700'
+                      }`}
+                    >
+                      {row.isMaxCleared ? '進階完勝・重刷45關' : row.stageName}
+                    </span>
+                  </div>
                   <h4 className="font-display text-lg font-extrabold text-slate-900">{row.label}領域</h4>
                 </div>
                 <div className="flex items-center gap-0.5 text-amber-400">
@@ -167,7 +180,9 @@ export function LearningAnalyticsView({ progress, onBack }: LearningAnalyticsVie
 
               <div>
                 <div className="flex justify-between text-xs font-bold text-slate-600 mb-1">
-                  <span>已通關 {row.clearedFloors} / 15 關</span>
+                  <span>
+                    {row.stageName}：已通關 {row.clearedFloors} / {row.stageTarget} 關
+                  </span>
                   <span>{row.masteryPct}%</span>
                 </div>
                 <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">

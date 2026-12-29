@@ -109,8 +109,8 @@ export function computeCombatStats(progress: PlayerProgress): CombatStats {
   const maxHp = baseHp + mods.reduce((sum, m) => sum + m.hp, 0);
 
   const combatPower = Math.round(attack * 3.5 + defense * 2.5 + luck * 2 + maxHp * 0.5);
-  // 採遞減曲線避免後期幸運疊高後場場掉裝：基礎 8%，上限 35%
-  const dropChancePct = Math.min(35, Math.round(8 + (luck * 28) / (luck + 45)));
+  // 掉寶率重新設計：基礎 4% 起跳，隨幸運值遞減曲線成長，硬上限嚴格鎖定 20%
+  const dropChancePct = Math.min(20, Math.round(4 + (luck * 16) / (luck + 60)));
 
   return { maxHp, attack, defense, luck, combatPower, dropChancePct };
 }
@@ -253,9 +253,9 @@ export function equipGearItem(
 }
 
 /**
- * 戰鬥勝利掉寶計算（遞減平衡曲線）：
- * - 一般三科副本：基礎 8% + 幸運軟上限加成（最高 35%），維持裝備稀缺與商店消費樂趣。
- * - 魔界副本：中機率（基礎 28% + 幸運軟上限加成，最高 48%）掉落「神話」或「永恆」裝備。
+ * 戰鬥勝利掉寶計算（嚴格上限 20%）：
+ * - 一般三科副本：基礎 4% + 幸運遞減加成，最高 20%。
+ * - 魔界副本：基礎 8% + 幸運遞減加成，最高 20%（且保證只出「神話」或「永恆」裝備）。
  */
 export function rollBattleLoot(
   params: LootRollParams,
@@ -264,8 +264,8 @@ export function rollBattleLoot(
   const { luck, floor, isDemonRealm, heroClass, ownedIds } = params;
 
   const dropChance = isDemonRealm
-    ? Math.min(0.48, 0.28 + (luck * 0.22) / (luck + 50))
-    : Math.min(0.35, 0.08 + (luck * 0.28) / (luck + 45));
+    ? Math.min(0.2, 0.08 + (luck * 0.12) / (luck + 50))
+    : Math.min(0.2, 0.04 + (luck * 0.16) / (luck + 60));
 
   if (rng() > dropChance) {
     return { dropped: false };
