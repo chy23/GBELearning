@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Question, Subject, WrongBookEntry } from '@core/types';
+import { repository } from '@core/repository';
 import { MathRichText } from '@core/zhuyin/MathRichText';
-import { SEED_QUESTIONS } from '@data/questions/sampleQuestions';
 import { getQuestionTypeLabel, getSubjectLabel } from '../logic/questionSelector';
 import { BookMarked, Swords, CheckCircle2, ArrowLeft, AlertCircle } from 'lucide-react';
 
@@ -13,8 +13,23 @@ interface WrongBookViewProps {
 
 export function WrongBookView({ wrongBook, onStartReviewBattle, onBack }: WrongBookViewProps) {
   const [filter, setFilter] = useState<'all' | Subject>('all');
+  const [cloudQuestions, setCloudQuestions] = useState<Question[]>([]);
 
-  const questionMap = new Map<string, Question>(SEED_QUESTIONS.map((q) => [q.id, q]));
+  useEffect(() => {
+    let active = true;
+    void Promise.all([
+      repository.fetchQuestions('mandarin'),
+      repository.fetchQuestions('math'),
+      repository.fetchQuestions('social'),
+    ]).then(([m, ma, s]) => {
+      if (active) setCloudQuestions([...m, ...ma, ...s]);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const questionMap = new Map<string, Question>(cloudQuestions.map((q) => [q.id, q]));
   const entries = Object.values(wrongBook)
     .filter((entry) => filter === 'all' || entry.subject === filter)
     .sort((a, b) => b.wrongCount - a.wrongCount);

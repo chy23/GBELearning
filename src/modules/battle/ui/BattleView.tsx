@@ -164,11 +164,14 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
   if (!battle) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-16 text-center space-y-4">
-        <p className="text-lg font-bold text-slate-700">目前沒有可挑戰的題目！</p>
+        <p className="text-lg font-extrabold text-slate-800">目前 Google 試算表尚未匯入此領域題庫！</p>
+        <p className="text-xs text-slate-500">
+          請老師登入教師管理後台 →「試算表題庫」上傳本機 CSV／JSON 題庫檔匯入試算表後，即可立即開始挑戰。
+        </p>
         <button
           type="button"
           onClick={onExit}
-          className="px-5 py-2.5 rounded-xl bg-sky-500 text-white font-bold"
+          className="clay-btn px-5 py-2.5 rounded-xl bg-blue-600 border-blue-800 text-white font-bold"
         >
           返回大廳
         </button>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { Question } from '@core/types';
 import { createDefaultProgress } from '@core/types';
-import { MATH_QUESTIONS } from '@data/questions/mathQuestions';
 import {
   acknowledgeExplanation,
   applyRewardsAndWrongBook,
@@ -10,6 +10,20 @@ import {
   MIN_QUESTIONS_TO_CLEAR,
   submitBattleAnswer,
 } from './battleEngine';
+
+function makeTestDeck(count: number): Question[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: `TEST-M-${i + 1}`,
+    subject: 'math',
+    unit: '單元測試',
+    type: 'short_answer',
+    stem: `${i + 2} + ${i + 3} = ?`,
+    options: [],
+    answer: String(i * 2 + 5),
+    explanation: `${i + 2} + ${i + 3} = ${i * 2 + 5}`,
+    difficulty: 1,
+  }));
+}
 
 describe('battle/logic/battleEngine', () => {
   it('increases monster HP progressively on each floor', () => {
@@ -34,18 +48,17 @@ describe('battle/logic/battleEngine', () => {
 
   it('requires BOTH monster defeated AND at least 8 questions answered to win', () => {
     const progress = createDefaultProgress('stu-1');
-    progress.level = 20; // high attack so monster dies well before 8 questions
-    const deck = MATH_QUESTIONS.slice(0, 12);
+    progress.level = 20;
+    const deck = makeTestDeck(12);
     let state = createBattleState('math', deck, progress);
 
     for (let i = 0; i < 7; i++) {
       state = submitBattleAnswer(state, 'stu-1', deck[state.currentIndex].answer, 3);
-      expect(state.status).toBe('answering'); // monster HP is 0, but < 8 questions answered
+      expect(state.status).toBe('answering');
     }
     expect(state.monsterHp).toBe(0);
     expect(state.answeredCount).toBe(7);
 
-    // 8th question completes the victory condition
     state = submitBattleAnswer(state, 'stu-1', deck[state.currentIndex].answer, 3);
     expect(state.answeredCount).toBe(MIN_QUESTIONS_TO_CLEAR);
     expect(state.status).toBe('victory');
@@ -58,7 +71,7 @@ describe('battle/logic/battleEngine', () => {
 
   it('defeats player only when hero HP reaches 0 after reading explanation', () => {
     const progress = createDefaultProgress('stu-1');
-    const deck = MATH_QUESTIONS.slice(0, 12);
+    const deck = makeTestDeck(12);
     let state = createBattleState('math', deck, progress);
 
     let guard = 0;
@@ -74,12 +87,12 @@ describe('battle/logic/battleEngine', () => {
 
   it('grants 2x rewards in review mode and clears mastered wrong questions', () => {
     const progress = createDefaultProgress('stu-1');
-    const deck = [MATH_QUESTIONS[0]];
+    const deck = makeTestDeck(1);
     progress.wrongBook[deck[0].id] = {
       questionId: deck[0].id,
       subject: 'math',
       wrongCount: 2,
-      lastSelected: '✕',
+      lastSelected: '0',
       lastWrongAt: new Date().toISOString(),
     };
 

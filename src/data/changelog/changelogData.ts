@@ -88,6 +88,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.9.2',
+    date: '2026-12-29',
+    headline: '公開專案全面移除題庫，100% 綁定教師私人 Google 試算表',
+    items: [
+      {
+        category: '優化',
+        title: '題庫全面改為專屬綁定教師私人 Google 試算表（公開網站零內建題庫）',
+        details:
+          '徹底移除公開 GitHub 專案與前端打包中的所有課本／考卷題庫檔案；戰鬥與弱點解析 100% 即時讀取教師私人 Google 試算表，教師後台支援一鍵上傳本機全三科 JSON 題庫包或單科 CSV 寫入試算表。',
+      },
+    ],
+  },
+  {
     version: 'v1.9.1',
     date: '2026-12-29',
     headline: '數學題目全面支援「上下分子分母」標準分數排版',
