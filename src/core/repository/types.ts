@@ -51,6 +51,14 @@ export interface StudentSnapshotResult {
   error?: string;
 }
 
+export interface ClassTruthTreeStatus {
+  activeGuardians: number;
+  totalFloorsCleared: number;
+  targetClassFloors: number;
+  percent: number;
+  stageLabel: string;
+}
+
 export interface IRepository {
   readonly mode: 'google_sheets' | 'local_mock';
   login(credentials: AuthCredentials): Promise<AuthResult>;
@@ -71,5 +79,6 @@ export interface IRepository {
   ): Promise<{ ok: boolean; importedCount: number; error?: string }>;
   getAppSettings(token: string): Promise<Record<string, string>>;
   saveAppSettings(settings: Record<string, string>, token: string): Promise<{ ok: boolean; error?: string }>;
+  fetchClassTruthTree(token: string): Promise<ClassTruthTreeStatus | null>;
   flushPendingQueue(): Promise<void>;
 }

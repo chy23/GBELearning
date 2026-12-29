@@ -220,6 +220,30 @@ export class LocalMockRepository implements IRepository {
     return { ok: true };
   }
 
+  async fetchClassTruthTree() {
+    const users = readJson<StoredMockUser[]>(USERS_KEY, []).filter((u) => u.role === 'student');
+    let totalFloorsCleared = 0;
+    for (const u of users) {
+      const p = readJson<PlayerProgress | null>(PROGRESS_PREFIX + u.userId, null);
+      if (!p) continue;
+      totalFloorsCleared +=
+        Math.max(0, (p.floors?.mandarin ?? 1) - 1) +
+        Math.max(0, (p.floors?.math ?? 1) - 1) +
+        Math.max(0, (p.floors?.social ?? 1) - 1) +
+        Math.max(0, (p.floors?.demon ?? 1) - 1);
+    }
+    const activeGuardians = Math.max(1, users.length);
+    const targetClassFloors = Math.max(45, activeGuardians * 15);
+    const percent = Math.min(100, Math.round((totalFloorsCleared / targetClassFloors) * 100));
+    return {
+      activeGuardians,
+      totalFloorsCleared,
+      targetClassFloors,
+      percent,
+      stageLabel: percent >= 100 ? '終章：黎明新生' : percent >= 30 ? '中盤：知識之樹枝葉綻放' : '序章：啟程之森嫩芽初現',
+    };
+  }
+
   async flushPendingQueue(): Promise<void> {
     // Local mode saves immediately.
   }

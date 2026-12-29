@@ -185,6 +185,8 @@ function handlePost(body) {
       return jsonResponse_(handleGetAppSettings_(body));
     case 'saveAppSettings':
       return jsonResponse_(handleSaveAppSettings_(body));
+    case 'fetchClassTruthTree':
+      return jsonResponse_(handleFetchClassTruthTree_(body));
     default:
       return jsonResponse_({ ok: false, error: '未知的 API 指令：' + action });
   }
@@ -792,6 +794,66 @@ function safeParseJson_(value, fallback) {
   } catch (e) {
     return fallback;
   }
+}
+
+/**
+ * 全班「點亮真理之樹」共同進度彙整 API（任一登入學生／教師皆可讀取，不含個資）
+ * 依 user_id 取最高進度列，加總全班守望者已淨化關卡數與點亮階段。
+ */
+function handleFetchClassTruthTree_(body) {
+  const session = verifyToken_(body.token);
+  if (!session) {
+    return { ok: false, error: '登入憑證無效' };
+  }
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = getSheet_(ss, SHEET_DEFS.PROGRESS);
+  const rows = sheet.getDataRange().getValues();
+
+  const bestByUser = {};
+  for (let i = 1; i < rows.length; i++) {
+    const uid = String(rows[i][0] || '').trim();
+    if (!uid || uid.indexOf('teacher') === 0) continue;
+    const floors = safeParseJson_(rows[i][15], { mandarin: 1, math: 1, social: 1, demon: 1 });
+    const cleared =
+      Math.max(0, Number(floors.mandarin || 1) - 1) +
+      Math.max(0, Number(floors.math || 1) - 1) +
+      Math.max(0, Number(floors.social || 1) - 1) +
+      Math.max(0, Number(floors.demon || 1) - 1);
+    const level = Number(rows[i][2] || 1);
+    const prev = bestByUser[uid];
+    if (!prev || cleared > prev.cleared || (cleared === prev.cleared && level > prev.level)) {
+      bestByUser[uid] = { cleared: cleared, level: level };
+    }
+  }
+
+  const userIds = Object.keys(bestByUser);
+  const activeGuardians = userIds.length;
+  let totalFloorsCleared = 0;
+  for (let j = 0; j < userIds.length; j++) {
+    totalFloorsCleared += bestByUser[userIds[j]].cleared;
+  }
+
+  const targetClassFloors = Math.max(45, activeGuardians * 15);
+  const percent = Math.min(100, Math.round((totalFloorsCleared / targetClassFloors) * 100));
+  const stageLabel =
+    percent >= 100
+      ? '終章：黎明新生・啟蒙石碑閃耀'
+      : percent >= 65
+        ? '高潮：迷霧之塔共鳴覺醒'
+        : percent >= 30
+          ? '中盤：知識之樹枝葉綻放'
+          : '序章：啟程之森嫩芽初現';
+
+  return {
+    ok: true,
+    truthTree: {
+      activeGuardians: activeGuardians,
+      totalFloorsCleared: totalFloorsCleared,
+      targetClassFloors: targetClassFloors,
+      percent: percent,
+      stageLabel: stageLabel,
+    },
+  };
 }
 
 function jsonResponse_(obj) {

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { migrateProgress } from '@core/types';
 import type { BattleMode, PlayerProgress, UserProfile } from '@core/types';
+import { repository } from '@core/repository';
+import type { ClassTruthTreeStatus } from '@core/repository';
 import { useAppStore } from '@core/store/useAppStore';
 import { appStore, TEACHER_PREVIEW_STORAGE_KEY } from '@core/store';
 import { AuthGate, IdentityConfirmModal } from '@modules/auth-account';
@@ -15,6 +17,8 @@ import {
 import { HERO_CLASSES } from '@data/catalogs/equipmentCatalog';
 import { getActivePet, PetPreview, PetStudioView } from '@modules/pet';
 import { getEquippedMount, MountPreview, MountStableView } from '@modules/mount';
+import { IslandHomeView } from '@modules/island';
+import { getDailyPatrolQuests, LearningAnalyticsView } from '@modules/learning-analytics';
 import {
   computeTruthTreeProgress,
   CONTINENT_LORE_CARDS,
@@ -57,6 +61,8 @@ import {
   Music,
   Home,
   History,
+  Palmtree,
+  BarChart3,
 } from 'lucide-react';
 
 type ActiveScreen =
@@ -66,7 +72,9 @@ type ActiveScreen =
   | { view: 'avatar_studio' }
   | { view: 'shop' }
   | { view: 'pets' }
-  | { view: 'mounts' };
+  | { view: 'mounts' }
+  | { view: 'island' }
+  | { view: 'analytics' };
 
 const SUBJECT_CARDS = [
   {
@@ -104,6 +112,18 @@ export function App() {
   const [showLoreArchive, setShowLoreArchive] = useState(false);
   const [showChangelog, setShowChangelog] = useState(false);
   const [lobbyLeafy, setLobbyLeafy] = useState<LeafyDialogueLine>(() => getNpcLine('first_meet'));
+  const [classTree, setClassTree] = useState<ClassTruthTreeStatus | null>(null);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    void repository.fetchClassTruthTree(token).then((status) => {
+      if (active && status) setClassTree(status);
+    });
+    return () => {
+      active = false;
+    };
+  }, [token, progress?.updatedAt]);
 
   useEffect(() => {
     if (!user) return;
@@ -151,6 +171,7 @@ export function App() {
   const truthTree = computeTruthTreeProgress(progress);
   const currentChapterObj = STORY_CHAPTERS[getCurrentStoryChapter(progress) - 1] ?? STORY_CHAPTERS[0];
   const unlockedLoreCount = CONTINENT_LORE_CARDS.filter((c) => c.isUnlocked(progress)).length;
+  const claimablePatrolCount = getDailyPatrolQuests(progress).filter((q) => q.completed && !q.claimed).length;
 
   return (
     <div className={`min-h-screen student-bg ${screen.view !== 'battle' ? 'pb-24 lg:pb-0' : ''}`}>
@@ -285,6 +306,33 @@ export function App() {
                 type="button"
                 onClick={() => {
                   soundVfx.playClick();
+                  setScreen({ view: 'island' });
+                }}
+                className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-500 border-teal-700 text-white text-xs font-extrabold"
+              >
+                <Palmtree className="w-3.5 h-3.5" /> 小島
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundVfx.playClick();
+                  setScreen({ view: 'analytics' });
+                }}
+                className="clay-btn relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500 border-indigo-700 text-white text-xs font-extrabold"
+              >
+                <BarChart3 className="w-3.5 h-3.5" /> 巡邏任務
+                {claimablePatrolCount > 0 && (
+                  <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-amber-300 text-slate-900 text-[10px] font-extrabold">
+                    {claimablePatrolCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundVfx.playClick();
                   setScreen({ view: 'wrong_book' });
                 }}
                 className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500 border-rose-700 text-white text-xs font-extrabold"
@@ -385,6 +433,14 @@ export function App() {
 
       {screen.view === 'mounts' && (
         <MountStableView progress={progress} onBack={() => setScreen({ view: 'lobby' })} />
+      )}
+
+      {screen.view === 'island' && (
+        <IslandHomeView progress={progress} onBack={() => setScreen({ view: 'lobby' })} />
+      )}
+
+      {screen.view === 'analytics' && (
+        <LearningAnalyticsView progress={progress} onBack={() => setScreen({ view: 'lobby' })} />
       )}
 
       {screen.view === 'lobby' && (
@@ -499,29 +555,49 @@ export function App() {
             <div className="clay-card p-4 flex flex-col justify-between gap-3">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-extrabold">
-                  <span className="text-emerald-700">真理之樹・淨化光能</span>
-                  <span className="font-display text-blue-700">{truthTree.percent}%</span>
+                  <span className="text-emerald-700">
+                    {classTree
+                      ? `全班真理之樹（${classTree.activeGuardians} 位守望者）`
+                      : '真理之樹・淨化光能'}
+                  </span>
+                  <span className="font-display text-blue-700">
+                    {classTree ? classTree.percent : truthTree.percent}%
+                  </span>
                 </div>
                 <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-blue-500 transition-all duration-500"
-                    style={{ width: `${truthTree.percent}%` }}
+                    style={{ width: `${classTree ? classTree.percent : truthTree.percent}%` }}
                   />
                 </div>
                 <p className="text-[11px] font-bold text-slate-600">
-                  目前章節：{currentChapterObj.name}（{truthTree.clearedTotal}/{truthTree.targetTotal} 關）
+                  {classTree
+                    ? `全班合力淨化 ${classTree.totalFloorsCleared}/${classTree.targetClassFloors} 關（你貢獻了 ${truthTree.clearedTotal} 關）`
+                    : `目前章節：${currentChapterObj.name}（${truthTree.clearedTotal}/${truthTree.targetTotal} 關）`}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  soundVfx.playClick();
-                  setShowLoreArchive(true);
-                }}
-                className="clay-btn w-full py-2 rounded-xl bg-emerald-500 border-emerald-700 text-white text-xs font-extrabold"
-              >
-                翻閱大陸傳說檔案 ({unlockedLoreCount}/{CONTINENT_LORE_CARDS.length})
-              </button>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setShowLoreArchive(true);
+                  }}
+                  className="clay-btn py-2 rounded-xl bg-emerald-500 border-emerald-700 text-white text-[11px] font-extrabold"
+                >
+                  傳說檔案 ({unlockedLoreCount}/{CONTINENT_LORE_CARDS.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setScreen({ view: 'analytics' });
+                  }}
+                  className="clay-btn py-2 rounded-xl bg-indigo-500 border-indigo-700 text-white text-[11px] font-extrabold"
+                >
+                  巡邏任務{claimablePatrolCount > 0 ? ` (${claimablePatrolCount})` : ''}
+                </button>
+              </div>
             </div>
           </section>
 
@@ -705,14 +781,15 @@ export function App() {
           aria-label="行動裝置主導覽"
           className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t-2 border-blue-100 shadow-[0_-6px_20px_rgba(15,23,42,0.08)] safe-bottom-nav print:hidden"
         >
-          <div className="max-w-xl mx-auto grid grid-cols-6 gap-0.5 px-1.5 pt-1.5">
+          <div className="max-w-xl mx-auto grid grid-cols-7 gap-0.5 px-1 pt-1.5">
             {[
               { id: 'lobby' as const, label: '大廳', icon: Home, badge: 0 },
               { id: 'shop' as const, label: '商店', icon: ShoppingBag, badge: 0 },
               { id: 'avatar_studio' as const, label: '換裝', icon: Palette, badge: 0 },
               { id: 'pets' as const, label: '寵物', icon: PawPrint, badge: 0 },
               { id: 'mounts' as const, label: '坐騎', icon: Compass, badge: 0 },
-              { id: 'wrong_book' as const, label: '弱點', icon: BookMarked, badge: wrongCount },
+              { id: 'island' as const, label: '小島', icon: Palmtree, badge: 0 },
+              { id: 'analytics' as const, label: '巡邏', icon: BarChart3, badge: claimablePatrolCount },
             ].map((item) => {
               const Icon = item.icon;
               const active = screen.view === item.id;

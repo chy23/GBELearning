@@ -9,6 +9,7 @@ import {
 import type { GearItem, ItemRarity } from '@data/catalogs/equipmentCatalog';
 import { getActivePetBonus } from '@modules/pet/logic/petEngine';
 import { getEquippedMountBonus } from '@modules/mount/logic/mountEngine';
+import { getIslandBonus } from '@modules/island/logic/islandEngine';
 
 export const DEMON_REALM_REQUIRED_CLEAR_FLOOR = 15;
 
@@ -96,6 +97,10 @@ export function computeCombatStats(progress: PlayerProgress): CombatStats {
   const mountBonus = getEquippedMountBonus(progress);
   if (mountBonus.atk || mountBonus.def || mountBonus.luck || mountBonus.hp) {
     mods.push({ source: 'equipped_mount', ...mountBonus });
+  }
+  const islandBonus = getIslandBonus(progress);
+  if (islandBonus.luckBonus || islandBonus.hpBonus) {
+    mods.push({ source: 'personal_island', atk: 0, def: 0, luck: islandBonus.luckBonus, hp: islandBonus.hpBonus });
   }
 
   const attack = baseAtk + mods.reduce((sum, m) => sum + m.atk, 0);

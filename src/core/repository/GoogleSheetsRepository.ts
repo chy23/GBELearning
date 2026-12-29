@@ -6,6 +6,7 @@ import type {
   AuthResult,
   BatchCreateResult,
   ClassSummaryRow,
+  ClassTruthTreeStatus,
   IRepository,
   RegisterPayload,
   StudentCreateInput,
@@ -212,6 +213,15 @@ export class GoogleSheetsRepository implements IRepository {
       return await this.post<{ ok: boolean; error?: string }>('saveAppSettings', { settings, token });
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async fetchClassTruthTree(token: string): Promise<ClassTruthTreeStatus | null> {
+    try {
+      const res = await this.post<{ ok: boolean; truthTree?: ClassTruthTreeStatus }>('fetchClassTruthTree', { token });
+      return res.ok && res.truthTree ? res.truthTree : null;
+    } catch {
+      return null;
     }
   }
 

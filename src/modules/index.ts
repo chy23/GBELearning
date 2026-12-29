@@ -27,8 +27,8 @@ export const MODULE_REGISTRY: ModuleDescriptor[] = [
   { id: 'pet', name: '寵物養成與換裝', phase: 1, description: '寵物領養、餵食升級、寵物專屬服裝配件與助戰屬性加成' },
   { id: 'mount', name: '坐騎收集系統', phase: 1, description: '坐騎解鎖、召喚騎乘展示與戰力／掉寶幸運加成' },
   { id: 'economy-shop', name: '商店與背包', phase: 1, description: '金幣與三領域徽章交易、道具與裝扮管理' },
-  { id: 'island', name: '個人小島家園', phase: 3, description: 'Phaser 2D 網格家園編輯器，自由擺放道具與家具' },
-  { id: 'learning-analytics', name: '學習歷程與成就', phase: 1, description: '各領域熟練度、錯題複習與每日學習任務' },
+  { id: 'island', name: '個人小島家園', phase: 1, description: '8×5 互動網格家園編輯器，購買並自由擺放家具提升舒適度與幸運' },
+  { id: 'learning-analytics', name: '學習歷程與每日巡邏', phase: 1, description: '三科熟練度星等、守護者每日巡邏任務領獎與圖鑑收集度' },
   { id: 'teacher-admin', name: '老師管理後台', phase: 1, description: '全班 25 人進度總覽、高頻錯題統計與題庫管理', teacherOnly: true },
   { id: 'sound-vfx', name: '音效與打擊手感', phase: 1, description: '答對特效與音效控制（支援教室一鍵靜音）' },
 ];

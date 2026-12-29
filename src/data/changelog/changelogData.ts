@@ -88,6 +88,31 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.9.0',
+    date: '2026-12-29',
+    headline: '個人小島家園、學生學習分析＆守護者每日巡邏、全班點亮真理之樹連線',
+    items: [
+      {
+        category: '功能',
+        title: '「個人小島家園」8×5 互動網格編輯器上線',
+        details:
+          '開放 3 座小島主題風景（isl_bg_meadow/beach/sky）與 12 件家具奇觀（isl_house_wood～isl_lighthouse）購買、擺放、旋轉與收回，舒適度每 20 點加乘主角 +1 幸運與 +6 最大血量並自動同步試算表。',
+      },
+      {
+        category: '功能',
+        title: '新增「學習分析＆守護者每日巡邏任務」專區',
+        details:
+          '提供國／數／社三科熟練度星等、弱點待解析統計、裝備／寵物／坐騎／小島圖鑑收集度，以及 4 項每日自動重置的守護者巡邏任務可領取星光碎片與智慧共鳴。',
+      },
+      {
+        category: '功能',
+        title: '全班「點亮真理之樹」共同進度連線啟動',
+        details:
+          '於 gas/core.js 新增 fetchClassTruthTree 班級共賞唯讀彙整 API（免重部署 GAS），大廳即時顯示全班守望者累積淨化關卡數與個人貢獻度。',
+      },
+    ],
+  },
+  {
     version: 'v1.8.3',
     date: '2026-12-29',
     headline: '更新紀錄頂部新增 AI 工具、Skills 與專案參考資訊區塊',
