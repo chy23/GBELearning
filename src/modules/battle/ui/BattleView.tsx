@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PlayerProgress, Question, Subject, UserProfile } from '@core/types';
+import type { BattleMode, PlayerProgress, Question, UserProfile } from '@core/types';
 import { repository } from '@core/repository';
 import { appStore } from '@core/store';
 import { eventBus } from '@core/event-bus';
@@ -32,12 +32,16 @@ import {
 } from 'lucide-react';
 
 interface BattleViewProps {
-  subject: Subject;
+  subject: BattleMode;
   isReviewMode: boolean;
   user: UserProfile;
   token: string;
   progress: PlayerProgress;
   onExit: () => void;
+}
+
+function getModeLabel(mode: BattleMode): string {
+  return mode === 'demon' ? '魔界（全科混戰）' : getSubjectLabel(mode);
 }
 
 export function BattleView({ subject, isReviewMode, user, token, progress, onExit }: BattleViewProps) {
@@ -54,7 +58,17 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
     let active = true;
     async function init() {
       setLoading(true);
-      const allQuestions: Question[] = await loadSubjectQuestions(subject);
+      let allQuestions: Question[];
+      if (subject === 'demon') {
+        const [m, ma, s] = await Promise.all([
+          loadSubjectQuestions('mandarin'),
+          loadSubjectQuestions('math'),
+          loadSubjectQuestions('social'),
+        ]);
+        allQuestions = [...m, ...ma, ...s];
+      } else {
+        allQuestions = await loadSubjectQuestions(subject);
+      }
       const deck = buildBattleDeck(allQuestions, {
         count: 24,
         wrongBookOnly: isReviewMode,
@@ -88,7 +102,7 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
 
     const todayKey = `${new Date().toISOString().slice(0, 10)}_${subject}`;
     const todayCount = progress.dailyBattleCounts[todayKey] ?? 0;
-    const rewards = calculateBattleRewards(battle, todayCount, progress.inventoryIds);
+    const rewards = calculateBattleRewards(battle, todayCount, progress.inventoryIds, progress.heroClass);
     setSavedRewards(rewards);
 
     void appStore.updateProgress(
@@ -101,20 +115,20 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
 
     if (battle.status === 'victory') {
       eventBus.emit('battle:won', {
-        subject,
+        subject: subject === 'demon' ? 'mandarin' : subject,
         coinsEarned: rewards.coinsEarned,
         expEarned: rewards.expEarned,
         badgeEarned: rewards.badgeEarned,
       });
     } else {
-      eventBus.emit('battle:lost', { subject });
+      eventBus.emit('battle:lost', { subject: subject === 'demon' ? 'mandarin' : subject });
     }
   }, [battle, progress.dailyBattleCounts, subject, token]);
 
   if (loading) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-16 text-center text-slate-500 font-semibold">
-        正在準備{getSubjectLabel(subject)}挑戰關卡…
+        正在準備{getModeLabel(subject)}挑戰關卡…
       </div>
     );
   }
@@ -179,7 +193,7 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
 
         <div className="flex flex-wrap items-center gap-2">
           <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-slate-800 text-white">
-            {getSubjectLabel(subject)}・第 {battle.floor} 層
+            {getModeLabel(subject)}・第 {battle.floor} 層
           </span>
           <span
             className={`px-3 py-1 rounded-full text-xs font-extrabold ${
@@ -260,6 +274,11 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
         <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
+              {subject === 'demon' && (
+                <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-purple-100 text-purple-800">
+                  {getSubjectLabel(currentQuestion.subject)}
+                </span>
+              )}
               <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-sky-100 text-sky-700">
                 {getQuestionTypeLabel(currentQuestion.type)}
               </span>

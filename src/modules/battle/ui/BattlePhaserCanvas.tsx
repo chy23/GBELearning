@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
-import type { AvatarConfig, EquipmentSlots, Subject } from '@core/types';
+import type { AvatarConfig, BattleMode, EquipmentSlots } from '@core/types';
 import type { BattleVisualCue, MonsterProfile } from '../types';
 import { BattleScene } from './BattleScene';
 
 interface BattlePhaserCanvasProps {
-  subject: Subject;
+  subject: BattleMode;
   avatar: AvatarConfig;
   equipment: EquipmentSlots;
   monster: MonsterProfile;

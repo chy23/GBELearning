@@ -1,18 +1,18 @@
 import Phaser from 'phaser';
-import type { AvatarConfig, EquipmentSlots, Subject } from '@core/types';
+import type { AvatarConfig, BattleMode, EquipmentSlots } from '@core/types';
 import { buildAvatarDataUrl } from '@modules/avatar';
 import type { BattleVisualCue, MonsterProfile } from '../types';
 import { buildMonsterDataUrl } from './MonsterSvg';
 
 export interface BattleSceneInitData {
-  subject: Subject;
+  subject: BattleMode;
   avatar: AvatarConfig;
   equipment: EquipmentSlots;
   monster: MonsterProfile;
 }
 
 const ARENA_THEMES: Record<
-  Subject,
+  BattleMode,
   { skyTop: number; skyBottom: number; hillFar: number; hillNear: number; magicColor: number; spellColor: number }
 > = {
   mandarin: {
@@ -38,6 +38,14 @@ const ARENA_THEMES: Record<
     hillNear: 0x042f2e,
     magicColor: 0x6ee7b7,
     spellColor: 0x34d399,
+  },
+  demon: {
+    skyTop: 0x090418,
+    skyBottom: 0x581c87,
+    hillFar: 0x450a0a,
+    hillNear: 0x1c061f,
+    magicColor: 0xf59e0b,
+    spellColor: 0xef4444,
   },
 };
 

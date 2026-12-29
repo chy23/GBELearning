@@ -3,48 +3,70 @@ import { createDefaultProgress } from '@core/types';
 import {
   computeCombatStats,
   equipGearItem,
+  exchangeGearWithBadges,
+  isDemonRealmUnlocked,
   purchaseGearItem,
   rollBattleLoot,
+  switchHeroClass,
 } from './statsCalculator';
 
-describe('economy-shop/logic/statsCalculator', () => {
-  it('computes base + starter gear stats and restores stats accurately when swapping gear', () => {
+describe('economy-shop/logic/statsCalculator (4 classes × 7 tiers × Demon Realm)', () => {
+  it('applies class bonuses and restores stats accurately when swapping gear', () => {
     const progress = createDefaultProgress('stu-1');
     const starterStats = computeCombatStats(progress);
 
-    // Give coins and buy hero_sword
     progress.coins = 1000;
-    const bought = purchaseGearItem(progress, 'hero_sword');
+    const bought = purchaseGearItem(progress, 'sw_rare_frost');
     expect(bought.ok).toBe(true);
-    const equipped = equipGearItem(bought.nextProgress!, 'hero_sword');
+    const equipped = equipGearItem(bought.nextProgress!, 'sw_rare_frost');
     expect(equipped.ok).toBe(true);
+    expect(computeCombatStats(equipped.nextProgress!).attack).toBeGreaterThan(starterStats.attack);
 
-    const upgradedStats = computeCombatStats(equipped.nextProgress!);
-    expect(upgradedStats.attack).toBeGreaterThan(starterStats.attack);
-    expect(upgradedStats.combatPower).toBeGreaterThan(starterStats.combatPower);
-    expect(upgradedStats.luck).toBeGreaterThan(starterStats.luck);
-
-    // Swap back to starter_wand and assert exact restoration
-    const reverted = equipGearItem(equipped.nextProgress!, 'starter_wand');
-    expect(reverted.ok).toBe(true);
+    const reverted = equipGearItem(equipped.nextProgress!, 'sw_common_blade');
     expect(computeCombatStats(reverted.nextProgress!)).toEqual(starterStats);
   });
 
-  it('prevents equipping unowned gear', () => {
+  it('enforces 7-tier acquisition rules (coins vs badges vs drop-only)', () => {
     const progress = createDefaultProgress('stu-1');
-    const res = equipGearItem(progress, 'hero_sword');
-    expect(res.ok).toBe(false);
+    progress.coins = 9999;
+    progress.badges = { mandarin: 10, math: 10, social: 10 };
+
+    // Epic & Legendary cannot be bought with coins, but CAN be exchanged with badges
+    expect(purchaseGearItem(progress, 'sw_epic_valiant').ok).toBe(false);
+    expect(exchangeGearWithBadges(progress, 'sw_epic_valiant').ok).toBe(true);
+    expect(purchaseGearItem(progress, 'sw_legendary_excalibur').ok).toBe(false);
+    expect(exchangeGearWithBadges(progress, 'sw_legendary_excalibur').ok).toBe(true);
+
+    // Mythic & Eternal cannot be bought OR exchanged
+    expect(purchaseGearItem(progress, 'sw_mythic_solaris').ok).toBe(false);
+    expect(exchangeGearWithBadges(progress, 'sw_mythic_solaris').ok).toBe(false);
+    expect(exchangeGearWithBadges(progress, 'sw_eternal_genesis').ok).toBe(false);
   });
 
-  it('increases drop chance with higher luck', () => {
-    const lowLuck = createDefaultProgress('stu-1');
-    const highLuck = { ...lowLuck, equipment: { ...lowLuck.equipment, accessoryId: 'halo' } };
-    expect(computeCombatStats(highLuck).dropChancePct).toBeGreaterThan(
-      computeCombatStats(lowLuck).dropChancePct,
-    );
+  it('switches hero class and enforces class-specific weapons', () => {
+    const progress = createDefaultProgress('stu-1');
+    const rogue = switchHeroClass(progress, 'rogue');
+    expect(rogue.heroClass).toBe('rogue');
+    expect(rogue.equipment.weaponId).toBe('rg_common_dagger');
+    expect(computeCombatStats(rogue).luck).toBeGreaterThan(computeCombatStats(progress).luck);
+    expect(equipGearItem(rogue, 'sw_common_blade').ok).toBe(false);
+  });
 
-    const guaranteedDrop = rollBattleLoot(20, [], () => 0.05);
-    expect(guaranteedDrop.dropped).toBe(true);
-    expect(guaranteedDrop.item).toBeDefined();
+  it('unlocks Demon Realm only after clearing floor 15 in all 3 subjects and drops Mythic/Eternal', () => {
+    const progress = createDefaultProgress('stu-1');
+    expect(isDemonRealmUnlocked(progress)).toBe(false);
+
+    progress.floors = { mandarin: 16, math: 16, social: 15, demon: 1 };
+    expect(isDemonRealmUnlocked(progress)).toBe(false);
+
+    progress.floors.social = 16;
+    expect(isDemonRealmUnlocked(progress)).toBe(true);
+
+    const drop = rollBattleLoot(
+      { luck: 20, floor: 1, isDemonRealm: true, heroClass: 'mage', ownedIds: [] },
+      () => 0.1,
+    );
+    expect(drop.dropped).toBe(true);
+    expect(['mythic', 'eternal']).toContain(drop.item?.rarity);
   });
 });

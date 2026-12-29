@@ -38,6 +38,7 @@ const SHEET_DEFS = {
       '錯題本 (wrong_book_json)',
       '每日挑戰數 (daily_battle_json)',
       '樓層進度 (floors_json)',
+      '職業 (hero_class)',
     ],
   },
   Q_MANDARIN: {
@@ -670,6 +671,7 @@ function loadProgressRow_(ss, userId) {
         wrongBook: safeParseJson_(r[13], fallback.wrongBook),
         dailyBattleCounts: safeParseJson_(r[14], fallback.dailyBattleCounts),
         floors: safeParseJson_(r[15], fallback.floors),
+        heroClass: String(r[16] || fallback.heroClass),
       };
     }
   }
@@ -695,7 +697,8 @@ function saveProgressRow_(ss, progress) {
     new Date().toISOString(),
     JSON.stringify(progress.wrongBook || {}),
     JSON.stringify(progress.dailyBattleCounts || {}),
-    JSON.stringify(progress.floors || { mandarin: 1, math: 1, social: 1 }),
+    JSON.stringify(progress.floors || { mandarin: 1, math: 1, social: 1, demon: 1 }),
+    String(progress.heroClass || 'swordsman'),
   ];
 
   for (let i = 1; i < rows.length; i++) {
@@ -711,11 +714,12 @@ function createDefaultProgress_(userId) {
   return {
     schemaVersion: CONFIG.SAVE_SCHEMA_VERSION,
     userId: userId,
+    heroClass: 'swordsman',
     level: 1,
     exp: 0,
     coins: 100,
     badges: { mandarin: 0, math: 0, social: 0 },
-    floors: { mandarin: 1, math: 1, social: 1 },
+    floors: { mandarin: 1, math: 1, social: 1, demon: 1 },
     avatar: {
       skinColor: '#FFE0C4',
       hairStyle: 'fluffy_short',

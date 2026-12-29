@@ -1,4 +1,5 @@
 import type { AvatarConfig, EquipmentSlots } from '@core/types';
+import { EQUIPMENT_BY_ID } from '@data/catalogs/equipmentCatalog';
 
 function escapeXml(str: string): string {
   return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -183,18 +184,19 @@ function renderOutfit(avatar: AvatarConfig): string {
   const s = escapeXml(avatar.outfitSecondaryColor);
   const patternSvg = renderOutfitPattern(avatar.outfitPattern, s);
 
+  const outfitVisual = EQUIPMENT_BY_ID[avatar.outfitId]?.visualId || avatar.outfitId;
   const capeBack =
-    avatar.outfitId === 'adventurer_cape'
+    outfitVisual === 'adventurer_cape'
       ? `<path d="M64 134 L46 184 L154 184 L136 134 Z" fill="${s}" stroke="#231F20" stroke-width="3" stroke-linejoin="round"/>`
       : '';
 
   const torso =
-    avatar.outfitId === 'magic_robe'
+    outfitVisual === 'magic_robe'
       ? `<path d="M74 132 L126 132 L138 190 L62 190 Z" fill="${p}" stroke="#231F20" stroke-width="3.2" stroke-linejoin="round"/>`
       : `<path d="M74 132 L126 132 L132 184 L68 184 Z" fill="${p}" stroke="#231F20" stroke-width="3.2" stroke-linejoin="round"/>`;
 
   const collar =
-    avatar.outfitId === 'festival_haori'
+    outfitVisual === 'festival_haori'
       ? `<path d="M84 132 L100 156 L116 132" fill="none" stroke="${s}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`
       : `<path d="M78 132 Q100 146 122 132 L116 146 Q100 154 84 146 Z" fill="${s}" stroke="#231F20" stroke-width="2.6" stroke-linejoin="round"/>`;
 
@@ -220,7 +222,25 @@ function renderOutfit(avatar: AvatarConfig): string {
 }
 
 function renderWeapon(weaponId: string | null): string {
-  switch (weaponId) {
+  const visual = (weaponId && EQUIPMENT_BY_ID[weaponId]?.visualId) || weaponId;
+  switch (visual) {
+    case 'elf_bow':
+      return `
+        <g transform="translate(152, 130) rotate(12)">
+          <path d="M-4 -36 C16 -18 16 18 -4 36" fill="none" stroke="#92400E" stroke-width="5" stroke-linecap="round"/>
+          <line x1="-4" y1="-34" x2="-4" y2="34" stroke="#E2E8F0" stroke-width="1.8"/>
+          <line x1="-14" y1="0" x2="18" y2="0" stroke="#FBBF24" stroke-width="3" stroke-linecap="round"/>
+          <polygon points="18,-5 27,0 18,5" fill="#38BDF8" stroke="#231F20" stroke-width="1.8"/>
+        </g>
+      `;
+    case 'shadow_dagger':
+      return `
+        <g transform="translate(150, 144) rotate(24)">
+          <rect x="-3" y="10" width="6" height="14" rx="2" fill="#334155" stroke="#231F20" stroke-width="2"/>
+          <polygon points="-5,10 0,-22 5,10" fill="#A855F7" stroke="#231F20" stroke-width="2.2" stroke-linejoin="round"/>
+          <polygon points="-2,6 0,-14 2,6" fill="#F5D0FE"/>
+        </g>
+      `;
     case 'starter_wand':
       return `
         <g transform="translate(150, 134) rotate(15)">
@@ -267,7 +287,8 @@ function renderWeapon(weaponId: string | null): string {
 }
 
 function renderAccessory(accessoryId: string | null): string {
-  switch (accessoryId) {
+  const visual = (accessoryId && EQUIPMENT_BY_ID[accessoryId]?.visualId) || accessoryId;
+  switch (visual) {
     case 'glasses':
       return `
         <g stroke="#334155" stroke-width="2.8" fill="#FFFFFF" fill-opacity="0.22">

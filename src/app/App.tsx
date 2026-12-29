@@ -1,12 +1,18 @@
 import { useEffect, useState } from 'react';
 import { migrateProgress } from '@core/types';
-import type { PlayerProgress, Subject, UserProfile } from '@core/types';
+import type { BattleMode, PlayerProgress, UserProfile } from '@core/types';
 import { useAppStore } from '@core/store/useAppStore';
 import { appStore, TEACHER_PREVIEW_STORAGE_KEY } from '@core/store';
 import { AuthGate, IdentityConfirmModal } from '@modules/auth-account';
 import { AvatarPreview, AvatarStudio } from '@modules/avatar';
 import { BattleView } from '@modules/battle';
-import { computeCombatStats, ShopView } from '@modules/economy-shop';
+import {
+  computeCombatStats,
+  DEMON_REALM_REQUIRED_CLEAR_FLOOR,
+  isDemonRealmUnlocked,
+  ShopView,
+} from '@modules/economy-shop';
+import { HERO_CLASSES } from '@data/catalogs/equipmentCatalog';
 import { WrongBookView } from '@modules/question-bank';
 import { soundVfx } from '@modules/sound-vfx';
 import { MODULE_REGISTRY } from '@modules/index';
@@ -30,11 +36,13 @@ import {
   ShoppingBag,
   Shield,
   Clover,
+  Flame,
+  Lock,
 } from 'lucide-react';
 
 type ActiveScreen =
   | { view: 'lobby' }
-  | { view: 'battle'; subject: Subject; isReviewMode: boolean }
+  | { view: 'battle'; subject: BattleMode; isReviewMode: boolean }
   | { view: 'wrong_book' }
   | { view: 'avatar_studio' }
   | { view: 'shop' };
@@ -101,6 +109,8 @@ export function App() {
   const wrongCount = Object.keys(progress.wrongBook).length;
   const studentModules = MODULE_REGISTRY.filter((m) => !m.teacherOnly);
   const combatStats = computeCombatStats(progress);
+  const demonUnlocked = isDemonRealmUnlocked(progress);
+  const currentClassInfo = HERO_CLASSES[progress.heroClass ?? 'swordsman'];
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-sky-50 via-white to-amber-50/40">
@@ -264,7 +274,7 @@ export function App() {
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-block text-xs font-bold bg-white/20 px-2.5 py-0.5 rounded-full">
-                    Lv.{progress.level} 冒險者
+                    Lv.{progress.level} {currentClassInfo.name}
                   </span>
                   <span className="inline-block text-xs font-extrabold bg-amber-300 text-slate-900 px-2.5 py-0.5 rounded-full">
                     ⚡ 戰鬥力 CP {combatStats.combatPower}
@@ -341,6 +351,56 @@ export function App() {
                   </button>
                 );
               })}
+            </div>
+            {/* 魔界終極隱藏副本（國語、數學、社會全過 15 關解鎖） */}
+            <div className="mt-4">
+              {demonUnlocked ? (
+                <button
+                  type="button"
+                  onClick={() => setScreen({ view: 'battle', subject: 'demon', isReviewMode: false })}
+                  className="w-full text-left rounded-3xl p-6 text-white bg-gradient-to-r from-slate-900 via-purple-900 to-rose-900 border-2 border-amber-400/80 shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1 text-xs font-extrabold bg-amber-400 text-slate-900 px-2.5 py-0.5 rounded-full">
+                        <Flame className="w-3.5 h-3.5" /> 魔界・第 {progress.floors?.demon ?? 1} 層
+                      </span>
+                      <span className="text-xs font-bold bg-rose-500/40 border border-rose-400/50 px-2.5 py-0.5 rounded-full">
+                        中機率掉落神話／永恆裝備！
+                      </span>
+                    </div>
+                    <h3 className="text-xl font-extrabold">🔥 終極挑戰：魔界・混沌深淵魔王</h3>
+                    <p className="text-xs text-purple-200">
+                      隨機混合國語、數學、社會三科題目！打倒魔王並答滿 8 題即可獲得魔界專屬神話／永恆掉寶機會！
+                    </p>
+                  </div>
+                  <span className="shrink-0 px-5 py-3 rounded-2xl bg-amber-400 text-slate-900 font-extrabold text-sm inline-flex items-center gap-1.5 shadow-md">
+                    <Swords className="w-4 h-4" /> 踏入魔界挑戰
+                  </span>
+                </button>
+              ) : (
+                <div className="w-full rounded-3xl p-5 bg-slate-900/90 text-slate-300 border border-slate-700 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-300">
+                      <Lock className="w-3.5 h-3.5" /> 隱藏終極副本：魔界（尚未解鎖）
+                    </div>
+                    <p className="text-xs text-slate-400">
+                      國語、數學、社會三個領域全部通過第 {DEMON_REALM_REQUIRED_CLEAR_FLOOR} 關後開啟！魔界為三科隨機混戰，並以中機率掉落【神話／永恆】裝備。
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2 text-xs font-bold shrink-0">
+                    <span className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700">
+                      國語 {Math.min(15, (progress.floors?.mandarin ?? 1) - 1)}/15
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700">
+                      數學 {Math.min(15, (progress.floors?.math ?? 1) - 1)}/15
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700">
+                      社會 {Math.min(15, (progress.floors?.social ?? 1) - 1)}/15
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
           </section>
 

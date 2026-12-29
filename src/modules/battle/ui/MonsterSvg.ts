@@ -1,12 +1,50 @@
-import type { Subject } from '@core/types';
+import type { BattleMode } from '@core/types';
 
 /**
- * 重新設計的三大領域高質感奇幻 RPG 怪物 SVG：
- * - 國語：文墨靈狐（赤金九尾光環、懸浮捲軸與毛筆）
- * - 數學：幾何星核魔像（懸浮能量晶體、雙符文環、雷射目鏡）
- * - 社會：時光羅盤幼龍（翡翠龍鱗、青銅星盤翼、金色沙漏核心）
+ * 重新設計的三大領域＋魔界終極魔王高質感奇幻 RPG SVG：
+ * - 國語：文墨靈狐
+ * - 數學：幾何星核魔像
+ * - 社會：時光羅盤幼龍
+ * - 魔界：混沌深淵魔王
  */
-export function buildMonsterSvg(subject: Subject): string {
+export function buildMonsterSvg(subject: BattleMode): string {
+  if (subject === 'demon') {
+    return `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" width="220" height="220">
+        <defs>
+          <linearGradient id="demonBody" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#7E22CE"/>
+            <stop offset="100%" stop-color="#1E1B4B"/>
+          </linearGradient>
+          <linearGradient id="demonWing" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#DC2626"/>
+            <stop offset="100%" stop-color="#4C1D95"/>
+          </linearGradient>
+        </defs>
+        <!-- 魔界深淵雙翼 -->
+        <path d="M72 114 L8 42 L26 106 L12 146 L70 144 Z" fill="url(#demonWing)" stroke="#0F172A" stroke-width="3.2" stroke-linejoin="round"/>
+        <path d="M148 114 L212 42 L194 106 L208 146 L150 144 Z" fill="url(#demonWing)" stroke="#0F172A" stroke-width="3.2" stroke-linejoin="round"/>
+        <!-- 背後混沌魔環 -->
+        <circle cx="110" cy="100" r="72" fill="none" stroke="#F59E0B" stroke-width="3" stroke-dasharray="12 6" opacity="0.8"/>
+        <!-- 披風與魔鎧身體 -->
+        <path d="M62 114 L158 114 L170 194 L50 194 Z" fill="url(#demonBody)" stroke="#0F172A" stroke-width="3.4" stroke-linejoin="round"/>
+        <polygon points="110,124 132,148 110,174 88,148" fill="#EF4444" stroke="#FDE047" stroke-width="3"/>
+        <circle cx="110" cy="148" r="8" fill="#FEF08A"/>
+        <!-- 巨大魔王雙角 -->
+        <path d="M76 58 C52 38 48 14 70 10 C68 28 78 40 92 48 Z" fill="#F59E0B" stroke="#0F172A" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M144 58 C168 38 172 14 150 10 C152 28 142 40 128 48 Z" fill="#F59E0B" stroke="#0F172A" stroke-width="3" stroke-linejoin="round"/>
+        <!-- 魔王頭部 -->
+        <path d="M64 84 C64 46 156 46 156 84 C156 116 134 128 110 128 C86 128 64 116 64 84 Z" fill="#312E81" stroke="#0F172A" stroke-width="3.4"/>
+        <!-- 猩紅發光魔眼 -->
+        <polygon points="74,80 100,88 94,98 76,94" fill="#EF4444" stroke="#FEF08A" stroke-width="2"/>
+        <polygon points="146,80 120,88 126,98 144,94" fill="#EF4444" stroke="#FEF08A" stroke-width="2"/>
+        <circle cx="88" cy="89" r="3.5" fill="#FEF08A"/>
+        <circle cx="132" cy="89" r="3.5" fill="#FEF08A"/>
+        <!-- 霸氣魔笑 -->
+        <path d="M90 108 Q110 120 130 108" fill="none" stroke="#FDE047" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+    `.trim();
+  }
   if (subject === 'mandarin') {
     return `
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" width="220" height="220">
@@ -146,6 +184,6 @@ export function buildMonsterSvg(subject: Subject): string {
   `.trim();
 }
 
-export function buildMonsterDataUrl(subject: Subject): string {
+export function buildMonsterDataUrl(subject: BattleMode): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(buildMonsterSvg(subject))}`;
 }

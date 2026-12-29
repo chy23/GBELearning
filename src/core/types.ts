@@ -1,5 +1,9 @@
 export type Subject = 'mandarin' | 'math' | 'social';
 
+export type BattleMode = Subject | 'demon';
+
+export type HeroClass = 'swordsman' | 'mage' | 'archer' | 'rogue';
+
 export type QuestionType = 'true_false' | 'choice' | 'short_answer';
 
 export type UserRole = 'student' | 'teacher';
@@ -78,11 +82,12 @@ export interface WrongBookEntry {
 export interface PlayerProgress {
   schemaVersion: number;
   userId: string;
+  heroClass: HeroClass;
   level: number;
   exp: number;
   coins: number;
   badges: Record<Subject, number>;
-  floors: Record<Subject, number>;
+  floors: Record<BattleMode, number>;
   avatar: AvatarConfig;
   equipment: EquipmentSlots;
   inventoryIds: string[];
@@ -131,11 +136,12 @@ export function createDefaultProgress(userId: string): PlayerProgress {
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
     userId,
+    heroClass: 'swordsman',
     level: 1,
     exp: 0,
     coins: 100,
     badges: { mandarin: 0, math: 0, social: 0 },
-    floors: { mandarin: 1, math: 1, social: 1 },
+    floors: { mandarin: 1, math: 1, social: 1, demon: 1 },
     avatar: {
       skinColor: '#FFE0C4',
       hairStyle: 'fluffy_short',
@@ -149,11 +155,19 @@ export function createDefaultProgress(userId: string): PlayerProgress {
       outfitPattern: 'stars',
     },
     equipment: {
-      weaponId: 'starter_wand',
+      weaponId: 'sw_common_blade',
       armorId: 'starter_cloth',
       accessoryId: 'starter_clover',
     },
-    inventoryIds: ['starter_wand', 'starter_cloth', 'adventurer_cape', 'starter_clover'],
+    inventoryIds: [
+      'sw_common_blade',
+      'mg_common_wand',
+      'ar_common_bow',
+      'rg_common_dagger',
+      'starter_cloth',
+      'adventurer_cape',
+      'starter_clover',
+    ],
     pets: [],
     mounts: [],
     island: {
@@ -175,6 +189,7 @@ export function migrateProgress(raw: Partial<PlayerProgress> & { userId: string 
   return {
     ...base,
     ...raw,
+    heroClass: raw.heroClass ?? base.heroClass,
     schemaVersion: SAVE_SCHEMA_VERSION,
     badges: { ...base.badges, ...(raw.badges ?? {}) },
     floors: { ...base.floors, ...(raw.floors ?? {}) },

@@ -76,62 +76,6 @@
   {
     "id": "MATH-EX-006",
     "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "甲數是 5 6 ，乙數是甲數的 1 3 8 倍，那麼乙數是多少？（請輸入數字即可）",
-    "options": [],
-    "answer": "1",
-    "explanation": "算式參考：5 6 ×1 3 8＝ 5 6 × 11 8＝1 7 48 → 答：1。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "1"
-    ]
-  },
-  {
-    "id": "MATH-EX-007",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "一袋紅豆重16 5 公斤，平分裝成4 包，每包重幾公斤？（請輸入數字即可）",
-    "options": [],
-    "answer": "4",
-    "explanation": "算式參考：16 5 ÷4＝ 16 5 × 1 4＝ 4 5 (或16 20 ) → 答：4。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "4"
-    ]
-  },
-  {
-    "id": "MATH-EX-008",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "有一個正三角形水池的周長是 1 7 8 公尺，它的每條邊長是幾公尺？（請輸入數字即可）",
-    "options": [],
-    "answer": "5",
-    "explanation": "算式參考：1 7 8 ÷3＝ 15 8 × 1 3＝ 5 8 (或15 24 ) → 答：5。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "5"
-    ]
-  },
-  {
-    "id": "MATH-EX-009",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "一桶紅茶有2 3 10 公升，平分裝成2 壺，每壺有幾公升？（請輸入數字即可）",
-    "options": [],
-    "answer": "1",
-    "explanation": "算式參考：2 3 10 ÷2＝ 23 10× 1 2＝ 23 20＝1 3 20 → 答：1。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "1"
-    ]
-  },
-  {
-    "id": "MATH-EX-010",
-    "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
     "stem": "有8 個相同的積木，共重18 公克，一個積木重幾公克？（請輸入數字即可）",
@@ -146,7 +90,7 @@
     ]
   },
   {
-    "id": "MATH-EX-011",
+    "id": "MATH-EX-007",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -162,7 +106,7 @@
     ]
   },
   {
-    "id": "MATH-EX-012",
+    "id": "MATH-EX-008",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -178,7 +122,7 @@
     ]
   },
   {
-    "id": "MATH-EX-013",
+    "id": "MATH-EX-009",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -194,21 +138,7 @@
     ]
   },
   {
-    "id": "MATH-EX-014",
-    "subject": "math",
-    "unit": "第 5 單元・比與比值",
-    "type": "short_answer",
-    "stem": "一個披薩平分切成16 片，吃掉6 片後，還剩下幾個披薩？（請輸入數字即可）",
-    "options": [],
-    "answer": "5",
-    "explanation": "算式參考：(用最簡分數和小數回答)16－6＝10 10 16 ＝ 5 8 ＝0.625 → 答：5。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "5"
-    ]
-  },
-  {
-    "id": "MATH-EX-015",
+    "id": "MATH-EX-010",
     "subject": "math",
     "unit": "第 5 單元・比與比值",
     "type": "short_answer",
@@ -222,7 +152,7 @@
     ]
   },
   {
-    "id": "MATH-EX-016",
+    "id": "MATH-EX-011",
     "subject": "math",
     "unit": "第 7 單元・圓面積與扇形面積",
     "type": "short_answer",
@@ -238,7 +168,7 @@
     ]
   },
   {
-    "id": "MATH-EX-017",
+    "id": "MATH-EX-012",
     "subject": "math",
     "unit": "第 7 單元・圓面積與扇形面積",
     "type": "short_answer",
@@ -254,7 +184,7 @@
     ]
   },
   {
-    "id": "MATH-EX-018",
+    "id": "MATH-EX-013",
     "subject": "math",
     "unit": "第 7 單元・圓面積與扇形面積",
     "type": "short_answer",
@@ -270,23 +200,7 @@
     ]
   },
   {
-    "id": "MATH-EX-019",
-    "subject": "math",
-    "unit": "第 8 單元・認識速率",
-    "type": "short_answer",
-    "stem": "甲、乙兩地來回一趟的距離是幾公里幾公尺？（請輸入數字即可）",
-    "options": [],
-    "answer": "3",
-    "explanation": "算式參考：甲地1 公里680 公尺乙地1 公里680 公尺＋1 公里680 公尺＝3 公里360 公尺 → 答：3公里。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "3",
-      "3公里",
-      "約3公里"
-    ]
-  },
-  {
-    "id": "MATH-EX-020",
+    "id": "MATH-EX-014",
     "subject": "math",
     "unit": "第 8 單元・認識速率",
     "type": "short_answer",
@@ -302,23 +216,7 @@
     ]
   },
   {
-    "id": "MATH-EX-021",
-    "subject": "math",
-    "unit": "第 8 單元・認識速率",
-    "type": "short_answer",
-    "stem": "爸爸從臺北站搭乘上午11 時21 分發車的高鐵，到達臺南站時是下午1 時6 分，乘車時間是幾小時幾分鐘？（請輸入數字即可）",
-    "options": [],
-    "answer": "1",
-    "explanation": "算式參考：下午1 時6 分是13 時6 分13 時6 分－11 時21 分＝1 時45 分 → 答：1小時。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "1",
-      "1小時",
-      "約1小時"
-    ]
-  },
-  {
-    "id": "MATH-EX-022",
+    "id": "MATH-EX-015",
     "subject": "math",
     "unit": "第 9 單元・放大圖、縮圖與比例尺",
     "type": "short_answer",
@@ -334,7 +232,7 @@
     ]
   },
   {
-    "id": "MATH-EX-023",
+    "id": "MATH-EX-016",
     "subject": "math",
     "unit": "第 1 單元・最大公因數與最小公倍數",
     "type": "choice",
@@ -350,7 +248,7 @@
     "difficulty": 2
   },
   {
-    "id": "MATH-EX-024",
+    "id": "MATH-EX-017",
     "subject": "math",
     "unit": "第 1 單元・最大公因數與最小公倍數",
     "type": "choice",
@@ -366,7 +264,7 @@
     "difficulty": 2
   },
   {
-    "id": "MATH-EX-025",
+    "id": "MATH-EX-018",
     "subject": "math",
     "unit": "第 1 單元・最大公因數與最小公倍數",
     "type": "choice",
@@ -382,23 +280,7 @@
     "difficulty": 2
   },
   {
-    "id": "MATH-EX-026",
-    "subject": "math",
-    "unit": "第 1 單元・最大公因數與最小公倍數",
-    "type": "short_answer",
-    "stem": "童軍團有三百多人，每12 人排成一行，或每14人排成一行，都剛好排完，童軍團有幾人？（請輸入數字即可）",
-    "options": [],
-    "answer": "336",
-    "explanation": "算式參考：2 12 14 6 7 2×6×7＝84 300÷84＝3…48 3＋1＝4 84×4＝336 84×5＝420 → 答：336人。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "336",
-      "336人",
-      "約336人"
-    ]
-  },
-  {
-    "id": "MATH-EX-027",
+    "id": "MATH-EX-019",
     "subject": "math",
     "unit": "第 1 單元・最大公因數與最小公倍數",
     "type": "short_answer",
@@ -414,79 +296,7 @@
     ]
   },
   {
-    "id": "MATH-EX-028",
-    "subject": "math",
-    "unit": "第 1 單元・最大公因數與最小公倍數",
-    "type": "short_answer",
-    "stem": "爸爸的長方形辦公室長20 公尺、寬16 公尺，要鋪滿大小相同，且邊長是整數公尺的正方形石英磚，最少需要幾塊石英磚？（請輸入數字即可）",
-    "options": [],
-    "answer": "20",
-    "explanation": "算式參考：2 20 16 2 10 8 5 4 2×2＝4 20÷4＝5 16÷4＝4 5×4＝20 → 答：20塊。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "20",
-      "20塊",
-      "約20塊"
-    ]
-  },
-  {
-    "id": "MATH-EX-029",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "宥均將一桶8 5 9 公升的綠茶，分裝在容量都是1 2 9 公升的茶壺裡，一共可以裝滿幾壺？（請輸入數字即可）",
-    "options": [],
-    "answer": "7",
-    "explanation": "算式參考：8 5 9 ÷1 2 9＝ 77 9 ÷ 11 9＝77÷11＝7 → 答：7。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "7"
-    ]
-  },
-  {
-    "id": "MATH-EX-030",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "一包白米重6 公斤，一包糙米重1 3 5 公斤，一包白米的重量是一包糙米的幾倍？（請輸入數字即可）",
-    "options": [],
-    "answer": "3",
-    "explanation": "算式參考：6÷1 3 5＝6÷ 8 5＝6× 5 8＝ 15 4＝3 3 4 → 答：3。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "3"
-    ]
-  },
-  {
-    "id": "MATH-EX-031",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "有一個長方形花圃，面積是12 2 3 平方公尺，已知長是 19 5 公尺，寬是幾公尺？（請輸入數字即可）",
-    "options": [],
-    "answer": "3",
-    "explanation": "算式參考：12 2 3 ÷ 19 5＝ 38 3 × 5 19＝ 10 3＝3 1 3 → 答：3。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "3"
-    ]
-  },
-  {
-    "id": "MATH-EX-032",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "有一桶6 12 25 公升的醬油膏，小吃店每天用掉2 1 4 公升，這桶醬油膏大約可以用幾天？（請輸入數字即可）",
-    "options": [],
-    "answer": "2",
-    "explanation": "算式參考：(用□～□天回答，□為整數)6 12 25 ÷2 1 4＝ 162 25 ÷ 9 4＝ 162 25 × 4 9＝ 72 25＝2 22 25 → 答：2。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "2"
-    ]
-  },
-  {
-    "id": "MATH-EX-033",
+    "id": "MATH-EX-020",
     "subject": "math",
     "unit": "第 3 單元・數量關係",
     "type": "short_answer",
@@ -500,7 +310,7 @@
     ]
   },
   {
-    "id": "MATH-EX-034",
+    "id": "MATH-EX-021",
     "subject": "math",
     "unit": "第 3 單元・數量關係",
     "type": "short_answer",
@@ -514,7 +324,7 @@
     ]
   },
   {
-    "id": "MATH-EX-035",
+    "id": "MATH-EX-022",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -530,7 +340,7 @@
     ]
   },
   {
-    "id": "MATH-EX-036",
+    "id": "MATH-EX-023",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -544,7 +354,7 @@
     ]
   },
   {
-    "id": "MATH-EX-037",
+    "id": "MATH-EX-024",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -560,7 +370,7 @@
     ]
   },
   {
-    "id": "MATH-EX-038",
+    "id": "MATH-EX-025",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -576,7 +386,7 @@
     ]
   },
   {
-    "id": "MATH-EX-039",
+    "id": "MATH-EX-026",
     "subject": "math",
     "unit": "第 5 單元・比與比值",
     "type": "short_answer",
@@ -592,7 +402,7 @@
     ]
   },
   {
-    "id": "MATH-EX-040",
+    "id": "MATH-EX-027",
     "subject": "math",
     "unit": "第 6 單元・圓周長與扇形周長",
     "type": "short_answer",
@@ -608,7 +418,7 @@
     ]
   },
   {
-    "id": "MATH-EX-041",
+    "id": "MATH-EX-028",
     "subject": "math",
     "unit": "第 6 單元・圓周長與扇形周長",
     "type": "short_answer",
@@ -624,7 +434,7 @@
     ]
   },
   {
-    "id": "MATH-EX-042",
+    "id": "MATH-EX-029",
     "subject": "math",
     "unit": "第 6 單元・圓周長與扇形周長",
     "type": "short_answer",
@@ -640,23 +450,7 @@
     ]
   },
   {
-    "id": "MATH-EX-043",
-    "subject": "math",
-    "unit": "第 7 單元・圓面積與扇形面積",
-    "type": "short_answer",
-    "stem": "接第(1)題，如果綁完羊後的繩子長8 公尺，這隻羊可以活動的範圍面積大約是幾平方公尺？（請輸入數字即可）",
-    "options": [],
-    "answer": "153.86",
-    "explanation": "算式參考：8×8×3.14× 3 4 ＝150.72 8－6＝2 2×2×3.14× 1 4 ＝3.14 150.72＋3.14＝153.86 → 答：153.86平方公尺。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "153.86",
-      "153.86平方公尺",
-      "約153.86平方公尺"
-    ]
-  },
-  {
-    "id": "MATH-EX-044",
+    "id": "MATH-EX-030",
     "subject": "math",
     "unit": "第 8 單元・認識速率",
     "type": "short_answer",
@@ -672,23 +466,7 @@
     ]
   },
   {
-    "id": "MATH-EX-045",
-    "subject": "math",
-    "unit": "第 8 單元・認識速率",
-    "type": "short_answer",
-    "stem": "棒球場地投手到本壘板間的距離是20 公尺，投手投出時速144 公里的快速球，將打擊者三振出局，這顆快速球從投手到本壘板只要花幾秒鐘？（請輸入數字即可）",
-    "options": [],
-    "answer": "0.5",
-    "explanation": "算式參考：1000×144＝144000 144000÷60÷60＝40(公尺/秒)20÷40＝0.5 → 答：0.5秒鐘。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "0.5",
-      "0.5秒鐘",
-      "約0.5秒鐘"
-    ]
-  },
-  {
-    "id": "MATH-EX-046",
+    "id": "MATH-EX-031",
     "subject": "math",
     "unit": "第 8 單元・認識速率",
     "type": "short_answer",
@@ -704,7 +482,7 @@
     ]
   },
   {
-    "id": "MATH-EX-047",
+    "id": "MATH-EX-032",
     "subject": "math",
     "unit": "第 3 單元・數量關係",
     "type": "short_answer",
@@ -720,7 +498,7 @@
     ]
   },
   {
-    "id": "MATH-EX-048",
+    "id": "MATH-EX-033",
     "subject": "math",
     "unit": "第 3 單元・數量關係",
     "type": "short_answer",
@@ -734,7 +512,7 @@
     ]
   },
   {
-    "id": "MATH-EX-049",
+    "id": "MATH-EX-034",
     "subject": "math",
     "unit": "第 3 單元・數量關係",
     "type": "short_answer",
@@ -750,7 +528,7 @@
     ]
   },
   {
-    "id": "MATH-EX-050",
+    "id": "MATH-EX-035",
     "subject": "math",
     "unit": "第 3 單元・數量關係",
     "type": "short_answer",
@@ -766,23 +544,7 @@
     ]
   },
   {
-    "id": "MATH-EX-051",
-    "subject": "math",
-    "unit": "第 8 單元・認識速率",
-    "type": "short_answer",
-    "stem": "哥哥騎自行車，15 分鐘騎了4500 公尺，分速是幾公尺？（請輸入數字即可）",
-    "options": [],
-    "answer": "190",
-    "explanation": "依據「第 8 單元・認識速率」的解題步驟計算，結果為 190公里。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "190",
-      "190公里",
-      "約190公里"
-    ]
-  },
-  {
-    "id": "MATH-EX-052",
+    "id": "MATH-EX-036",
     "subject": "math",
     "unit": "第 8 單元・認識速率",
     "type": "short_answer",
@@ -798,39 +560,7 @@
     ]
   },
   {
-    "id": "MATH-EX-053",
-    "subject": "math",
-    "unit": "第 8 單元・認識速率",
-    "type": "short_answer",
-    "stem": "接第(5)題，今天禹丞改以分速80 公尺跑到學校，要花幾分鐘？（請輸入數字即可）",
-    "options": [],
-    "answer": "11",
-    "explanation": "算式參考：880÷80＝11 → 答：11分鐘。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "11",
-      "11分鐘",
-      "約11分鐘"
-    ]
-  },
-  {
-    "id": "MATH-EX-054",
-    "subject": "math",
-    "unit": "第 8 單元・認識速率",
-    "type": "short_answer",
-    "stem": "甲、乙兩地相距55 公里，邁思以速率55 公里/時開車來回一趟，共花了幾小時？（請輸入數字即可）",
-    "options": [],
-    "answer": "2",
-    "explanation": "算式參考：55×2＝110 110÷55＝2 → 答：2小時。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "2",
-      "2小時",
-      "約2小時"
-    ]
-  },
-  {
-    "id": "MATH-EX-055",
+    "id": "MATH-EX-037",
     "subject": "math",
     "unit": "第 8 單元・認識速率",
     "type": "short_answer",
@@ -846,7 +576,7 @@
     ]
   },
   {
-    "id": "MATH-EX-056",
+    "id": "MATH-EX-038",
     "subject": "math",
     "unit": "第 9 單元・放大圖、縮圖與比例尺",
     "type": "short_answer",
@@ -862,55 +592,7 @@
     ]
   },
   {
-    "id": "MATH-EX-057",
-    "subject": "math",
-    "unit": "第 1 單元・最大公因數與最小公倍數",
-    "type": "short_answer",
-    "stem": "老師買了48 個奶油餅和60 個雞蛋糕請同學吃，想讓每位同學分到的奶油餅一樣多，分到的雞蛋糕也一樣多，最多可以分給幾位同學？（請輸入數字即可）",
-    "options": [],
-    "answer": "12",
-    "explanation": "算式參考：2 48 60 2 24 30 3 12 15 4 5 2×2×3＝12 → 答：12位。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "12",
-      "12位",
-      "約12位"
-    ]
-  },
-  {
-    "id": "MATH-EX-058",
-    "subject": "math",
-    "unit": "第 1 單元・最大公因數與最小公倍數",
-    "type": "short_answer",
-    "stem": "媽媽想把36 顆蘋果和24顆水蜜桃，平分裝成幾盒，每盒的蘋果要一樣多，水蜜桃也要一樣多，最多可以裝成幾盒？（請輸入數字即可）",
-    "options": [],
-    "answer": "12",
-    "explanation": "算式參考：2 36 24 2 18 12 3 9 6 3 2 2×2×3＝12 → 答：12盒。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "12",
-      "12盒",
-      "約12盒"
-    ]
-  },
-  {
-    "id": "MATH-EX-059",
-    "subject": "math",
-    "unit": "第 1 單元・最大公因數與最小公倍數",
-    "type": "short_answer",
-    "stem": "把一張長84 公分、寬63公分的長方形紙，分割成一樣大小的正方形，且正方形的邊長為整數公分。正方形的邊長最長是幾公分？（請輸入數字即可）",
-    "options": [],
-    "answer": "21",
-    "explanation": "算式參考：3 84 63 7 28 21 4 3 3×7＝21 → 答：21公分。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "21",
-      "21公分",
-      "約21公分"
-    ]
-  },
-  {
-    "id": "MATH-EX-060",
+    "id": "MATH-EX-039",
     "subject": "math",
     "unit": "第 1 單元・最大公因數與最小公倍數",
     "type": "short_answer",
@@ -924,141 +606,7 @@
     ]
   },
   {
-    "id": "MATH-EX-061",
-    "subject": "math",
-    "unit": "第 1 單元・最大公因數與最小公倍數",
-    "type": "short_answer",
-    "stem": "用一些長70 公分、寬50公分的長方形磁磚，依照相同方向，拼成一塊正方形地板，所拼排成的正方形地板邊長最短是多少公尺？（請輸入數字即可）",
-    "options": [],
-    "answer": "3.5",
-    "explanation": "算式參考：2 70 50 5 35 25 7 5 2×5×7×5＝350 350 公分＝3.5 公尺 → 答：3.5公尺。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "3.5",
-      "3.5公尺",
-      "約3.5公尺"
-    ]
-  },
-  {
-    "id": "MATH-EX-062",
-    "subject": "math",
-    "unit": "第 1 單元・最大公因數與最小公倍數",
-    "type": "short_answer",
-    "stem": "1 號公車每15 分鐘開一班，2 號公車每25 分鐘開一班，上午6 時兩班公車同時開出，下一次同時開出是幾分鐘後？（請輸入數字即可）",
-    "options": [],
-    "answer": "75",
-    "explanation": "算式參考：5 15 25 3 5 5×3×5＝75 → 答：75分鐘。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "75",
-      "75分鐘",
-      "約75分鐘"
-    ]
-  },
-  {
-    "id": "MATH-EX-063",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "把答案用最簡分數表示。一袋米重5 32 48公斤，也可以說是多少公斤？（請輸入數字即可）",
-    "options": [],
-    "answer": "5",
-    "explanation": "算式參考：5 32 48＝5 2 3 → 答：5。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "5"
-    ]
-  },
-  {
-    "id": "MATH-EX-064",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "把答案用最簡分數表示。一盒巧克力有24 顆，玉玲和同學共吃了21 顆，是吃了多少盒巧克力？（請輸入數字即可）",
-    "options": [],
-    "answer": "7",
-    "explanation": "算式參考：21 24＝ 7 8 → 答：7。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "7"
-    ]
-  },
-  {
-    "id": "MATH-EX-065",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "把答案用最簡分數表示。一個披薩切成18 片，佳芬和家人共吃了12 片，是吃了多少個披薩？（請輸入數字即可）",
-    "options": [],
-    "answer": "2",
-    "explanation": "算式參考：12 18＝ 2 3 → 答：2。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "2"
-    ]
-  },
-  {
-    "id": "MATH-EX-066",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "4 1 8 ÷41 8＝ 33 8 ÷41 8＝33÷41＝ 33 41(8)9 7 10÷11 3 10＝ 97 10÷ 113 10＝97÷113＝ 97 113(9)一條緞帶長14 18公尺，每2 18公尺剪成一段，一共可以剪成多少段？（請輸入數字即可）",
-    "options": [],
-    "answer": "7",
-    "explanation": "算式參考：14 18÷2 18＝7 → 答：7。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "7"
-    ]
-  },
-  {
-    "id": "MATH-EX-067",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "一袋18 20公斤的綠豆，每3 20公斤裝成一包，一共可以裝成多少包？（請輸入數字即可）",
-    "options": [],
-    "answer": "6",
-    "explanation": "算式參考：18 20÷3 20＝6 → 答：6。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "6"
-    ]
-  },
-  {
-    "id": "MATH-EX-068",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "大瓶醬油有500 2 3 毫升，小瓶醬油有250 1 3 毫升，大瓶醬油的容量是小瓶醬油的多少倍？（請輸入數字即可）",
-    "options": [],
-    "answer": "2",
-    "explanation": "算式參考：500 2 3 ÷250 1 3 ＝2 → 答：2倍。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "2",
-      "2倍",
-      "約2倍"
-    ]
-  },
-  {
-    "id": "MATH-EX-069",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "一捆繩子長 115 4 公尺，一捆繩子的長是 1 4 公尺的幾倍？（請輸入數字即可）",
-    "options": [],
-    "answer": "115",
-    "explanation": "算式參考：115 4 ÷ 1 4 ＝115 → 答：115倍。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "115",
-      "115倍",
-      "約115倍"
-    ]
-  },
-  {
-    "id": "MATH-EX-070",
+    "id": "MATH-EX-040",
     "subject": "math",
     "unit": "第 2 單元・分數除法",
     "type": "short_answer",
@@ -1072,153 +620,7 @@
     ]
   },
   {
-    "id": "MATH-EX-071",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "一瓶紅茶有3 公升，一瓶綠茶有1 3 4 公升，一瓶紅茶的容量是一瓶綠茶的多少倍？（請輸入數字即可）",
-    "options": [],
-    "answer": "1",
-    "explanation": "算式參考：3÷1 3 4 ＝1 5 7 → 答：1。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "1"
-    ]
-  },
-  {
-    "id": "MATH-EX-072",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "大瓶果汁有4 1 5 公升，小瓶果汁有1 3 4 公升，小瓶果汁的容量是大瓶果汁的多少倍？（請輸入數字即可）",
-    "options": [],
-    "answer": "5",
-    "explanation": "算式參考：1 3 4 ÷4 1 5 ＝5 12 → 答：5。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "5"
-    ]
-  },
-  {
-    "id": "MATH-EX-073",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "王伯伯有一塊63 4平方公尺的土地，全部播種，需要10 1 2 包種子，一包種子可以播種幾平方公尺的土地？（請輸入數字即可）",
-    "options": [],
-    "answer": "9",
-    "explanation": "算式參考：63 4÷10 1 2 ＝ 9 14 → 答：9。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "9"
-    ]
-  },
-  {
-    "id": "MATH-EX-074",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "一瓶2 4 5 公升的家庭號牛奶，售價154 元，平均1公升牛奶要多少元？（請輸入數字即可）",
-    "options": [],
-    "answer": "55",
-    "explanation": "算式參考：154÷2 4 5 ＝55 → 答：55元。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "55",
-      "55元",
-      "約55元"
-    ]
-  },
-  {
-    "id": "MATH-EX-075",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "阿姨買7 12公斤的黃豆花了42 元，1 公斤的黃豆賣多少元？（請輸入數字即可）",
-    "options": [],
-    "answer": "72",
-    "explanation": "算式參考：42÷ 7 12＝72 → 答：72元。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "72",
-      "72元",
-      "約72元"
-    ]
-  },
-  {
-    "id": "MATH-EX-076",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "木棍31 3公尺重15 8 公斤，1公尺長的相同木棍重多少公斤？（請輸入數字即可）",
-    "options": [],
-    "answer": "9",
-    "explanation": "算式參考：15 8 ÷31 3＝9 16 → 答：9。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "9"
-    ]
-  },
-  {
-    "id": "MATH-EX-077",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "一隻蝸牛花了6 1 4 小時，共移動了6 2 3 公里，這隻蝸牛移動1 公里的距離，需要幾小時？（請輸入數字即可）",
-    "options": [],
-    "answer": "15",
-    "explanation": "算式參考：6 1 4 ÷6 2 3 ＝ 15 16 → 答：15。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "15"
-    ]
-  },
-  {
-    "id": "MATH-EX-078",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "奶奶的體重是爺爺的 9 10倍，奶奶重59 2 5 公斤，爺爺重幾公斤？（請輸入數字即可）",
-    "options": [],
-    "answer": "66",
-    "explanation": "算式參考：59 2 5 ÷ 9 10＝66 → 答：66公斤。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "66",
-      "66公斤",
-      "約66公斤"
-    ]
-  },
-  {
-    "id": "MATH-EX-079",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "妹妹看一本故事書，已經看了20 頁，是整本故事書的 2 3 ，這本故事書有幾頁？（請輸入數字即可）",
-    "options": [],
-    "answer": "30",
-    "explanation": "算式參考：20÷ 2 3 ＝30 → 答：30。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "30"
-    ]
-  },
-  {
-    "id": "MATH-EX-080",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "工程隊鋪馬路，鋪完整條馬路的 1 5 是 9 14公里，這條馬路長幾公里？（請輸入數字即可）",
-    "options": [],
-    "answer": "3",
-    "explanation": "算式參考：9 14÷ 1 5 ＝3 3 14 → 答：3。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "3"
-    ]
-  },
-  {
-    "id": "MATH-EX-081",
+    "id": "MATH-EX-041",
     "subject": "math",
     "unit": "第 3 單元・數量關係",
     "type": "short_answer",
@@ -1234,7 +636,7 @@
     ]
   },
   {
-    "id": "MATH-EX-082",
+    "id": "MATH-EX-042",
     "subject": "math",
     "unit": "第 3 單元・數量關係",
     "type": "short_answer",
@@ -1248,7 +650,7 @@
     ]
   },
   {
-    "id": "MATH-EX-083",
+    "id": "MATH-EX-043",
     "subject": "math",
     "unit": "第 3 單元・數量關係",
     "type": "short_answer",
@@ -1264,7 +666,7 @@
     ]
   },
   {
-    "id": "MATH-EX-084",
+    "id": "MATH-EX-044",
     "subject": "math",
     "unit": "第 3 單元・數量關係",
     "type": "short_answer",
@@ -1280,7 +682,7 @@
     ]
   },
   {
-    "id": "MATH-EX-085",
+    "id": "MATH-EX-045",
     "subject": "math",
     "unit": "第 3 單元・數量關係",
     "type": "short_answer",
@@ -1294,7 +696,7 @@
     ]
   },
   {
-    "id": "MATH-EX-086",
+    "id": "MATH-EX-046",
     "subject": "math",
     "unit": "第 3 單元・數量關係",
     "type": "short_answer",
@@ -1308,7 +710,7 @@
     ]
   },
   {
-    "id": "MATH-EX-087",
+    "id": "MATH-EX-047",
     "subject": "math",
     "unit": "第 3 單元・數量關係",
     "type": "short_answer",
@@ -1322,7 +724,7 @@
     ]
   },
   {
-    "id": "MATH-EX-088",
+    "id": "MATH-EX-048",
     "subject": "math",
     "unit": "第 3 單元・數量關係",
     "type": "short_answer",
@@ -1338,7 +740,7 @@
     ]
   },
   {
-    "id": "MATH-EX-089",
+    "id": "MATH-EX-049",
     "subject": "math",
     "unit": "第 3 單元・數量關係",
     "type": "short_answer",
@@ -1352,7 +754,7 @@
     ]
   },
   {
-    "id": "MATH-EX-090",
+    "id": "MATH-EX-050",
     "subject": "math",
     "unit": "第 3 單元・數量關係",
     "type": "short_answer",
@@ -1368,7 +770,7 @@
     ]
   },
   {
-    "id": "MATH-EX-091",
+    "id": "MATH-EX-051",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -1382,7 +784,7 @@
     ]
   },
   {
-    "id": "MATH-EX-092",
+    "id": "MATH-EX-052",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -1396,7 +798,7 @@
     ]
   },
   {
-    "id": "MATH-EX-093",
+    "id": "MATH-EX-053",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -1412,7 +814,7 @@
     ]
   },
   {
-    "id": "MATH-EX-094",
+    "id": "MATH-EX-054",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -1426,7 +828,7 @@
     ]
   },
   {
-    "id": "MATH-EX-095",
+    "id": "MATH-EX-055",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -1442,7 +844,7 @@
     ]
   },
   {
-    "id": "MATH-EX-096",
+    "id": "MATH-EX-056",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -1456,7 +858,7 @@
     ]
   },
   {
-    "id": "MATH-EX-097",
+    "id": "MATH-EX-057",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -1472,7 +874,7 @@
     ]
   },
   {
-    "id": "MATH-EX-098",
+    "id": "MATH-EX-058",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -1488,7 +890,7 @@
     ]
   },
   {
-    "id": "MATH-EX-099",
+    "id": "MATH-EX-059",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -1504,7 +906,7 @@
     ]
   },
   {
-    "id": "MATH-EX-100",
+    "id": "MATH-EX-060",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -1520,7 +922,7 @@
     ]
   },
   {
-    "id": "MATH-EX-101",
+    "id": "MATH-EX-061",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -1536,7 +938,7 @@
     ]
   },
   {
-    "id": "MATH-EX-102",
+    "id": "MATH-EX-062",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "short_answer",
@@ -1552,7 +954,7 @@
     ]
   },
   {
-    "id": "MATH-EX-103",
+    "id": "MATH-EX-063",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "choice",
@@ -1567,7 +969,7 @@
     "difficulty": 1
   },
   {
-    "id": "MATH-EX-104",
+    "id": "MATH-EX-064",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "choice",
@@ -1582,7 +984,7 @@
     "difficulty": 1
   },
   {
-    "id": "MATH-EX-105",
+    "id": "MATH-EX-065",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "choice",
@@ -1597,7 +999,7 @@
     "difficulty": 1
   },
   {
-    "id": "MATH-EX-106",
+    "id": "MATH-EX-066",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "choice",
@@ -1612,7 +1014,7 @@
     "difficulty": 1
   },
   {
-    "id": "MATH-EX-107",
+    "id": "MATH-EX-067",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "choice",
@@ -1627,7 +1029,7 @@
     "difficulty": 1
   },
   {
-    "id": "MATH-EX-108",
+    "id": "MATH-EX-068",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "choice",
@@ -1642,7 +1044,7 @@
     "difficulty": 1
   },
   {
-    "id": "MATH-EX-109",
+    "id": "MATH-EX-069",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "choice",
@@ -1657,7 +1059,7 @@
     "difficulty": 1
   },
   {
-    "id": "MATH-EX-110",
+    "id": "MATH-EX-070",
     "subject": "math",
     "unit": "第 4 單元・小數除法",
     "type": "choice",
@@ -1672,7 +1074,7 @@
     "difficulty": 1
   },
   {
-    "id": "MATH-EX-111",
+    "id": "MATH-EX-071",
     "subject": "math",
     "unit": "第 5 單元・比與比值",
     "type": "short_answer",
@@ -1688,7 +1090,7 @@
     ]
   },
   {
-    "id": "MATH-EX-112",
+    "id": "MATH-EX-072",
     "subject": "math",
     "unit": "第 5 單元・比與比值",
     "type": "short_answer",
@@ -1702,7 +1104,7 @@
     ]
   },
   {
-    "id": "MATH-EX-113",
+    "id": "MATH-EX-073",
     "subject": "math",
     "unit": "第 5 單元・比與比值",
     "type": "short_answer",
@@ -1718,7 +1120,7 @@
     ]
   },
   {
-    "id": "MATH-EX-114",
+    "id": "MATH-EX-074",
     "subject": "math",
     "unit": "第 5 單元・比與比值",
     "type": "short_answer",
@@ -1732,21 +1134,7 @@
     ]
   },
   {
-    "id": "MATH-EX-115",
-    "subject": "math",
-    "unit": "第 5 單元・比與比值",
-    "type": "short_answer",
-    "stem": "媽媽沖牛奶，奶粉和水的比值是 3 8 ，如果媽媽用250 公克的水，要加多少公克的奶粉？（請輸入數字即可）",
-    "options": [],
-    "answer": "93",
-    "explanation": "算式參考：奶粉和水的比是3：8用□表示要加的奶粉重量3：8＝□：250，250÷8＝ 250 8□＝3× 250 8 ＝93 3 4 → 答：93。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "93"
-    ]
-  },
-  {
-    "id": "MATH-EX-116",
+    "id": "MATH-EX-075",
     "subject": "math",
     "unit": "第 5 單元・比與比值",
     "type": "short_answer",
@@ -1762,23 +1150,7 @@
     ]
   },
   {
-    "id": "MATH-EX-117",
-    "subject": "math",
-    "unit": "第 5 單元・比與比值",
-    "type": "short_answer",
-    "stem": "水果行昨天賣出的蘋果和橘子的重量比是2：5，昨天賣出的蘋果和橘子共重112 公斤，昨天賣出的蘋果是幾公斤？（請輸入數字即可）",
-    "options": [],
-    "answer": "32",
-    "explanation": "算式參考：2＋5＝7 112× 2 7 ＝32 → 答：32公斤。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "32",
-      "32公斤",
-      "約32公斤"
-    ]
-  },
-  {
-    "id": "MATH-EX-118",
+    "id": "MATH-EX-076",
     "subject": "math",
     "unit": "第 6 單元・圓周長與扇形周長",
     "type": "short_answer",
@@ -1794,7 +1166,7 @@
     ]
   },
   {
-    "id": "MATH-EX-119",
+    "id": "MATH-EX-077",
     "subject": "math",
     "unit": "第 6 單元・圓周長與扇形周長",
     "type": "short_answer",
@@ -1810,7 +1182,7 @@
     ]
   },
   {
-    "id": "MATH-EX-120",
+    "id": "MATH-EX-078",
     "subject": "math",
     "unit": "第 6 單元・圓周長與扇形周長",
     "type": "short_answer",
@@ -1826,7 +1198,7 @@
     ]
   },
   {
-    "id": "MATH-EX-121",
+    "id": "MATH-EX-079",
     "subject": "math",
     "unit": "第 6 單元・圓周長與扇形周長",
     "type": "short_answer",
@@ -1842,7 +1214,7 @@
     ]
   },
   {
-    "id": "MATH-EX-122",
+    "id": "MATH-EX-080",
     "subject": "math",
     "unit": "第 6 單元・圓周長與扇形周長",
     "type": "short_answer",
@@ -1858,7 +1230,7 @@
     ]
   },
   {
-    "id": "MATH-EX-123",
+    "id": "MATH-EX-081",
     "subject": "math",
     "unit": "第 6 單元・圓周長與扇形周長",
     "type": "short_answer",
@@ -1874,7 +1246,7 @@
     ]
   },
   {
-    "id": "MATH-EX-124",
+    "id": "MATH-EX-082",
     "subject": "math",
     "unit": "第 6 單元・圓周長與扇形周長",
     "type": "short_answer",
@@ -1890,39 +1262,7 @@
     ]
   },
   {
-    "id": "MATH-EX-125",
-    "subject": "math",
-    "unit": "第 6 單元・圓周長與扇形周長",
-    "type": "short_answer",
-    "stem": "有一個半徑9 公分的 1 3圓扇形，它的周長大約是多少公分？（請輸入數字即可）",
-    "options": [],
-    "answer": "36.84",
-    "explanation": "算式參考：9×2×3.14× 1 3 ＝18.84 18.84＋9×2＝36.84 → 答：36.84公分。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "36.84",
-      "36.84公分",
-      "約36.84公分"
-    ]
-  },
-  {
-    "id": "MATH-EX-126",
-    "subject": "math",
-    "unit": "第 6 單元・圓周長與扇形周長",
-    "type": "short_answer",
-    "stem": "有一個半徑12 公分的半圓，它的周長大約是多少公分？（請輸入數字即可）",
-    "options": [],
-    "answer": "61.68",
-    "explanation": "算式參考：12×2×3.14× 1 2 ＝37.68 37.68＋12×2＝61.68 → 答：61.68公分。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "61.68",
-      "61.68公分",
-      "約61.68公分"
-    ]
-  },
-  {
-    "id": "MATH-EX-127",
+    "id": "MATH-EX-083",
     "subject": "math",
     "unit": "第 7 單元・圓面積與扇形面積",
     "type": "short_answer",
@@ -1938,7 +1278,7 @@
     ]
   },
   {
-    "id": "MATH-EX-128",
+    "id": "MATH-EX-084",
     "subject": "math",
     "unit": "第 7 單元・圓面積與扇形面積",
     "type": "short_answer",
@@ -1954,7 +1294,7 @@
     ]
   },
   {
-    "id": "MATH-EX-129",
+    "id": "MATH-EX-085",
     "subject": "math",
     "unit": "第 7 單元・圓面積與扇形面積",
     "type": "short_answer",
@@ -1970,7 +1310,7 @@
     ]
   },
   {
-    "id": "MATH-EX-130",
+    "id": "MATH-EX-086",
     "subject": "math",
     "unit": "第 7 單元・圓面積與扇形面積",
     "type": "short_answer",
@@ -1986,39 +1326,7 @@
     ]
   },
   {
-    "id": "MATH-EX-131",
-    "subject": "math",
-    "unit": "第 7 單元・圓面積與扇形面積",
-    "type": "short_answer",
-    "stem": "有大小二個直徑分別是18 公尺和6 公尺的圓形花圃，大花圃的面積是小花圃的3 倍嗎？（請輸入數字即可）",
-    "options": [],
-    "answer": "40.82",
-    "explanation": "依據「第 7 單元・圓面積與扇形面積」解題步驟計算，正確答案為 40.82平方公分。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "40.82",
-      "40.82平方公分",
-      "約40.82平方公分"
-    ]
-  },
-  {
-    "id": "MATH-EX-132",
-    "subject": "math",
-    "unit": "第 7 單元・圓面積與扇形面積",
-    "type": "short_answer",
-    "stem": "有一隻小狗拴在狗屋角落，綁完小狗後的繩子長80 公分(如圖)，小狗最多能活動的面積大約是多少平方公分？（請輸入數字即可）",
-    "options": [],
-    "answer": "15700",
-    "explanation": "算式參考：80×80×3.14× 3 4 ＝15072 80－60＝20 20×20×3.14× 1 4 ×2＝628 15072＋628＝15700 → 答：15700平方公分。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "15700",
-      "15700平方公分",
-      "約15700平方公分"
-    ]
-  },
-  {
-    "id": "MATH-EX-133",
+    "id": "MATH-EX-087",
     "subject": "math",
     "unit": "第 8 單元・認識速率",
     "type": "short_answer",
@@ -2034,23 +1342,7 @@
     ]
   },
   {
-    "id": "MATH-EX-134",
-    "subject": "math",
-    "unit": "第 8 單元・認識速率",
-    "type": "short_answer",
-    "stem": "火車以時速128 公里行駛192 公里，一共花了多少小時？（請輸入數字即可）",
-    "options": [],
-    "answer": "1.5",
-    "explanation": "算式參考：192÷128＝1.5 → 答：1.5小時。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "1.5",
-      "1.5小時",
-      "約1.5小時"
-    ]
-  },
-  {
-    "id": "MATH-EX-135",
+    "id": "MATH-EX-088",
     "subject": "math",
     "unit": "第 8 單元・認識速率",
     "type": "short_answer",
@@ -2066,23 +1358,7 @@
     ]
   },
   {
-    "id": "MATH-EX-136",
-    "subject": "math",
-    "unit": "第 8 單元・認識速率",
-    "type": "short_answer",
-    "stem": "姐姐以每小時45 公里的速率，開車行駛了36公里，共花了幾小時？（請輸入數字即可）",
-    "options": [],
-    "answer": "0.8",
-    "explanation": "算式參考：36÷45＝0.8 → 答：0.8小時。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "0.8",
-      "0.8小時",
-      "約0.8小時"
-    ]
-  },
-  {
-    "id": "MATH-EX-137",
+    "id": "MATH-EX-089",
     "subject": "math",
     "unit": "第 8 單元・認識速率",
     "type": "short_answer",
@@ -2098,7 +1374,7 @@
     ]
   },
   {
-    "id": "MATH-EX-138",
+    "id": "MATH-EX-090",
     "subject": "math",
     "unit": "第 8 單元・認識速率",
     "type": "short_answer",
@@ -2114,7 +1390,7 @@
     ]
   },
   {
-    "id": "MATH-EX-139",
+    "id": "MATH-EX-091",
     "subject": "math",
     "unit": "第 8 單元・認識速率",
     "type": "short_answer",
@@ -2130,7 +1406,7 @@
     ]
   },
   {
-    "id": "MATH-EX-140",
+    "id": "MATH-EX-092",
     "subject": "math",
     "unit": "第 8 單元・認識速率",
     "type": "short_answer",
@@ -2146,7 +1422,7 @@
     ]
   },
   {
-    "id": "MATH-EX-141",
+    "id": "MATH-EX-093",
     "subject": "math",
     "unit": "第 8 單元・認識速率",
     "type": "short_answer",
@@ -2162,7 +1438,7 @@
     ]
   },
   {
-    "id": "MATH-EX-142",
+    "id": "MATH-EX-094",
     "subject": "math",
     "unit": "第 8 單元・認識速率",
     "type": "short_answer",
@@ -2178,7 +1454,7 @@
     ]
   },
   {
-    "id": "MATH-EX-143",
+    "id": "MATH-EX-095",
     "subject": "math",
     "unit": "第 8 單元・認識速率",
     "type": "short_answer",
@@ -2194,51 +1470,22 @@
     ]
   },
   {
-    "id": "MATH-EX-144",
+    "id": "MATH-EX-096",
     "subject": "math",
     "unit": "第 9 單元・放大圖、縮圖與比例尺",
     "type": "short_answer",
-    "stem": "一個長10 公分、寬8 公分的長方形，它的 1 2 倍縮圖的面積是多少平方公分？（請輸入數字即可）",
+    "stem": "實際上是 8 公尺的距離，在縮圖上長 5 公分，這張縮圖的比例尺用最簡整數比表示是多少？（請輸入如 1:100）",
     "options": [],
-    "answer": "20",
-    "explanation": "算式參考：10÷2＝5 8÷2＝4 5×4＝20 → 答：20平方公分。",
+    "answer": "1:160",
+    "explanation": "先統一單位：8 公尺＝800 公分，縮圖與實際長度比為 5：800＝1：160。",
     "difficulty": 2,
     "acceptedAnswers": [
-      "20",
-      "20平方公分",
-      "約20平方公分"
+      "1:160",
+      "1：160"
     ]
   },
   {
-    "id": "MATH-EX-145",
-    "subject": "math",
-    "unit": "第 9 單元・放大圖、縮圖與比例尺",
-    "type": "short_answer",
-    "stem": "實際上是8 公尺的距離，在縮圖上長5 公分，這張縮圖的比例尺是多少？（請輸入數字即可）",
-    "options": [],
-    "answer": "1",
-    "explanation": "算式參考：(用比表示)8 公尺＝800 公分5：800＝1：160 → 答：1。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "1"
-    ]
-  },
-  {
-    "id": "MATH-EX-146",
-    "subject": "math",
-    "unit": "第 9 單元・放大圖、縮圖與比例尺",
-    "type": "short_answer",
-    "stem": "有一個圓的半徑是50 公尺，在地圖上的直徑是10 公分，此地圖的比例尺是多少？（請輸入數字即可）",
-    "options": [],
-    "answer": "1",
-    "explanation": "算式參考：(用比值表示)10÷2＝5 50 公尺＝5000 公分5：5000＝1：1000比值是1 1000 → 答：1。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "1"
-    ]
-  },
-  {
-    "id": "MATH-EX-147",
+    "id": "MATH-EX-097",
     "subject": "math",
     "unit": "第 9 單元・放大圖、縮圖與比例尺",
     "type": "short_answer",
@@ -2254,7 +1501,7 @@
     ]
   },
   {
-    "id": "MATH-EX-148",
+    "id": "MATH-EX-098",
     "subject": "math",
     "unit": "第 9 單元・放大圖、縮圖與比例尺",
     "type": "short_answer",
@@ -2270,7 +1517,7 @@
     ]
   },
   {
-    "id": "MATH-EX-149",
+    "id": "MATH-EX-099",
     "subject": "math",
     "unit": "第 9 單元・放大圖、縮圖與比例尺",
     "type": "short_answer",
@@ -2286,7 +1533,7 @@
     ]
   },
   {
-    "id": "MATH-EX-150",
+    "id": "MATH-EX-100",
     "subject": "math",
     "unit": "第 9 單元・放大圖、縮圖與比例尺",
     "type": "short_answer",
@@ -2302,272 +1549,18 @@
     ]
   },
   {
-    "id": "MATH-EX-151",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "choice",
-    "stem": "比比看，「25 9 ÷1」□「25 9 4. 3 2 5 ÷11 7」，□ 中應該填入哪一個符號？",
-    "options": [
-      "＞（大於）",
-      "＜（小於）",
-      "＝（等於）"
-    ],
-    "answer": "＝（等於）",
-    "explanation": "比較左右兩邊的數值大小可得：25 9 ÷1 ＝ 25 9 4. 3 2 5 ÷11 7（出自第 2 單元・分數除法）。",
-    "difficulty": 1
-  },
-  {
-    "id": "MATH-EX-152",
-    "subject": "math",
-    "unit": "第 3 單元・數量關係",
-    "type": "short_answer",
-    "stem": "如果道路的一端有路燈，另一端沒有路燈，一共有幾盞路燈？（請輸入數字即可）",
-    "options": [],
-    "answer": "100",
-    "explanation": "算式參考：2500÷50＝50 50×2＝100 → 答：100。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "100"
-    ]
-  },
-  {
-    "id": "MATH-EX-153",
-    "subject": "math",
-    "unit": "第 3 單元・數量關係",
-    "type": "short_answer",
-    "stem": "如果道路的頭尾兩端都有路燈，一共有幾盞路燈？（請輸入數字即可）",
-    "options": [],
-    "answer": "102",
-    "explanation": "算式參考：2500÷50＝50 50＋1＝51 51×2＝102 → 答：102。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "102"
-    ]
-  },
-  {
-    "id": "MATH-EX-154",
-    "subject": "math",
-    "unit": "第 4 單元・小數除法",
-    "type": "short_answer",
-    "stem": "45÷0.35＝47答：47 杯3. 有一個平行四邊形的面積是53.76 平方公尺，它的底是5.12 公尺，高是多少公尺？（請輸入數字即可）",
-    "options": [],
-    "answer": "10.5",
-    "explanation": "算式參考：53.76÷5.12＝10.5 → 答：10.5公尺。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "10.5",
-      "10.5公尺",
-      "約10.5公尺"
-    ]
-  },
-  {
-    "id": "MATH-EX-155",
-    "subject": "math",
-    "unit": "第 4 單元・小數除法",
-    "type": "choice",
-    "stem": "比比看，「8.1÷0.9」□「8.1 2. 9.03÷1」，□ 中應該填入哪一個符號？",
-    "options": [
-      "＞（大於）",
-      "＜（小於）",
-      "＝（等於）"
-    ],
-    "answer": "＞（大於）",
-    "explanation": "比較左右兩邊的數值大小可得：8.1÷0.9 ＞ 8.1 2. 9.03÷1（出自第 4 單元・小數除法）。",
-    "difficulty": 1
-  },
-  {
-    "id": "MATH-EX-156",
-    "subject": "math",
-    "unit": "第 4 單元・小數除法",
-    "type": "choice",
-    "stem": "比比看，「03 3. 24÷0.32」□「24÷3.2 4. 0.85」，□ 中應該填入哪一個符號？",
-    "options": [
-      "＞（大於）",
-      "＜（小於）",
-      "＝（等於）"
-    ],
-    "answer": "＞（大於）",
-    "explanation": "比較左右兩邊的數值大小可得：03 3. 24÷0.32 ＞ 24÷3.2 4. 0.85（出自第 4 單元・小數除法）。",
-    "difficulty": 1
-  },
-  {
-    "id": "MATH-EX-157",
-    "subject": "math",
-    "unit": "第 4 單元・小數除法",
-    "type": "short_answer",
-    "stem": "4÷2.4＝16答：16 包2. 一塊三角形土地的面積是91.25 平方公尺，它的底是12.5 公尺，高是多少公尺？（請輸入數字即可）",
-    "options": [],
-    "answer": "14.6",
-    "explanation": "算式參考：91.25×2＝182.5 182.5÷12.5＝14.6 → 答：14.6公尺。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "14.6",
-      "14.6公尺",
-      "約14.6公尺"
-    ]
-  },
-  {
-    "id": "MATH-EX-158",
-    "subject": "math",
-    "unit": "數學綜合複習",
-    "type": "choice",
-    "stem": "比比看，「43.18÷1.7」□「43.18÷0.17 2. 161.2」，□ 中應該填入哪一個符號？",
-    "options": [
-      "＞（大於）",
-      "＜（小於）",
-      "＝（等於）"
-    ],
-    "answer": "＜（小於）",
-    "explanation": "比較左右兩邊的數值大小可得：43.18÷1.7 ＜ 43.18÷0.17 2. 161.2（出自數學綜合複習）。",
-    "difficulty": 1
-  },
-  {
-    "id": "MATH-EX-159",
-    "subject": "math",
-    "unit": "數學綜合複習",
-    "type": "choice",
-    "stem": "比比看，「15 12 ÷1 15」□「15 12 4. 3 1 4 ÷11 4」，□ 中應該填入哪一個符號？",
-    "options": [
-      "＞（大於）",
-      "＜（小於）",
-      "＝（等於）"
-    ],
-    "answer": "＞（大於）",
-    "explanation": "比較左右兩邊的數值大小可得：15 12 ÷1 15 ＞ 15 12 4. 3 1 4 ÷11 4（出自數學綜合複習）。",
-    "difficulty": 1
-  },
-  {
-    "id": "MATH-EX-160",
-    "subject": "math",
-    "unit": "數學綜合複習",
-    "type": "short_answer",
-    "stem": "2÷1.2＝3.5答：3.5 倍2. 一坪大約是3.31 平方公尺。舒婷家有117.6平方公尺，大約是多少坪？（請輸入數字即可）",
-    "options": [],
-    "answer": "35.5",
-    "explanation": "算式參考：(用四捨五入法求商到小數點後第一位)117.6÷3.31＝35.52……≈35.5 → 答：35.5。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "35.5"
-    ]
-  },
-  {
-    "id": "MATH-EX-161",
-    "subject": "math",
-    "unit": "數學綜合複習",
-    "type": "short_answer",
-    "stem": "36×2＝44.72 44.72÷8.6＝5.2答：5.2 公分4. 奶茶和紅茶的容量比是5：7，兩杯飲料的總容量是1200 毫升，奶茶和紅茶的容量各是多少毫升？（請輸入數字即可）",
-    "options": [],
-    "answer": "210",
-    "explanation": "依據「數學綜合複習」解題步驟計算，正確答案為 210人。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "210",
-      "210人",
-      "約210人"
-    ]
-  },
-  {
-    "id": "MATH-EX-162",
-    "subject": "math",
-    "unit": "數學綜合複習",
-    "type": "short_answer",
-    "stem": "5×1440＝720 720÷12＝60(公尺/分)60÷60＝1(公尺/秒)答：1公尺/秒2. 哥哥騎自行車的速率為每秒鐘5 公尺，他沿河堤騎了15 分鐘，共騎了多少公尺？（請輸入數字即可）",
-    "options": [],
-    "answer": "4500",
-    "explanation": "算式參考：15分鐘＝900秒鐘5×900＝4500 → 答：4500公尺。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "4500",
-      "4500公尺",
-      "約4500公尺"
-    ]
-  },
-  {
-    "id": "MATH-EX-163",
-    "subject": "math",
-    "unit": "第 1 單元・最大公因數與最小公倍數",
-    "type": "short_answer",
-    "stem": "6 公尺＝160 公分，1.2 公尺＝120 公分160 和120 的最大公因數：40所以要選用E 磁磚答：E 尺寸的磁磚3.玉玲只用A 尺寸的磁磚，同方向鋪排成一個正方形，排成的最小正方形邊長是多少公分？（請輸入數字即可）",
-    "options": [],
-    "answer": "48",
-    "explanation": "算式參考：用了幾塊A 尺寸的磁磚？16 和24 的最小公倍數：48 48÷16＝3 48÷24＝2 3×2＝6 → 答：48公分。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "48",
-      "48公分",
-      "約48公分"
-    ]
-  },
-  {
-    "id": "MATH-EX-164",
-    "subject": "math",
-    "unit": "第 2 單元・分數除法",
-    "type": "short_answer",
-    "stem": "媽媽煮一次燒仙草的配料，需要 1 5 公斤的綠豆，一包綠豆最多能夠煮幾次？（請輸入數字即可）",
-    "options": [],
-    "answer": "4",
-    "explanation": "算式參考：4 5 ÷ 1 5 ＝4 → 答：4。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "4"
-    ]
-  },
-  {
-    "id": "MATH-EX-165",
+    "id": "MATH-EX-101",
     "subject": "math",
     "unit": "第 5 單元・比與比值",
     "type": "short_answer",
-    "stem": "：(7)，比值是(10 7)。2. 奇奇買了2 杯超大杯、11 杯大杯和15 杯中杯紅茶，得到的點數最多可以換到幾杯蜜香紅茶？（請輸入數字即可）",
+    "stem": "在 80 毫升的水中，加入 20 毫升的果汁，水和果汁的最簡整數比是多少？（請輸入如 4:1）",
     "options": [],
-    "answer": "2",
-    "explanation": "算式參考：如果奇奇想要用點數再多換一杯蜜香紅茶，最少還要集多少點？2＋11＋15＝28 28÷10＝2…8 10－8＝2 → 答：2。",
+    "answer": "4:1",
+    "explanation": "水和果汁的比為 80：20，前後項同除以最大公因數 20，得到最簡整數比 4：1。",
     "difficulty": 2,
     "acceptedAnswers": [
-      "2"
-    ]
-  },
-  {
-    "id": "MATH-EX-166",
-    "subject": "math",
-    "unit": "第 8 單元・認識速率",
-    "type": "short_answer",
-    "stem": "歐洲64約(1067)1000×56÷60＝933.3……≈933 1000×64÷60＝1066.6……≈1067 2. 汽車在進行以速率64 公里/時行駛的撞擊試驗時，從起點到撞上固定牆壁花了0.002 小時，汽車行駛了幾公尺？（請輸入數字即可）",
-    "options": [],
-    "answer": "128",
-    "explanation": "算式參考：64×0.002＝0.128 1000×0.128＝128 → 答：128公尺。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "128",
-      "128公尺",
-      "約128公尺"
-    ]
-  },
-  {
-    "id": "MATH-EX-167",
-    "subject": "math",
-    "unit": "第 5 單元・比與比值",
-    "type": "short_answer",
-    "stem": "在80 毫升的水中，加入20 毫升的果汁，水和果汁的比是多少？（請輸入數字即可）",
-    "options": [],
-    "answer": "4",
-    "explanation": "算式參考：80：20＝4：1 → 答：4。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "4"
-    ]
-  },
-  {
-    "id": "MATH-EX-168",
-    "subject": "math",
-    "unit": "第 5 單元・比與比值",
-    "type": "short_answer",
-    "stem": "佑嘉測量影長時，身高和影長的比是多少？（請輸入數字即可）",
-    "options": [],
-    "answer": "3",
-    "explanation": "算式參考：將比化成最簡整數比。156：260＝3：5 → 答：3。",
-    "difficulty": 2,
-    "acceptedAnswers": [
-      "3"
+      "4:1",
+      "4：1"
     ]
   }
 ]

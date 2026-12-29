@@ -1,9 +1,9 @@
-import type { AnswerLog, Question, Subject } from '@core/types';
+import type { AnswerLog, BattleMode, Question } from '@core/types';
 
 export interface MonsterProfile {
   id: string;
   name: string;
-  subject: Subject;
+  subject: BattleMode;
   floor: number;
   maxHp: number;
   attack: number;
@@ -20,7 +20,7 @@ export interface BattleVisualCue {
 }
 
 export interface BattleState {
-  subject: Subject;
+  subject: BattleMode;
   floor: number;
   isReviewMode: boolean;
   minQuestionsRequired: number;

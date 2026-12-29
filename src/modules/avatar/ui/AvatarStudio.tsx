@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import type { AvatarConfig, EquipmentSlots, PlayerProgress } from '@core/types';
+import type { AvatarConfig, EquipmentSlots, HeroClass, PlayerProgress } from '@core/types';
 import { appStore } from '@core/store';
-import { getGearBySlot, getRarityLabel } from '@data/catalogs/equipmentCatalog';
-import { computeCombatStats, getOwnedInventorySet } from '@modules/economy-shop';
+import { getGearBySlot, getRarityLabel, HERO_CLASSES } from '@data/catalogs/equipmentCatalog';
+import { computeCombatStats, getOwnedInventorySet, switchHeroClass } from '@modules/economy-shop';
 import {
   EYE_COLORS,
   EYE_STYLES,
@@ -27,6 +27,7 @@ function pickRandom<T>(arr: T[]): T {
 }
 
 export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps) {
+  const [heroClass, setHeroClass] = useState<HeroClass>(progress.heroClass ?? 'swordsman');
   const [avatar, setAvatar] = useState<AvatarConfig>(progress.avatar);
   const [equipment, setEquipment] = useState<EquipmentSlots>(progress.equipment);
   const [tab, setTab] = useState<'face' | 'outfit' | 'gear'>('face');
@@ -34,13 +35,20 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
   const [savedNotice, setSavedNotice] = useState(false);
 
   const ownedSet = getOwnedInventorySet(progress);
-  const previewProgress: PlayerProgress = { ...progress, avatar, equipment };
+  const previewProgress: PlayerProgress = { ...progress, heroClass, avatar, equipment };
   const liveStats = computeCombatStats(previewProgress);
 
-  const weaponList = getGearBySlot('weapon');
+  const weaponList = getGearBySlot('weapon').filter((w) => w.classReq === 'all' || w.classReq === heroClass);
   const armorList = getGearBySlot('armor');
   const outfitList = getGearBySlot('outfit');
   const accessoryList = getGearBySlot('accessory');
+
+  function handleSelectClass(nextClass: HeroClass) {
+    const switched = switchHeroClass(previewProgress, nextClass);
+    setHeroClass(switched.heroClass);
+    setEquipment(switched.equipment);
+    setSavedNotice(false);
+  }
 
   function handleRandomizeFace() {
     setAvatar((prev) => ({
@@ -64,6 +72,7 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
       await appStore.updateProgress(
         (prev) => ({
           ...prev,
+          heroClass,
           avatar,
           equipment,
         }),
@@ -159,6 +168,32 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
 
         {/* 右側客製化面板 */}
         <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
+          {/* 四大職業切換列 */}
+          <div>
+            <div className="text-xs font-extrabold text-slate-600 mb-2">選擇冒險職業（不同職業有專屬武器與屬性加成）</div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {(['swordsman', 'mage', 'archer', 'rogue'] as const).map((cls) => {
+                const info = HERO_CLASSES[cls];
+                const active = heroClass === cls;
+                return (
+                  <button
+                    key={cls}
+                    type="button"
+                    onClick={() => handleSelectClass(cls)}
+                    className={`p-2.5 rounded-xl border text-left transition ${
+                      active
+                        ? 'bg-indigo-50 border-indigo-500 text-indigo-900 ring-2 ring-indigo-100'
+                        : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    <div className="text-xs font-extrabold">{info.name}</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5 leading-snug">{info.tagline}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="grid grid-cols-3 gap-2 p-1 bg-slate-100 rounded-xl">
             <button
               type="button"
@@ -358,7 +393,7 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
                         </div>
                         <div className="text-[11px] mt-1 opacity-80">
                           [{getRarityLabel(o.rarity)}] 攻+{o.atk} 防+{o.def} 幸+{o.luck}
-                          {!owned ? `（商店 ${o.price} 金幣或打寶）` : ''}
+                          {!owned ? (o.coinPrice ? `（${o.coinPrice}金幣）` : o.badgePrice ? `（${o.badgePrice}徽章）` : '（魔界/高層掉落）') : ''}
                         </div>
                       </button>
                     );
@@ -474,9 +509,15 @@ export function AvatarStudio({ progress, onBack, onOpenShop }: AvatarStudioProps
                             {!owned && <Lock className="w-3.5 h-3.5" />}
                           </div>
                           <div className="text-[11px] mt-0.5 opacity-80">
-                            攻+{item.atk} 防+{item.def} 幸+{item.luck}
+                            [{getRarityLabel(item.rarity)}] 攻+{item.atk} 防+{item.def} 幸+{item.luck}
                             {item.hp > 0 ? ` 血+${item.hp}` : ''}
-                            {!owned ? `｜${item.price}金幣` : ''}
+                            {!owned
+                              ? item.coinPrice
+                                ? `｜${item.coinPrice}金幣`
+                                : item.badgePrice
+                                  ? `｜${item.badgePrice}徽章`
+                                  : '｜魔界/高層掉落'
+                              : ''}
                           </div>
                         </button>
                       );

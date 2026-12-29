@@ -1,20 +1,30 @@
-import type { PlayerProgress } from '@core/types';
+import type { HeroClass, PlayerProgress, Subject } from '@core/types';
 import {
   EQUIPMENT_BY_ID,
   EQUIPMENT_CATALOG,
+  getTotalBadges,
+  HERO_CLASSES,
   STARTER_ITEM_IDS,
 } from '@data/catalogs/equipmentCatalog';
 import type { GearItem, ItemRarity } from '@data/catalogs/equipmentCatalog';
+
+export const DEMON_REALM_REQUIRED_CLEAR_FLOOR = 15;
 
 export interface CombatStats {
   maxHp: number;
   attack: number;
   defense: number;
   luck: number;
-  /** 綜合戰鬥力（CP） */
   combatPower: number;
-  /** 勝利時觸發掉寶的機率（%） */
   dropChancePct: number;
+}
+
+export interface LootRollParams {
+  luck: number;
+  floor: number;
+  isDemonRealm: boolean;
+  heroClass: HeroClass;
+  ownedIds: string[];
 }
 
 export interface LootDropResult {
@@ -32,17 +42,27 @@ interface StatModifier {
   hp: number;
 }
 
+export function isDemonRealmUnlocked(progress: PlayerProgress): boolean {
+  const f = progress.floors ?? { mandarin: 1, math: 1, social: 1, demon: 1 };
+  // 通過第 15 關代表目前樓層已晉升至第 16 層以上
+  return (
+    (f.mandarin ?? 1) > DEMON_REALM_REQUIRED_CLEAR_FLOOR &&
+    (f.math ?? 1) > DEMON_REALM_REQUIRED_CLEAR_FLOOR &&
+    (f.social ?? 1) > DEMON_REALM_REQUIRED_CLEAR_FLOOR
+  );
+}
+
 /**
- * 嚴格遵守 RPG Modifier Stack 設計：
- * 基礎屬性由等級決定，裝備（武器、防具、衣服、飾品）各自以獨立 source 加入修飾值，
- * 替換或卸下裝備時即時重算，絕不會產生數值殘留錯誤。
+ * 嚴格遵守 RPG Modifier Stack：基礎等級 + 職業傾向 + 四欄位裝備（武器／防具／衣服／飾品）
  */
 export function computeCombatStats(progress: PlayerProgress): CombatStats {
   const level = Math.max(1, progress.level || 1);
-  const baseHp = 100 + (level - 1) * 12;
-  const baseAtk = 20 + (level - 1) * 3;
-  const baseDef = 8 + (level - 1) * 2;
-  const baseLuck = 5 + (level - 1);
+  const classInfo = HERO_CLASSES[progress.heroClass ?? 'swordsman'];
+
+  const baseHp = 100 + (level - 1) * 12 + classInfo.bonusHp;
+  const baseAtk = 18 + (level - 1) * 3 + classInfo.bonusAtk;
+  const baseDef = 6 + (level - 1) * 2 + classInfo.bonusDef;
+  const baseLuck = 4 + (level - 1) + classInfo.bonusLuck;
 
   const equippedIds: Array<{ slot: string; id: string | null | undefined }> = [
     { slot: 'weapon', id: progress.equipment?.weaponId },
@@ -56,6 +76,7 @@ export function computeCombatStats(progress: PlayerProgress): CombatStats {
     if (!entry.id) continue;
     const gear = EQUIPMENT_BY_ID[entry.id];
     if (!gear) continue;
+    if (gear.classReq !== 'all' && gear.classReq !== (progress.heroClass ?? 'swordsman')) continue;
     mods.push({
       source: `${entry.slot}:${gear.id}`,
       atk: gear.atk,
@@ -70,10 +91,8 @@ export function computeCombatStats(progress: PlayerProgress): CombatStats {
   const luck = baseLuck + mods.reduce((sum, m) => sum + m.luck, 0);
   const maxHp = baseHp + mods.reduce((sum, m) => sum + m.hp, 0);
 
-  // 綜合戰鬥力公式
   const combatPower = Math.round(attack * 3.5 + defense * 2.5 + luck * 2 + maxHp * 0.5);
-  // 掉寶機率：基礎 20% + 每點幸運值 +1.2%，最高 85%
-  const dropChancePct = Math.min(85, Math.round(20 + luck * 1.2));
+  const dropChancePct = Math.min(85, Math.round(22 + luck * 1.1));
 
   return { maxHp, attack, defense, luck, combatPower, dropChancePct };
 }
@@ -82,24 +101,89 @@ export function getOwnedInventorySet(progress: PlayerProgress): Set<string> {
   return new Set<string>([...STARTER_ITEM_IDS, ...(progress.inventoryIds ?? [])]);
 }
 
+export function switchHeroClass(progress: PlayerProgress, nextClass: HeroClass): PlayerProgress {
+  const owned = getOwnedInventorySet(progress);
+  const classWeapons = EQUIPMENT_CATALOG.filter(
+    (g) => g.slot === 'weapon' && g.classReq === nextClass && owned.has(g.id),
+  ).sort((a, b) => b.atk - a.atk);
+
+  const bestWeaponId = classWeapons[0]?.id ?? HERO_CLASSES[nextClass].starterWeaponId;
+  return {
+    ...progress,
+    heroClass: nextClass,
+    equipment: {
+      ...progress.equipment,
+      weaponId: bestWeaponId,
+    },
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * 金幣購買（僅限 一般 / 精良 / 稀有）
+ */
 export function purchaseGearItem(
   progress: PlayerProgress,
   itemId: string,
 ): { ok: boolean; error?: string; nextProgress?: PlayerProgress } {
   const item = EQUIPMENT_BY_ID[itemId];
-  if (!item) return { ok: false, error: '找不到此商品' };
+  if (!item) return { ok: false, error: '找不到此裝備' };
+  if (item.coinPrice === null) {
+    return { ok: false, error: '此階級裝備無法使用金幣購買！' };
+  }
 
   const owned = getOwnedInventorySet(progress);
   if (owned.has(itemId)) return { ok: false, error: '你已經擁有這件裝備囉！' };
-  if (progress.coins < item.price) {
-    return { ok: false, error: `金幣不足！還差 ${item.price - progress.coins} 金幣` };
+  if (progress.coins < item.coinPrice) {
+    return { ok: false, error: `金幣不足！還差 ${item.coinPrice - progress.coins} 金幣` };
   }
 
   return {
     ok: true,
     nextProgress: {
       ...progress,
-      coins: progress.coins - item.price,
+      coins: progress.coins - item.coinPrice,
+      inventoryIds: Array.from(new Set([...owned, itemId])),
+      updatedAt: new Date().toISOString(),
+    },
+  };
+}
+
+/**
+ * 徽章換取（僅限 一般 / 精良 / 稀有 / 史詩 / 傳說；神話與永恆不可換取）
+ */
+export function exchangeGearWithBadges(
+  progress: PlayerProgress,
+  itemId: string,
+): { ok: boolean; error?: string; nextProgress?: PlayerProgress } {
+  const item = EQUIPMENT_BY_ID[itemId];
+  if (!item) return { ok: false, error: '找不到此裝備' };
+  if (item.badgePrice === null) {
+    return { ok: false, error: '神話與永恆裝備無法兌換，僅能透過高層打怪或挑戰魔界掉落！' };
+  }
+
+  const owned = getOwnedInventorySet(progress);
+  if (owned.has(itemId)) return { ok: false, error: '你已經擁有這件裝備囉！' };
+
+  const total = getTotalBadges(progress.badges);
+  if (total < item.badgePrice) {
+    return { ok: false, error: `徽章不足！需要 ${item.badgePrice} 枚領域徽章（目前 ${total} 枚）` };
+  }
+
+  // 依序從三科徽章扣除
+  let remaining = item.badgePrice;
+  const nextBadges = { ...progress.badges };
+  for (const subj of ['mandarin', 'math', 'social'] as Subject[]) {
+    const deduct = Math.min(nextBadges[subj], remaining);
+    nextBadges[subj] -= deduct;
+    remaining -= deduct;
+  }
+
+  return {
+    ok: true,
+    nextProgress: {
+      ...progress,
+      badges: nextBadges,
       inventoryIds: Array.from(new Set([...owned, itemId])),
       updatedAt: new Date().toISOString(),
     },
@@ -115,7 +199,12 @@ export function equipGearItem(
 
   const owned = getOwnedInventorySet(progress);
   if (!owned.has(itemId)) {
-    return { ok: false, error: '尚未擁有此裝備，請先到商店購買或打寶取得！' };
+    return { ok: false, error: '尚未擁有此裝備！' };
+  }
+
+  const heroClass = progress.heroClass ?? 'swordsman';
+  if (item.classReq !== 'all' && item.classReq !== heroClass) {
+    return { ok: false, error: `這件裝備僅限【${HERO_CLASSES[item.classReq].name}】穿戴，請先切換職業！` };
   }
 
   if (item.slot === 'outfit') {
@@ -146,37 +235,60 @@ export function equipGearItem(
 }
 
 /**
- * 戰鬥勝利掉寶計算：幸運值越高，觸發掉寶機率越高、抽中稀有以上裝備的權重也越高！
+ * 戰鬥勝利掉寶計算：
+ * - 魔界副本：中機率（基礎 40% + 幸運加成，最高 80%）直接掉落「神話」或「永恆」裝備！
+ * - 一般三科副本：依幸運值決定是否掉寶，並隨樓層難度上升逐步解鎖並提高史詩／傳說／神話／永恆權重！
  */
 export function rollBattleLoot(
-  luck: number,
-  ownedIds: string[],
+  params: LootRollParams,
   rng: () => number = Math.random,
 ): LootDropResult {
-  const dropChance = Math.min(0.85, 0.2 + luck * 0.012);
+  const { luck, floor, isDemonRealm, heroClass, ownedIds } = params;
+
+  const dropChance = isDemonRealm
+    ? Math.min(0.8, 0.4 + luck * 0.008)
+    : Math.min(0.85, 0.22 + luck * 0.011);
+
   if (rng() > dropChance) {
     return { dropped: false };
   }
 
-  const droppable = EQUIPMENT_CATALOG.filter((item) => item.rarity !== 'starter');
-  if (droppable.length === 0) return { dropped: false };
+  let rarityWeights: Partial<Record<ItemRarity, number>>;
+  if (isDemonRealm) {
+    // 魔界專屬：中機率直接出神話與永恆（幸運與魔界層數越高，永恆權重越高）
+    rarityWeights = {
+      mythic: 65,
+      eternal: 35 + Math.min(25, floor * 2 + luck * 0.2),
+    };
+  } else {
+    rarityWeights = {
+      common: Math.max(10, 45 - floor * 2),
+      uncommon: 35,
+      rare: 20 + Math.min(20, floor * 1.5),
+      epic: floor >= 3 ? 6 + (floor - 2) * 2.2 : 0,
+      legendary: floor >= 6 ? 2 + (floor - 5) * 1.5 : 0,
+      mythic: floor >= 10 ? 0.6 + (floor - 9) * 0.45 : 0,
+      eternal: floor >= 14 ? 0.2 + (floor - 13) * 0.25 : 0,
+    };
+  }
 
-  // 幸運值越高，高稀有度權重越高
-  const rarityWeights: Record<Exclude<ItemRarity, 'starter'>, number> = {
-    common: 55,
-    rare: 28 + Math.min(20, luck * 0.4),
-    epic: 12 + Math.min(18, luck * 0.35),
-    legendary: 3 + Math.min(12, luck * 0.25),
-  };
+  // 優先掉落適合當前職業或全職業通用的非新手裝備
+  const eligible = EQUIPMENT_CATALOG.filter((item) => {
+    if (STARTER_ITEM_IDS.includes(item.id as (typeof STARTER_ITEM_IDS)[number])) return false;
+    if (item.classReq !== 'all' && item.classReq !== heroClass) return false;
+    return (rarityWeights[item.rarity] ?? 0) > 0;
+  });
 
-  const weightedPool = droppable.map((item) => ({
+  if (eligible.length === 0) return { dropped: false };
+
+  const weighted = eligible.map((item) => ({
     item,
-    weight: rarityWeights[item.rarity as Exclude<ItemRarity, 'starter'>] ?? 10,
+    weight: rarityWeights[item.rarity] ?? 0,
   }));
-  const totalWeight = weightedPool.reduce((s, e) => s + e.weight, 0);
+  const totalWeight = weighted.reduce((sum, e) => sum + e.weight, 0);
   let pick = rng() * totalWeight;
-  let chosen = weightedPool[0].item;
-  for (const entry of weightedPool) {
+  let chosen = weighted[0].item;
+  for (const entry of weighted) {
     pick -= entry.weight;
     if (pick <= 0) {
       chosen = entry.item;
@@ -185,10 +297,11 @@ export function rollBattleLoot(
   }
 
   const isDuplicate = ownedIds.includes(chosen.id);
+  const fallbackVal = chosen.coinPrice ?? (chosen.badgePrice ? chosen.badgePrice * 35 : 400);
   return {
     dropped: true,
     item: chosen,
     isDuplicate,
-    bonusCoins: isDuplicate ? Math.max(25, Math.round(chosen.price * 0.35)) : 0,
+    bonusCoins: isDuplicate ? Math.max(30, Math.round(fallbackVal * 0.35)) : 0,
   };
 }

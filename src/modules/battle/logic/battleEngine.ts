@@ -1,4 +1,4 @@
-import type { AnswerLog, PlayerProgress, Question, Subject } from '@core/types';
+import type { AnswerLog, BattleMode, HeroClass, PlayerProgress, Question } from '@core/types';
 import { checkQuestionAnswer } from '@modules/question-bank';
 import { computeCombatStats, getOwnedInventorySet, rollBattleLoot } from '@modules/economy-shop';
 import { getRarityLabel } from '@data/catalogs/equipmentCatalog';
@@ -6,7 +6,7 @@ import type { BattleRewards, BattleState, MonsterProfile } from '../types';
 
 export const MIN_QUESTIONS_TO_CLEAR = 8;
 
-const BASE_MONSTERS: Record<Subject, Omit<MonsterProfile, 'floor'>> = {
+const BASE_MONSTERS: Record<BattleMode, Omit<MonsterProfile, 'floor'>> = {
   mandarin: {
     id: 'mon-ink-golem',
     name: '文墨靈狐',
@@ -37,20 +37,31 @@ const BASE_MONSTERS: Record<Subject, Omit<MonsterProfile, 'floor'>> = {
     primaryColor: 0x10b981,
     accentColor: 0x6ee7b7,
   },
+  demon: {
+    id: 'mon-chaos-lord',
+    name: '混沌深淵魔王',
+    subject: 'demon',
+    maxHp: 280,
+    attack: 28,
+    defense: 20,
+    primaryColor: 0x7e22ce,
+    accentColor: 0xef4444,
+  },
 };
 
 /**
- * 依樓層計算怪物血量與屬性：每上升一層血量穩定大幅提升 (+50 HP / 層)。
+ * 依樓層計算怪物血量與屬性：每上升一層血量穩定大幅提升 (+50 HP / 層；魔界 +70 HP / 層)。
  */
-export function getMonsterForSubject(subject: Subject, floor = 1): MonsterProfile {
+export function getMonsterForSubject(subject: BattleMode, floor = 1): MonsterProfile {
   const safeFloor = Math.max(1, Math.floor(floor));
   const base = BASE_MONSTERS[subject];
+  const hpStep = subject === 'demon' ? 70 : 50;
   return {
     ...base,
     floor: safeFloor,
     name: `第 ${safeFloor} 層・${base.name}`,
-    maxHp: base.maxHp + (safeFloor - 1) * 50,
-    attack: base.attack + (safeFloor - 1) * 2,
+    maxHp: base.maxHp + (safeFloor - 1) * hpStep,
+    attack: base.attack + (safeFloor - 1) * (subject === 'demon' ? 3 : 2),
     defense: base.defense + Math.floor((safeFloor - 1) * 1.5),
   };
 }
@@ -65,7 +76,7 @@ export function computeDamage(rawAttack: number, targetDefense: number, multipli
 }
 
 export function createBattleState(
-  subject: Subject,
+  subject: BattleMode,
   deck: Question[],
   progress: PlayerProgress,
   isReviewMode = false,
@@ -123,7 +134,7 @@ export function submitBattleAnswer(
   const log: AnswerLog = {
     logId: `log-${Date.now()}-${nextAnsweredCount}`,
     userId,
-    subject: state.subject,
+    subject: question.subject,
     questionId: question.id,
     selectedAnswer: submittedAnswer.trim(),
     isCorrect,
@@ -213,23 +224,31 @@ export function calculateBattleRewards(
   state: BattleState,
   todayBattleCountForSubject: number,
   ownedIds: string[] = [],
+  heroClass: HeroClass = 'swordsman',
 ): BattleRewards {
   const correctCount = state.logs.filter((l) => l.isCorrect).length;
-  const floorBonus = 1 + (state.floor - 1) * 0.2;
+  const isDemonRealm = state.subject === 'demon';
+  const floorBonus = 1 + (state.floor - 1) * 0.2 + (isDemonRealm ? 0.5 : 0);
   const baseCoins = (correctCount * 10 + (state.status === 'victory' ? 30 : 5)) * floorBonus;
   const baseExp = (correctCount * 14 + (state.status === 'victory' ? 35 : 10)) * floorBonus;
 
   let rewardMultiplier = 1;
   if (state.isReviewMode) {
     rewardMultiplier = 2;
-  } else if (todayBattleCountForSubject >= 3) {
+  } else if (!isDemonRealm && todayBattleCountForSubject >= 3) {
     rewardMultiplier = 0.6;
   }
 
   let lootDrop: BattleRewards['lootDrop'];
   let extraLootCoins = 0;
   if (state.status === 'victory') {
-    const roll = rollBattleLoot(state.heroLuck, ownedIds);
+    const roll = rollBattleLoot({
+      luck: state.heroLuck,
+      floor: state.floor,
+      isDemonRealm,
+      heroClass,
+      ownedIds,
+    });
     if (roll.dropped && roll.item) {
       extraLootCoins = roll.bonusCoins ?? 0;
       lootDrop = {
@@ -271,11 +290,13 @@ export function applyRewardsAndWrongBook(
   }
 
   const now = new Date().toISOString();
+  const questionMap = new Map(state.deck.map((q) => [q.id, q.subject]));
   for (const item of state.newWrongEntries) {
     const existing = nextWrongBook[item.questionId];
+    const qSubj = questionMap.get(item.questionId) ?? (state.subject === 'demon' ? 'mandarin' : state.subject);
     nextWrongBook[item.questionId] = {
       questionId: item.questionId,
-      subject: state.subject,
+      subject: qSubj,
       wrongCount: (existing?.wrongCount ?? 0) + 1,
       lastSelected: item.selectedAnswer,
       lastWrongAt: now,
@@ -290,9 +311,21 @@ export function applyRewardsAndWrongBook(
 
   const currentFloor = prev.floors?.[state.subject] ?? 1;
   const nextFloors = {
-    ...(prev.floors ?? { mandarin: 1, math: 1, social: 1 }),
+    ...(prev.floors ?? { mandarin: 1, math: 1, social: 1, demon: 1 }),
     [state.subject]: rewards.floorAdvanced ? currentFloor + 1 : currentFloor,
   };
+
+  const nextBadges =
+    state.subject === 'demon'
+      ? {
+          mandarin: prev.badges.mandarin + rewards.badgeEarned,
+          math: prev.badges.math + rewards.badgeEarned,
+          social: prev.badges.social + rewards.badgeEarned,
+        }
+      : {
+          ...prev.badges,
+          [state.subject]: prev.badges[state.subject] + rewards.badgeEarned,
+        };
 
   const ownedSet = getOwnedInventorySet(prev);
   if (rewards.lootDrop && !rewards.lootDrop.isDuplicate) {
@@ -304,10 +337,7 @@ export function applyRewardsAndWrongBook(
     level: nextLevel,
     exp: nextExp,
     coins: prev.coins + rewards.coinsEarned,
-    badges: {
-      ...prev.badges,
-      [state.subject]: prev.badges[state.subject] + rewards.badgeEarned,
-    },
+    badges: nextBadges,
     floors: nextFloors,
     inventoryIds: Array.from(ownedSet),
     wrongBook: nextWrongBook,
