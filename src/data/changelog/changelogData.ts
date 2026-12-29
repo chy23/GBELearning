@@ -88,6 +88,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.9.7',
+    date: '2026-12-29',
+    headline: '暫時恢復雲端優先＋預設題庫備援模式（待匯入試算表後再移除）',
+    items: [
+      {
+        category: '優化',
+        title: '暫時恢復試算表空白時的預設題庫備援，確保隨時可測試',
+        details:
+          '保留 Google 試算表優先讀取與後台 JSON/CSV 上傳功能，當試算表尚未匯入題目時暫時自動備援讀取，待教師於本機匯入試算表後可隨時再次移除。',
+      },
+    ],
+  },
+  {
     version: 'v1.9.6',
     date: '2026-12-29',
     headline: '個人小島升級 2.5D 立體浮空島，主角、寵物與坐騎自由漫步',
