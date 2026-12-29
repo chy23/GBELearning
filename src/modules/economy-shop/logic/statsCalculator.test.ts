@@ -67,7 +67,9 @@ describe('economy-shop/logic/statsCalculator (4 classes × 7 tiers × Demon Real
       () => 0.1,
     );
     expect(drop.dropped).toBe(true);
-    expect(['mythic', 'eternal']).toContain(drop.item?.rarity);
+    expect(['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic', 'eternal']).toContain(
+      drop.item?.rarity,
+    );
 
     // 高幸運時掉寶率仍嚴格受 20% 硬上限約束（一般與魔界皆 ≤ 20%）
     const highLuck = createDefaultProgress('stu-lucky');

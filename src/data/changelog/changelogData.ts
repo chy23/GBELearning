@@ -88,6 +88,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.10.4',
+    date: '2026-12-30',
+    headline: '魔界副本開放掉落全七階與全職業所有裝備',
+    items: [
+      {
+        category: '優化',
+        title: '魔界副本掉寶池擴充為全七階（一般～永恆）與四大職業所有裝備',
+        details:
+          '解除魔界副本原本僅限神話／永恆與單一職業的掉寶限制，現在在維持最高 20% 掉寶率上限的前提下，魔界可隨機掉落全遊戲所有非新手裝備（且神話／永恆權重依然顯著高於一般關卡），多餘裝備可於冒險背包批量賣出換取星光碎片。',
+      },
+    ],
+  },
+  {
     version: 'v1.10.3',
     date: '2026-12-30',
     headline: '掉寶率上限重設為 20%＋新增基礎／中階／進階三階段 45 關挑戰制度',

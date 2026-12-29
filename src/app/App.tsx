@@ -812,14 +812,14 @@ export function App() {
                         <Flame className="w-3.5 h-3.5" /> 魔界・第 {progress.floors?.demon ?? 1} 層
                       </span>
                       <span className="text-xs font-bold bg-pink-500/40 border border-pink-400/60 px-2.5 py-0.5 rounded-full">
-                        中機率掉落神話／永恆裝備
+                        全七階＆全職業裝備皆有機會掉落
                       </span>
                     </div>
                     <h3 className="font-display text-xl font-extrabold flex items-center gap-2">
                       <Flame className="w-5 h-5 text-amber-400" /> 終極挑戰：魔界・混沌深淵魔王
                     </h3>
                     <p className="text-xs text-purple-200">
-                      隨機混合國語、數學、社會三科題目！打倒魔王並答滿 8 題即可獲得魔界專屬神話／永恆掉寶機會！
+                      隨機混合國語、數學、社會三科題目！打倒魔王並答滿 8 題，即有機會掉落全七階（一般～永恆）與四大職業所有裝備！
                     </p>
                   </div>
                   <span className="shrink-0 px-5 py-3 rounded-2xl bg-amber-400 text-slate-900 font-extrabold text-sm inline-flex items-center gap-1.5 shadow-md">

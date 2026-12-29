@@ -255,7 +255,7 @@ export function equipGearItem(
 /**
  * 戰鬥勝利掉寶計算（嚴格上限 20%）：
  * - 一般三科副本：基礎 4% + 幸運遞減加成，最高 20%。
- * - 魔界副本：基礎 8% + 幸運遞減加成，最高 20%（且保證只出「神話」或「永恆」裝備）。
+ * - 魔界副本：基礎 8% + 幸運遞減加成，最高 20%，可掉落全七階（一般～永恆）與全職業所有裝備（神話／永恆機率大幅提高）。
  */
 export function rollBattleLoot(
   params: LootRollParams,
@@ -273,10 +273,15 @@ export function rollBattleLoot(
 
   let rarityWeights: Partial<Record<ItemRarity, number>>;
   if (isDemonRealm) {
-    // 魔界專屬：中機率出神話與永恆（神話為主、永恆更稀有）
+    // 魔界副本：可掉落全七階（一般～永恆）所有裝備，且高階神話／永恆權重顯著提升
     rarityWeights = {
-      mythic: 75,
-      eternal: 25 + Math.min(18, floor * 1.5 + luck * 0.12),
+      common: 8,
+      uncommon: 12,
+      rare: 16,
+      epic: 20,
+      legendary: 18,
+      mythic: 16 + Math.min(10, floor * 0.8),
+      eternal: 10 + Math.min(10, floor * 0.6 + luck * 0.05),
     };
   } else {
     rarityWeights = {
@@ -290,10 +295,10 @@ export function rollBattleLoot(
     };
   }
 
-  // 優先掉落適合當前職業或全職業通用的非新手裝備
+  // 魔界副本可掉落全職業所有非新手裝備；一般三科優先掉落適合當前職業或全職業通用裝備
   const eligible = EQUIPMENT_CATALOG.filter((item) => {
     if (STARTER_ITEM_IDS.includes(item.id as (typeof STARTER_ITEM_IDS)[number])) return false;
-    if (item.classReq !== 'all' && item.classReq !== heroClass) return false;
+    if (!isDemonRealm && item.classReq !== 'all' && item.classReq !== heroClass) return false;
     return (rarityWeights[item.rarity] ?? 0) > 0;
   });
 
