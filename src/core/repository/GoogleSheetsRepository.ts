@@ -164,6 +164,24 @@ export class GoogleSheetsRepository implements IRepository {
     }
   }
 
+  async importQuestions(
+    subject: Subject,
+    questions: Question[],
+    mode: 'append' | 'replace',
+    token: string,
+  ): Promise<{ ok: boolean; importedCount: number; error?: string }> {
+    try {
+      return await this.post<{ ok: boolean; importedCount: number; error?: string }>('importQuestions', {
+        subject,
+        questions,
+        mode,
+        token,
+      });
+    } catch (err) {
+      return { ok: false, importedCount: 0, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
   async flushPendingQueue(): Promise<void> {
     const pendingRaw = localStorage.getItem(PENDING_PROGRESS_KEY);
     if (pendingRaw) {

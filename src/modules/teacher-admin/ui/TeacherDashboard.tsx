@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { CUSTOM_GAS_URL_KEY, getConfiguredGasUrl, repository } from '@core/repository';
 import type { ClassSummaryRow, StudentCreateInput } from '@core/repository';
 import type { Subject } from '@core/types';
-import { SEED_QUESTIONS } from '@data/questions/sampleQuestions';
+import { SEED_QUESTIONS, SEED_QUESTIONS_BY_SUBJECT } from '@data/questions/sampleQuestions';
 import { getQuestionTypeLabel, getSubjectLabel } from '@modules/question-bank';
+import { parseQuestionsFromFile, parseStudentsFromCsv } from '../logic/importParsers';
 import { StudentSlipsModal } from './StudentSlipsModal';
 import gasCodeRaw from '../../../../gas/Code.gs?raw';
 import {
@@ -12,6 +13,9 @@ import {
   UserPlus,
   Printer,
   Download,
+  Upload,
+  CloudUpload,
+  RefreshCw,
   BookOpen,
   Wand2,
   Trash2,
@@ -66,6 +70,101 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
   const [newTeacherPass, setNewTeacherPass] = useState('');
   const [credMessage, setCredMessage] = useState('');
   const [savingCred, setSavingCred] = useState(false);
+  const [cloudImporting, setCloudImporting] = useState(false);
+  const [cloudImportMsg, setCloudImportMsg] = useState('');
+  const [cloudCounts, setCloudCounts] = useState<Record<Subject, number | null>>({
+    mandarin: null,
+    math: null,
+    social: null,
+  });
+
+  async function refreshCloudQuestionCounts() {
+    if (repository.mode !== 'google_sheets') return;
+    try {
+      const [m, ma, s] = await Promise.all([
+        repository.fetchQuestions('mandarin'),
+        repository.fetchQuestions('math'),
+        repository.fetchQuestions('social'),
+      ]);
+      setCloudCounts({ mandarin: m.length, math: ma.length, social: s.length });
+    } catch {
+      // ignore
+    }
+  }
+
+  useEffect(() => {
+    if (tab === 'questions' && repository.mode === 'google_sheets') {
+      void refreshCloudQuestionCounts();
+    }
+  }, [tab]);
+
+  async function handleSyncSeedToCloud(subject: Subject | 'all') {
+    setCloudImporting(true);
+    setCloudImportMsg('');
+    try {
+      const targets: Subject[] = subject === 'all' ? ['mandarin', 'math', 'social'] : [subject];
+      let total = 0;
+      for (const subj of targets) {
+        const res = await repository.importQuestions(subj, SEED_QUESTIONS_BY_SUBJECT[subj], 'append', token);
+        if (!res.ok) {
+          setCloudImportMsg(`⚠️ 匯入${getSubjectLabel(subj)}失敗：${res.error ?? '請確認 GAS 核心已同步最新'}`);
+          return;
+        }
+        total += res.importedCount;
+      }
+      setCloudImportMsg(
+        repository.mode === 'google_sheets'
+          ? `✅ 已成功匯入 ${total} 題至 Google 試算表雲端題庫（重複題號已自動略過）！`
+          : `⚠️ 目前為本機測試模式，已暫存 ${total} 題於本機。請先連線 GAS 網址即可匯入 Google 試算表。`,
+      );
+      await refreshCloudQuestionCounts();
+    } finally {
+      setCloudImporting(false);
+    }
+  }
+
+  async function handleUploadQuestionFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setCloudImporting(true);
+    setCloudImportMsg('');
+    try {
+      const text = await file.text();
+      const parsed = parseQuestionsFromFile(text, file.name, questionSubject);
+      if (parsed.length === 0) {
+        setCloudImportMsg('⚠️ 檔案中找不到有效題目，請確認 CSV（14 欄格式）或 JSON 結構正確。');
+        return;
+      }
+      const res = await repository.importQuestions(questionSubject, parsed, 'append', token);
+      if (res.ok) {
+        setCloudImportMsg(
+          `✅ 已從「${file.name}」成功匯入 ${res.importedCount} 題${getSubjectLabel(questionSubject)}題目至雲端！`,
+        );
+        await refreshCloudQuestionCounts();
+      } else {
+        setCloudImportMsg(`⚠️ 雲端匯入失敗：${res.error ?? '請稍後再試'}`);
+      }
+    } catch (err) {
+      setCloudImportMsg(`⚠️ 解析檔案失敗：${err instanceof Error ? err.message : '格式錯誤'}`);
+    } finally {
+      setCloudImporting(false);
+    }
+  }
+
+  async function handleUploadStudentsCsv(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const text = await file.text();
+    const parsed = parseStudentsFromCsv(text);
+    if (parsed.length === 0) {
+      setCreateMessage('⚠️ 找不到有效學生資料，CSV 格式應為：座號,姓名,帳號,密碼');
+      return;
+    }
+    setDraftStudents(parsed);
+    setCreateMessage(`✅ 已從「${file.name}」載入 ${parsed.length} 位學生名單，請核對後點選「建立並寫入試算表」！`);
+  }
 
   useEffect(() => {
     localStorage.setItem(SLIP_DRAFT_KEY, JSON.stringify(draftStudents));
@@ -340,6 +439,10 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
               >
                 <Wand2 className="w-3.5 h-3.5" /> 一鍵產生 1～25 號帳密
               </button>
+              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">
+                <Upload className="w-3.5 h-3.5" /> 匯入學生 CSV
+                <input type="file" accept=".csv,text/csv" onChange={handleUploadStudentsCsv} className="hidden" />
+              </label>
               <button
                 type="button"
                 onClick={handleAddRow}
@@ -488,6 +591,68 @@ export function TeacherDashboard({ token, onBack, backButtonLabel = '返回大�
 
       {tab === 'questions' && (
         <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
+          {/* 雲端試算表題庫匯入與同步工具列 */}
+          <div className="rounded-2xl bg-indigo-50/70 border border-indigo-200 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-extrabold text-indigo-900 flex items-center gap-2">
+                <CloudUpload className="w-4 h-4 text-indigo-600" />
+                雲端試算表題庫匯入（免手動貼表）
+                {repository.mode === 'google_sheets' && (
+                  <span className="font-normal text-indigo-700">
+                    ｜目前雲端試算表題數：國語 {cloudCounts.mandarin ?? '…'}・數學 {cloudCounts.math ?? '…'}・社會{' '}
+                    {cloudCounts.social ?? '…'}
+                  </span>
+                )}
+              </div>
+              {repository.mode === 'google_sheets' && (
+                <button
+                  type="button"
+                  onClick={() => void refreshCloudQuestionCounts()}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-indigo-700 hover:underline"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> 重新讀取雲端題數
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={cloudImporting}
+                onClick={() => void handleSyncSeedToCloud('all')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-extrabold shadow-xs"
+              >
+                <CloudUpload className="w-3.5 h-3.5" />
+                {cloudImporting ? '匯入雲端中…' : `一鍵匯入全部 6上題庫（${SEED_QUESTIONS.length} 題）至試算表`}
+              </button>
+
+              <button
+                type="button"
+                disabled={cloudImporting}
+                onClick={() => void handleSyncSeedToCloud(questionSubject)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-indigo-300 hover:bg-indigo-50 disabled:opacity-60 text-indigo-800 text-xs font-bold"
+              >
+                僅匯入目前科目（{getSubjectLabel(questionSubject)}）至試算表
+              </button>
+
+              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold cursor-pointer">
+                <Upload className="w-3.5 h-3.5" /> 上傳 CSV / JSON 檔匯入至{getSubjectLabel(questionSubject)}雲端
+                <input
+                  type="file"
+                  accept=".csv,.json,text/csv,application/json"
+                  onChange={handleUploadQuestionFile}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            {cloudImportMsg && (
+              <div className="rounded-xl bg-white border border-indigo-200 px-3.5 py-2 text-xs font-semibold text-slate-800">
+                {cloudImportMsg}
+              </div>
+            )}
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex gap-2">
               {(['mandarin', 'math', 'social'] as const).map((subj) => (

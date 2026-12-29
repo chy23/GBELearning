@@ -82,6 +82,8 @@ function handlePost(body) {
       return jsonResponse_(handleBatchCreateStudents_(body));
     case 'updateTeacherCredentials':
       return jsonResponse_(handleUpdateTeacherCredentials_(body));
+    case 'importQuestions':
+      return jsonResponse_(handleImportQuestions_(body));
     default:
       return jsonResponse_({ ok: false, error: '未知的 API 指令：' + action });
   }
@@ -354,6 +356,72 @@ function handleUpdateTeacherCredentials_(body) {
       }
     }
     return { ok: false, error: '找不到對應的教師帳號列' };
+  });
+}
+
+/**
+ * 老師後台批次匯入題庫到 Google 試算表（支援 append 去重追加 或 replace 覆蓋同步）
+ */
+function handleImportQuestions_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, importedCount: 0, error: '僅限教師匯入雲端題庫' };
+  }
+  const map = { mandarin: SHEETS.Q_MANDARIN, math: SHEETS.Q_MATH, social: SHEETS.Q_SOCIAL };
+  const sheetName = map[body.subject];
+  if (!sheetName) return { ok: false, importedCount: 0, error: '無效的領域：' + body.subject };
+
+  const questions = Array.isArray(body.questions) ? body.questions : [];
+  const mode = body.mode === 'replace' ? 'replace' : 'append';
+  if (questions.length === 0) return { ok: true, importedCount: 0 };
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName(sheetName);
+
+    const existingIds = {};
+    if (mode === 'replace') {
+      const lastRow = sheet.getLastRow();
+      if (lastRow > 1) {
+        sheet.deleteRows(2, lastRow - 1);
+      }
+    } else {
+      const existingRows = sheet.getDataRange().getValues();
+      for (let i = 1; i < existingRows.length; i++) {
+        existingIds[String(existingRows[i][0]).trim()] = true;
+      }
+    }
+
+    const toWrite = [];
+    for (let j = 0; j < questions.length; j++) {
+      const q = questions[j];
+      const qid = String(q.id || ('Q-' + Date.now() + '-' + j)).trim();
+      if (mode === 'append' && existingIds[qid]) continue;
+      const opts = Array.isArray(q.options) ? q.options : [];
+      toWrite.push([
+        qid,
+        String(q.unit || '綜合單元'),
+        String(q.type || 'choice'),
+        String(q.stem || ''),
+        q.zhuyinTokens ? JSON.stringify(q.zhuyinTokens) : '',
+        String(q.imageUrl || ''),
+        String(opts[0] || ''),
+        String(opts[1] || ''),
+        String(opts[2] || ''),
+        String(opts[3] || ''),
+        String(q.answer || ''),
+        String(q.explanation || ''),
+        Number(q.difficulty || 1),
+        Array.isArray(q.acceptedAnswers) ? q.acceptedAnswers.join('|') : '',
+      ]);
+      existingIds[qid] = true;
+    }
+
+    if (toWrite.length > 0) {
+      sheet.getRange(sheet.getLastRow() + 1, 1, toWrite.length, 14).setValues(toWrite);
+    }
+
+    return { ok: true, importedCount: toWrite.length };
   });
 }
 

@@ -187,6 +187,19 @@ export class LocalMockRepository implements IRepository {
     return { ok: true };
   }
 
+  async importQuestions(
+    subject: Subject,
+    questions: Question[],
+    mode: 'append' | 'replace',
+  ): Promise<{ ok: boolean; importedCount: number; error?: string }> {
+    const key = `gbe_mock_questions_${subject}`;
+    const existing = mode === 'replace' ? [] : readJson<Question[]>(key, []);
+    const seen = new Set(existing.map((q) => q.id));
+    const added = questions.filter((q) => !seen.has(q.id));
+    localStorage.setItem(key, JSON.stringify([...existing, ...added]));
+    return { ok: true, importedCount: added.length };
+  }
+
   async flushPendingQueue(): Promise<void> {
     // Local mode saves immediately.
   }
