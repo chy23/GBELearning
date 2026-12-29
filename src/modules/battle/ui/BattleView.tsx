@@ -218,34 +218,34 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
       </div>
 
       {/* 血條 HUD */}
-      <div className="grid grid-cols-2 gap-4 bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs">
+      <div className="clay-card grid grid-cols-1 sm:grid-cols-2 gap-4 p-4">
         <div>
-          <div className="flex items-center justify-between text-xs font-bold mb-1">
-            <span className="text-slate-700 flex items-center gap-1">
-              <Heart className="w-3.5 h-3.5 text-rose-500" /> {user.displayName} (Lv.{progress.level})
+          <div className="flex items-center justify-between text-xs font-extrabold mb-1.5">
+            <span className="text-slate-800 flex items-center gap-1.5">
+              <Heart className="w-4 h-4 text-rose-500 fill-rose-500" /> {user.displayName} (Lv.{progress.level})
             </span>
-            <span className="text-slate-500">
+            <span className="font-display text-emerald-700">
               {battle.heroHp} / {battle.heroMaxHp}
             </span>
           </div>
-          <div className="h-3 rounded-full bg-slate-100 overflow-hidden">
+          <div className="h-4 rounded-full bg-slate-200/80 p-0.5 overflow-hidden shadow-inner">
             <div
-              className="h-full bg-emerald-500 transition-all duration-300"
+              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300"
               style={{ width: `${heroHpPct}%` }}
             />
           </div>
         </div>
 
         <div>
-          <div className="flex items-center justify-between text-xs font-bold mb-1">
-            <span className="text-slate-700">{battle.monster.name}</span>
-            <span className="text-slate-500">
+          <div className="flex items-center justify-between text-xs font-extrabold mb-1.5">
+            <span className="text-slate-800">{battle.monster.name}</span>
+            <span className="font-display text-rose-600">
               {battle.monsterHp} / {battle.monster.maxHp}
             </span>
           </div>
-          <div className="h-3 rounded-full bg-slate-100 overflow-hidden">
+          <div className="h-4 rounded-full bg-slate-200/80 p-0.5 overflow-hidden shadow-inner">
             <div
-              className="h-full bg-rose-500 transition-all duration-300"
+              className="h-full rounded-full bg-gradient-to-r from-rose-600 to-pink-500 transition-all duration-300"
               style={{ width: `${monsterHpPct}%` }}
             />
           </div>
@@ -271,7 +271,7 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
 
       {/* 答題區 / 錯題解析區 / 結算區 */}
       {battle.status === 'answering' && currentQuestion && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
+        <div className="clay-card p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               {subject === 'demon' && (
@@ -279,19 +279,19 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
                   {getSubjectLabel(currentQuestion.subject)}
                 </span>
               )}
-              <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-sky-100 text-sky-700">
+              <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-blue-100 text-blue-700">
                 {getQuestionTypeLabel(currentQuestion.type)}
               </span>
               <span className="text-xs font-semibold text-slate-500">{currentQuestion.unit}</span>
             </div>
             {battle.lastOutcome?.isCorrect && (
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
                 <Sparkles className="w-3.5 h-3.5" /> 上題答對！造成 {battle.lastOutcome.damageDealt} 點傷害
               </span>
             )}
           </div>
 
-          <div className="text-lg font-extrabold text-slate-800 leading-relaxed">
+          <div className="text-lg font-extrabold text-slate-900 leading-relaxed">
             <ZhuyinText tokens={currentQuestion.zhuyinTokens} fallbackText={currentQuestion.stem} />
           </div>
 
@@ -310,10 +310,10 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
                   key={opt}
                   type="button"
                   onClick={() => handleAnswer(opt)}
-                  className={`py-5 rounded-2xl text-lg font-extrabold border-2 transition shadow-xs ${
+                  className={`clay-btn py-5 rounded-2xl text-lg font-extrabold border-2 shadow-xs ${
                     opt.includes('○')
-                      ? 'border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800'
-                      : 'border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-800'
+                      ? 'border-emerald-300 border-b-emerald-500 bg-emerald-50 hover:bg-emerald-100 text-emerald-900'
+                      : 'border-rose-300 border-b-rose-500 bg-rose-50 hover:bg-rose-100 text-rose-900'
                   }`}
                 >
                   {opt}
@@ -323,18 +323,18 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
           )}
 
           {currentQuestion.type === 'choice' && (
-            <div className="grid sm:grid-cols-2 gap-3">
+            <div className="grid sm:grid-cols-2 gap-3.5">
               {currentQuestion.options.map((opt, idx) => (
                 <button
                   key={opt}
                   type="button"
                   onClick={() => handleAnswer(opt)}
-                  className="text-left px-4 py-3.5 rounded-2xl border-2 border-slate-200 hover:border-sky-400 hover:bg-sky-50 transition font-bold text-slate-700 flex items-start gap-2.5"
+                  className="clay-btn text-left px-4 py-4 min-h-[56px] rounded-2xl border-2 border-blue-200 border-b-blue-300 bg-white hover:border-blue-500 hover:bg-blue-50/70 font-bold text-slate-800 flex items-start gap-3"
                 >
-                  <span className="shrink-0 w-6 h-6 rounded-full bg-slate-100 text-slate-600 text-xs font-extrabold flex items-center justify-center mt-0.5">
+                  <span className="shrink-0 w-7 h-7 rounded-xl bg-blue-100 text-blue-700 font-display text-xs font-extrabold flex items-center justify-center mt-0.5">
                     {['A', 'B', 'C', 'D'][idx] ?? idx + 1}
                   </span>
-                  <span>{opt}</span>
+                  <span className="leading-snug">{opt}</span>
                 </button>
               ))}
             </div>
@@ -354,12 +354,12 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
                 value={shortInput}
                 onChange={(e) => setShortInput(e.target.value)}
                 placeholder="請輸入簡答答案（支援半形或全形）…"
-                className="flex-1 px-4 py-3.5 rounded-2xl border-2 border-slate-200 focus:outline-none focus:border-sky-400 text-base font-bold"
+                className="flex-1 px-4 py-3.5 rounded-2xl border-2 border-blue-200 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 text-base font-bold"
               />
               <button
                 type="submit"
                 disabled={!shortInput.trim()}
-                className="px-6 py-3.5 rounded-2xl bg-sky-500 hover:bg-sky-600 disabled:bg-slate-200 text-white font-extrabold inline-flex items-center justify-center gap-2 transition"
+                className="clay-btn px-6 py-3.5 rounded-2xl bg-blue-600 border-blue-800 disabled:bg-slate-200 disabled:border-slate-300 disabled:text-slate-400 text-white font-extrabold inline-flex items-center justify-center gap-2"
               >
                 <Send className="w-4 h-4" /> 送出攻擊
               </button>
@@ -370,7 +370,7 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
 
       {/* 答錯強制顯示錯題說明 */}
       {battle.status === 'showing_explanation' && battle.lastOutcome && (
-        <div className="bg-white rounded-3xl border-2 border-rose-300 p-6 shadow-md space-y-4">
+        <div className="clay-card border-rose-300 p-6 space-y-4">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-2 text-rose-700 font-extrabold text-base">
               <ShieldAlert className="w-5 h-5" /> 答錯了！受到 {battle.lastOutcome.damageTaken} 點反擊
@@ -380,7 +380,7 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
             </span>
           </div>
 
-          <p className="font-bold text-slate-800">{battle.lastOutcome.question.stem}</p>
+          <p className="font-bold text-slate-900">{battle.lastOutcome.question.stem}</p>
 
           <div className="grid sm:grid-cols-2 gap-3 text-sm">
             <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-rose-800">
@@ -393,7 +393,7 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
             </div>
           </div>
 
-          <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-950 leading-relaxed">
+          <div className="rounded-2xl bg-amber-50 border-2 border-amber-200 p-4 text-sm text-amber-950 leading-relaxed">
             <div className="font-extrabold text-amber-800 mb-1 flex items-center gap-1.5">
               <BookOpenCheck className="w-4 h-4" /> 錯題說明（請先看懂再繼續）
             </div>
@@ -403,7 +403,7 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
           <button
             type="button"
             onClick={handleNextAfterExplanation}
-            className="w-full py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold transition"
+            className="clay-btn w-full py-3.5 rounded-2xl bg-slate-900 border-slate-950 text-white font-extrabold"
           >
             我看懂了，繼續下一回合
           </button>

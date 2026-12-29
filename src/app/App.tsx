@@ -113,7 +113,7 @@ export function App() {
   const currentClassInfo = HERO_CLASSES[progress.heroClass ?? 'swordsman'];
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-sky-50 via-white to-amber-50/40">
+    <div className="min-h-screen student-bg">
       {isTeacherPreview && (
         <div className="sticky top-0 z-50 bg-indigo-700 text-white px-4 py-2.5 shadow-md print:hidden">
           <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold">
@@ -147,21 +147,23 @@ export function App() {
         />
       )}
 
-      <header className="sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-slate-200/80 print:hidden">
+      <header className="sticky top-0 z-10 bg-white/92 backdrop-blur-md border-b-2 border-blue-100 shadow-xs print:hidden">
         <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => setScreen({ view: 'lobby' })}
-            className="flex items-center gap-3 text-left"
+            className="flex items-center gap-3 text-left cursor-pointer group"
           >
-            <div className="w-10 h-10 rounded-2xl bg-amber-400 text-white flex items-center justify-center shadow-sm">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 border-b-4 border-blue-800 text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition">
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="font-extrabold text-slate-800">GBELearning 冒險島</h1>
+                <h1 className="font-display text-lg font-extrabold text-slate-900 tracking-tight">
+                  GBELearning 冒險島
+                </h1>
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs font-semibold text-slate-500">
                 {user.displayName}
                 {user.seatNo ? `（${user.seatNo} 號）` : ''}・Lv.{progress.level}（EXP {progress.exp}/{progress.level * 100}）
               </p>
@@ -169,15 +171,15 @@ export function App() {
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-sm font-bold">
-              <Coins className="w-4 h-4 text-amber-500" />
+            <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-100 border-2 border-amber-300 text-amber-900 text-sm font-display font-extrabold shadow-xs">
+              <Coins className="w-4 h-4 text-amber-600" />
               {progress.coins}
             </div>
 
             <button
               type="button"
               onClick={() => setScreen({ view: 'shop' })}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-bold transition"
+              className="clay-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 border-blue-800 text-white text-xs font-extrabold"
             >
               <ShoppingBag className="w-3.5 h-3.5" /> 裝備商店
             </button>
@@ -185,7 +187,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setScreen({ view: 'avatar_studio' })}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold transition"
+              className="clay-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs font-extrabold"
             >
               <Palette className="w-3.5 h-3.5" /> 捏臉換裝
             </button>
@@ -193,7 +195,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setScreen({ view: 'wrong_book' })}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition"
+              className="clay-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-500 border-rose-700 text-white text-xs font-extrabold"
             >
               <BookMarked className="w-3.5 h-3.5" /> 錯題本 ({wrongCount})
             </button>
@@ -266,47 +268,61 @@ export function App() {
 
       {screen.view === 'lobby' && (
         <main className="max-w-6xl mx-auto px-4 py-8 space-y-8">
-          <section className="bg-gradient-to-r from-indigo-600 via-sky-600 to-cyan-500 rounded-3xl p-6 text-white shadow-lg flex flex-col sm:flex-row items-center justify-between gap-6">
-            <div className="flex items-center gap-5">
-              <div className="w-28 h-32 rounded-2xl bg-white/15 backdrop-blur border border-white/25 flex items-center justify-center p-1 shrink-0">
+          <section className="rounded-[26px] p-6 text-white bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 border-2 border-blue-400/50 border-b-4 border-b-indigo-900/60 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div className="flex items-center gap-5 w-full sm:w-auto">
+              <div className="w-28 h-32 rounded-2xl bg-white/18 backdrop-blur border-2 border-white/35 flex items-center justify-center p-1 shrink-0 shadow-inner">
                 <AvatarPreview avatar={progress.avatar} equipment={progress.equipment} className="w-24 h-28" />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2.5 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-block text-xs font-bold bg-white/20 px-2.5 py-0.5 rounded-full">
+                  <span className="inline-flex items-center gap-1 text-xs font-display font-extrabold bg-white/20 border border-white/30 px-3 py-0.5 rounded-full">
                     Lv.{progress.level} {currentClassInfo.name}
                   </span>
-                  <span className="inline-block text-xs font-extrabold bg-amber-300 text-slate-900 px-2.5 py-0.5 rounded-full">
-                    ⚡ 戰鬥力 CP {combatStats.combatPower}
+                  <span className="inline-flex items-center gap-1 text-xs font-display font-extrabold bg-amber-400 text-slate-900 px-3 py-0.5 rounded-full shadow-xs">
+                    <Sparkles className="w-3.5 h-3.5" /> 戰鬥力 CP {combatStats.combatPower}
                   </span>
                 </div>
-                <h2 className="text-2xl font-extrabold">{user.displayName} 的冒險基地</h2>
+                <h2 className="font-display text-2xl font-extrabold tracking-tight">{user.displayName} 的冒險基地</h2>
+                <div className="max-w-xs">
+                  <div className="flex justify-between text-[11px] font-bold text-blue-100 mb-1">
+                    <span>經驗值 EXP</span>
+                    <span>
+                      {progress.exp} / {progress.level * 100}
+                    </span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-slate-900/30 overflow-hidden border border-white/20">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-amber-300 to-pink-400 transition-all duration-300"
+                      style={{ width: `${Math.min(100, Math.round((progress.exp / (progress.level * 100)) * 100))}%` }}
+                    />
+                  </div>
+                </div>
                 <div className="flex flex-wrap gap-2 text-xs font-bold">
-                  <span className="inline-flex items-center gap-1 bg-white/15 px-2.5 py-1 rounded-lg">
+                  <span className="inline-flex items-center gap-1 bg-white/15 border border-white/20 px-2.5 py-1 rounded-xl">
                     <Swords className="w-3.5 h-3.5 text-rose-200" /> 攻擊 {combatStats.attack}
                   </span>
-                  <span className="inline-flex items-center gap-1 bg-white/15 px-2.5 py-1 rounded-lg">
+                  <span className="inline-flex items-center gap-1 bg-white/15 border border-white/20 px-2.5 py-1 rounded-xl">
                     <Shield className="w-3.5 h-3.5 text-sky-200" /> 防禦 {combatStats.defense}
                   </span>
-                  <span className="inline-flex items-center gap-1 bg-white/15 px-2.5 py-1 rounded-lg">
+                  <span className="inline-flex items-center gap-1 bg-white/15 border border-white/20 px-2.5 py-1 rounded-xl">
                     <Clover className="w-3.5 h-3.5 text-emerald-200" /> 幸運 {combatStats.luck}（掉寶 {combatStats.dropChancePct}%）
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap sm:flex-col gap-2 shrink-0">
+            <div className="flex flex-wrap sm:flex-col gap-2.5 shrink-0 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setScreen({ view: 'avatar_studio' })}
-                className="px-5 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-extrabold text-sm shadow-md inline-flex items-center justify-center gap-2 transition"
+                className="clay-btn flex-1 sm:flex-none px-5 py-2.5 rounded-2xl bg-amber-400 border-amber-600 text-slate-900 font-extrabold text-sm shadow-md inline-flex items-center justify-center gap-2"
               >
                 <Palette className="w-4 h-4" /> 主角捏臉與換裝
               </button>
               <button
                 type="button"
                 onClick={() => setScreen({ view: 'shop' })}
-                className="px-5 py-2.5 rounded-2xl bg-white/20 hover:bg-white/30 text-white font-extrabold text-sm backdrop-blur border border-white/25 inline-flex items-center justify-center gap-2 transition"
+                className="clay-btn flex-1 sm:flex-none px-5 py-2.5 rounded-2xl bg-pink-500 border-pink-700 text-white font-extrabold text-sm shadow-md inline-flex items-center justify-center gap-2"
               >
                 <ShoppingBag className="w-4 h-4" /> 購買強化裝備
               </button>
@@ -318,58 +334,79 @@ export function App() {
               <h2 className="text-lg font-extrabold text-slate-800">三大領域回合制挑戰（點選開始戰鬥）</h2>
               <span className="text-xs text-slate-500">涵蓋是非題・選擇題・簡答題｜答錯強制解析並自動收錄錯題本</span>
             </div>
-            <div className="grid md:grid-cols-3 gap-4">
+            <div className="grid md:grid-cols-3 gap-5">
               {SUBJECT_CARDS.map((card) => {
                 const Icon = card.icon;
+                const currentFloor = progress.floors?.[card.id] ?? 1;
+                const clearedFloors = Math.min(DEMON_REALM_REQUIRED_CLEAR_FLOOR, Math.max(0, currentFloor - 1));
+                const progressPct = Math.round((clearedFloors / DEMON_REALM_REQUIRED_CLEAR_FLOOR) * 100);
                 return (
                   <button
                     key={card.id}
                     type="button"
                     onClick={() => setScreen({ view: 'battle', subject: card.id, isReviewMode: false })}
-                    className={`text-left rounded-3xl p-6 text-white bg-gradient-to-br ${card.color} shadow-md hover:shadow-xl hover:-translate-y-0.5 transition flex flex-col justify-between min-h-48`}
+                    className={`clay-btn text-left rounded-[24px] p-6 text-white bg-gradient-to-br ${card.color} border-black/20 shadow-lg hover:shadow-xl hover:-translate-y-1 flex flex-col justify-between min-h-52`}
                   >
                     <div className="flex items-start justify-between w-full">
-                      <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center">
+                      <div className="w-12 h-12 rounded-2xl bg-white/22 backdrop-blur border border-white/30 flex items-center justify-center shadow-inner">
                         <Icon className="w-6 h-6" />
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-extrabold bg-amber-300 text-slate-900 px-2.5 py-1 rounded-full">
-                          第 {progress.floors?.[card.id] ?? 1} 層
+                        <span className="font-display text-xs font-extrabold bg-amber-300 text-slate-900 px-3 py-1 rounded-full shadow-xs">
+                          第 {currentFloor} 層
                         </span>
-                        <span className="text-xs font-bold bg-white/20 px-2.5 py-1 rounded-full">
-                          徽章：{progress.badges[card.id]}
+                        <span className="text-xs font-bold bg-black/15 border border-white/20 px-2.5 py-1 rounded-full">
+                          徽章 {progress.badges[card.id]}
                         </span>
                       </div>
                     </div>
                     <div className="mt-4">
-                      <h3 className="text-lg font-extrabold">{card.title}</h3>
+                      <h3 className="font-display text-xl font-extrabold">{card.title}</h3>
                       <p className="text-xs text-white/90 mt-1 leading-relaxed">{card.desc}</p>
                     </div>
-                    <div className="mt-4 inline-flex items-center gap-1.5 text-xs font-extrabold bg-white/25 px-3 py-1.5 rounded-xl w-fit">
-                      <Swords className="w-3.5 h-3.5" /> 立即進入回合戰鬥
+                    <div className="mt-4 w-full space-y-2.5">
+                      <div>
+                        <div className="flex justify-between text-[11px] font-bold text-white/90 mb-1">
+                          <span>魔界解鎖進度</span>
+                          <span>
+                            {clearedFloors} / {DEMON_REALM_REQUIRED_CLEAR_FLOOR} 關
+                          </span>
+                        </div>
+                        <div className="h-2 rounded-full bg-black/20 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-amber-300 transition-all duration-300"
+                            style={{ width: `${progressPct}%` }}
+                          />
+                        </div>
+                      </div>
+                      <div className="inline-flex items-center gap-1.5 text-xs font-extrabold bg-white text-slate-900 px-3.5 py-1.5 rounded-xl w-fit shadow-xs">
+                        <Swords className="w-3.5 h-3.5 text-blue-600" /> 立即進入回合戰鬥
+                      </div>
                     </div>
                   </button>
                 );
               })}
             </div>
             {/* 魔界終極隱藏副本（國語、數學、社會全過 15 關解鎖） */}
-            <div className="mt-4">
+            <div className="mt-5">
               {demonUnlocked ? (
                 <button
                   type="button"
                   onClick={() => setScreen({ view: 'battle', subject: 'demon', isReviewMode: false })}
-                  className="w-full text-left rounded-3xl p-6 text-white bg-gradient-to-r from-slate-900 via-purple-900 to-rose-900 border-2 border-amber-400/80 shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+                  className="clay-btn demon-gate-active w-full text-left rounded-[24px] p-6 text-white bg-gradient-to-r from-slate-900 via-purple-900 to-rose-900 border-2 border-amber-400 border-b-4 border-b-amber-600 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
                 >
                   <div className="space-y-1.5">
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1 text-xs font-extrabold bg-amber-400 text-slate-900 px-2.5 py-0.5 rounded-full">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 font-display text-xs font-extrabold bg-amber-400 text-slate-900 px-3 py-0.5 rounded-full">
                         <Flame className="w-3.5 h-3.5" /> 魔界・第 {progress.floors?.demon ?? 1} 層
                       </span>
-                      <span className="text-xs font-bold bg-rose-500/40 border border-rose-400/50 px-2.5 py-0.5 rounded-full">
-                        中機率掉落神話／永恆裝備！
+                      <span className="text-xs font-bold bg-pink-500/40 border border-pink-400/60 px-2.5 py-0.5 rounded-full">
+                        中機率掉落神話／永恆裝備
                       </span>
                     </div>
-                    <h3 className="text-xl font-extrabold">🔥 終極挑戰：魔界・混沌深淵魔王</h3>
+                    <h3 className="font-display text-xl font-extrabold flex items-center gap-2">
+                      <Flame className="w-5 h-5 text-amber-400" /> 終極挑戰：魔界・混沌深淵魔王
+                    </h3>
                     <p className="text-xs text-purple-200">
                       隨機混合國語、數學、社會三科題目！打倒魔王並答滿 8 題即可獲得魔界專屬神話／永恆掉寶機會！
                     </p>
@@ -379,7 +416,7 @@ export function App() {
                   </span>
                 </button>
               ) : (
-                <div className="w-full rounded-3xl p-5 bg-slate-900/90 text-slate-300 border border-slate-700 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="w-full rounded-[24px] p-5 bg-slate-900/95 text-slate-300 border-2 border-slate-700 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-300">
                       <Lock className="w-3.5 h-3.5" /> 隱藏終極副本：魔界（尚未解鎖）
@@ -389,13 +426,13 @@ export function App() {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2 text-xs font-bold shrink-0">
-                    <span className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700">
+                    <span className="px-3 py-1 rounded-xl bg-slate-800 border border-slate-700">
                       國語 {Math.min(15, (progress.floors?.mandarin ?? 1) - 1)}/15
                     </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700">
+                    <span className="px-3 py-1 rounded-xl bg-slate-800 border border-slate-700">
                       數學 {Math.min(15, (progress.floors?.math ?? 1) - 1)}/15
                     </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700">
+                    <span className="px-3 py-1 rounded-xl bg-slate-800 border border-slate-700">
                       社會 {Math.min(15, (progress.floors?.social ?? 1) - 1)}/15
                     </span>
                   </div>
@@ -406,25 +443,22 @@ export function App() {
 
           <section>
             <div className="flex items-center gap-2 mb-4">
-              <ShieldCheck className="w-5 h-5 text-sky-600" />
-              <h2 className="text-lg font-extrabold text-slate-800">冒險功能模組</h2>
+              <ShieldCheck className="w-5 h-5 text-blue-600" />
+              <h2 className="font-display text-lg font-extrabold text-slate-800">冒險功能模組</h2>
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {studentModules.map((mod) => (
-                <div
-                  key={mod.id}
-                  className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs"
-                >
+                <div key={mod.id} className="clay-card p-4">
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="font-bold text-slate-800 text-sm">{mod.name}</span>
                     <span
-                      className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
                         mod.phase <= 1
                           ? 'bg-emerald-100 text-emerald-700'
-                          : 'bg-slate-100 text-slate-600'
+                          : 'bg-blue-50 text-blue-700'
                       }`}
                     >
-                      {mod.phase <= 1 ? '已上線' : `即將推出`}
+                      {mod.phase <= 1 ? '已上線' : '即將推出'}
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 leading-relaxed">{mod.description}</p>

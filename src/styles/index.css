@@ -1,5 +1,161 @@
 @import "tailwindcss";
 
+/* ============================================================
+   GBELearning Dual-Portal Design System (ui-ux-pro-max)
+   - Student Portal: Claymorphism (Learning Blue + Play Yellow + Fun Pink)
+   - Teacher Portal: Flat LMS App Shell (Education Teal + Course Amber)
+   ============================================================ */
+
+:root {
+  --color-primary: #2563EB;
+  --color-on-primary: #FFFFFF;
+  --color-secondary: #F59E0B;
+  --color-on-secondary: #0F172A;
+  --color-accent: #EC4899;
+  --color-on-accent: #FFFFFF;
+  --color-background: #EFF6FF;
+  --color-foreground: #0F172A;
+  --color-card: #FFFFFF;
+  --color-card-foreground: #0F172A;
+  --color-muted: #F1F5FD;
+  --color-muted-foreground: #475569;
+  --color-border: #DBEAFE;
+  --color-destructive: #DC2626;
+  --color-ring: #2563EB;
+
+  --font-display: "Baloo 2", "Zen Maru Gothic", "Noto Sans TC", sans-serif;
+  --font-body: "Noto Sans TC", system-ui, -apple-system, sans-serif;
+
+  --clay-radius: 22px;
+  --clay-shadow: 0 10px 24px -8px rgba(37, 99, 235, 0.16),
+    inset 0 -4px 0 rgba(148, 163, 184, 0.18),
+    inset 0 2px 0 rgba(255, 255, 255, 0.9);
+  --clay-shadow-hover: 0 14px 28px -8px rgba(37, 99, 235, 0.24),
+    inset 0 -4px 0 rgba(148, 163, 184, 0.22),
+    inset 0 2px 0 rgba(255, 255, 255, 0.95);
+}
+
+html[data-portal="teacher"] {
+  --color-primary: #0D9488;
+  --color-on-primary: #FFFFFF;
+  --color-secondary: #2DD4BF;
+  --color-accent: #D97706;
+  --color-background: #F0FDFA;
+  --color-foreground: #134E4A;
+  --color-card: #FFFFFF;
+  --color-muted: #E8F1F4;
+  --color-muted-foreground: #475569;
+  --color-border: #99F6E4;
+  --font-display: "Fira Sans", "Noto Sans TC", sans-serif;
+  --font-body: "Fira Sans", "Noto Sans TC", system-ui, sans-serif;
+}
+
+body {
+  font-family: var(--font-body);
+  color: var(--color-foreground);
+  background-color: var(--color-background);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* 學生端天空冒險微點陣背景 */
+.student-bg {
+  background-color: #EFF6FF;
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(251, 191, 36, 0.22) 0%, transparent 32%),
+    radial-gradient(circle at 88% 12%, rgba(236, 72, 153, 0.14) 0%, transparent 30%),
+    radial-gradient(circle at 80% 85%, rgba(59, 130, 246, 0.16) 0%, transparent 36%);
+}
+
+/* Claymorphism 浮雕卡片 */
+.clay-card {
+  background: #FFFFFF;
+  border: 2.5px solid #DBEAFE;
+  border-radius: var(--clay-radius);
+  box-shadow: var(--clay-shadow);
+  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 180ms ease;
+}
+
+.clay-card-interactive:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--clay-shadow-hover);
+}
+
+/* Claymorphism 立體按壓按鈕 */
+.clay-btn {
+  border-bottom-width: 4px;
+  transition: transform 120ms ease-out, filter 150ms ease, box-shadow 150ms ease;
+  cursor: pointer;
+}
+
+.clay-btn:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+
+.clay-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+/* 7 階裝備稀有度發光卡片 */
+.rarity-card-common {
+  border: 2px solid #CBD5E1;
+  background: #FFFFFF;
+}
+.rarity-card-uncommon {
+  border: 2.5px solid #34D399;
+  background: linear-gradient(180deg, #FFFFFF 0%, #ECFDF5 100%);
+  box-shadow: 0 6px 16px -6px rgba(16, 185, 129, 0.22);
+}
+.rarity-card-rare {
+  border: 2.5px solid #38BDF8;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F0F9FF 100%);
+  box-shadow: 0 6px 18px -6px rgba(14, 165, 233, 0.28);
+}
+.rarity-card-epic {
+  border: 2.5px solid #A855F7;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FAF5FF 100%);
+  box-shadow: 0 8px 20px -6px rgba(168, 85, 247, 0.32);
+}
+.rarity-card-legendary {
+  border: 2.5px solid #F59E0B;
+  background: linear-gradient(180deg, #FFFBEB 0%, #FEF3C7 100%);
+  box-shadow: 0 8px 22px -6px rgba(245, 158, 11, 0.38);
+}
+.rarity-card-mythic {
+  border: 2.5px solid #F43F5E;
+  background: linear-gradient(180deg, #FFF1F2 0%, #FFE4E6 100%);
+  box-shadow: 0 8px 24px -6px rgba(244, 63, 94, 0.42);
+}
+.rarity-card-eternal {
+  border: 2.5px solid #6366F1;
+  background: linear-gradient(135deg, #EEF2FF 0%, #FDF2F8 50%, #ECFEFF 100%);
+  box-shadow: 0 10px 26px -6px rgba(99, 102, 241, 0.48), inset 0 0 0 1px rgba(255, 255, 255, 0.8);
+}
+
+/* 魔界覺醒發光脈衝 */
+@keyframes demonGlow {
+  0%, 100% {
+    box-shadow: 0 12px 30px -8px rgba(126, 34, 206, 0.48);
+  }
+  50% {
+    box-shadow: 0 14px 36px -6px rgba(236, 72, 153, 0.56);
+  }
+}
+
+.demon-gate-active {
+  animation: demonGlow 3.2s ease-in-out infinite;
+}
+
+/* 教師端 Flat LMS 卡片 */
+.lms-card {
+  background: #FFFFFF;
+  border: 1px solid #CCFBF1;
+  border-radius: 14px;
+}
+
 /* 臺灣標準直式注音樣式 */
 .zhuyin-ruby {
   ruby-position: over;
@@ -10,6 +166,19 @@
   line-height: 1.1;
   color: #475569;
   font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clay-card,
+  .clay-btn,
+  .demon-gate-active {
+    animation: none !important;
+    transition: none !important;
+  }
+  .clay-card-interactive:hover,
+  .clay-btn:active:not(:disabled) {
+    transform: none !important;
+  }
 }
 
 @media print {

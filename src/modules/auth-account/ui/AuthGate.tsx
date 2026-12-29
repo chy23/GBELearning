@@ -96,23 +96,29 @@ export function AuthGate({ portal }: AuthGateProps) {
   return (
     <div
       className={`min-h-screen flex items-center justify-center p-4 ${
-        isTeacherPortal
-          ? 'bg-gradient-to-br from-slate-100 via-indigo-50 to-sky-100'
-          : 'bg-gradient-to-br from-sky-100 via-amber-50 to-emerald-100'
+        isTeacherPortal ? 'bg-[#F0FDFA]' : 'student-bg'
       }`}
     >
-      <div className="w-full max-w-md bg-white/95 backdrop-blur rounded-3xl shadow-xl border border-white p-8">
+      <div
+        className={`w-full max-w-md p-8 ${
+          isTeacherPortal
+            ? 'bg-white rounded-2xl border border-teal-200 shadow-xs'
+            : 'clay-card'
+        }`}
+      >
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-2.5">
             <div
-              className={`w-11 h-11 rounded-2xl text-white flex items-center justify-center shadow-md ${
-                isTeacherPortal ? 'bg-indigo-600' : 'bg-amber-400'
+              className={`w-11 h-11 rounded-2xl text-white flex items-center justify-center ${
+                isTeacherPortal
+                  ? 'bg-teal-600'
+                  : 'bg-gradient-to-br from-blue-600 to-indigo-600 border-b-4 border-blue-800 shadow-sm'
               }`}
             >
               {isTeacherPortal ? <GraduationCap className="w-6 h-6" /> : <Sparkles className="w-6 h-6" />}
             </div>
             <div>
-              <h1 className="text-xl font-extrabold text-slate-800 tracking-tight">GBELearning</h1>
+              <h1 className="font-display text-xl font-extrabold text-slate-900 tracking-tight">GBELearning</h1>
               <p className="text-xs text-slate-500">
                 {isTeacherPortal ? '教師專屬管理後台' : '遊戲式學習冒險島'}
               </p>
@@ -174,10 +180,10 @@ export function AuthGate({ portal }: AuthGateProps) {
           <button
             type="submit"
             disabled={submitting}
-            className={`w-full py-3 rounded-xl text-white font-bold shadow-sm transition flex items-center justify-center gap-2 disabled:opacity-60 ${
+            className={`w-full py-3 rounded-xl text-white font-extrabold transition flex items-center justify-center gap-2 disabled:opacity-60 ${
               isTeacherPortal
-                ? 'bg-indigo-600 hover:bg-indigo-700'
-                : 'bg-sky-500 hover:bg-sky-600'
+                ? 'bg-teal-600 hover:bg-teal-700 cursor-pointer'
+                : 'clay-btn bg-blue-600 border-blue-800 shadow-md'
             }`}
           >
             {isTeacherPortal ? <GraduationCap className="w-4 h-4" /> : <LogIn className="w-4 h-4" />}

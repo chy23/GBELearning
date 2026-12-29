@@ -235,7 +235,7 @@ export function ShopView({ progress, onBack }: ShopViewProps) {
         </div>
       )}
 
-      {/* 商品卡片清單 */}
+      {/* 商品卡片清單（7 階稀有度光暈系統） */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {items.map((item) => {
           const owned = ownedSet.has(item.id);
@@ -248,14 +248,8 @@ export function ShopView({ progress, onBack }: ShopViewProps) {
           return (
             <div
               key={item.id}
-              className={`bg-white rounded-3xl border-2 p-5 flex flex-col justify-between gap-4 shadow-xs transition ${
-                equipped
-                  ? 'border-indigo-400 ring-2 ring-indigo-100'
-                  : item.rarity === 'eternal'
-                    ? 'border-amber-400 bg-gradient-to-b from-amber-50/40 to-white'
-                    : item.rarity === 'mythic'
-                      ? 'border-rose-300 bg-gradient-to-b from-rose-50/30 to-white'
-                      : 'border-slate-200'
+              className={`rounded-[22px] p-5 flex flex-col justify-between gap-4 transition hover:-translate-y-0.5 rarity-card-${item.rarity} ${
+                equipped ? 'ring-3 ring-blue-500/40' : ''
               }`}
             >
               <div className="space-y-2">
@@ -293,7 +287,7 @@ export function ShopView({ progress, onBack }: ShopViewProps) {
                     type="button"
                     disabled={busyId === item.id || !classMatches}
                     onClick={() => void handleEquip(item)}
-                    className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-extrabold transition"
+                    className="clay-btn w-full py-2.5 rounded-xl bg-blue-600 border-blue-800 disabled:bg-slate-200 disabled:border-slate-300 disabled:text-slate-400 text-white text-xs font-extrabold"
                   >
                     {classMatches ? '立即替換裝備' : `需切換職業為【${getClassLabel(item.classReq)}】`}
                   </button>
@@ -309,10 +303,10 @@ export function ShopView({ progress, onBack }: ShopViewProps) {
                         type="button"
                         disabled={busyId === item.id || !canBuyCoins}
                         onClick={() => void handleBuyCoins(item)}
-                        className={`w-full py-2 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition ${
+                        className={`clay-btn w-full py-2 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 ${
                           canBuyCoins
-                            ? 'bg-amber-400 hover:bg-amber-500 text-slate-900'
-                            : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                            ? 'bg-amber-400 border-amber-600 text-slate-900'
+                            : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
                         }`}
                       >
                         <Coins className="w-3.5 h-3.5" />
@@ -324,10 +318,10 @@ export function ShopView({ progress, onBack }: ShopViewProps) {
                         type="button"
                         disabled={busyId === item.id || !canExchangeBadges}
                         onClick={() => void handleExchangeBadges(item)}
-                        className={`w-full py-2 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition ${
+                        className={`clay-btn w-full py-2 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 ${
                           canExchangeBadges
-                            ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
-                            : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                            ? 'bg-blue-600 border-blue-800 text-white'
+                            : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
                         }`}
                       >
                         <Award className="w-3.5 h-3.5" />
