@@ -858,7 +858,7 @@ function parseSpreadsheetId_(raw) {
 }
 
 function readAppSettingValue_(ss, key) {
-  const sheet = ensureSheet_(ss, SHEET_DEFS.SETTINGS);
+  const sheet = ensureSheet_(ss, SHEET_DEFS.APP_CONFIG);
   const rows = sheet.getDataRange().getValues();
   for (let i = 1; i < rows.length; i++) {
     if (String(rows[i][0] || '').trim() === key) {
@@ -869,7 +869,7 @@ function readAppSettingValue_(ss, key) {
 }
 
 function writeAppSettingValue_(ss, key, value) {
-  const sheet = ensureSheet_(ss, SHEET_DEFS.SETTINGS);
+  const sheet = ensureSheet_(ss, SHEET_DEFS.APP_CONFIG);
   const rows = sheet.getDataRange().getValues();
   const now = nowTaipeiIso_();
   for (let i = 1; i < rows.length; i++) {
