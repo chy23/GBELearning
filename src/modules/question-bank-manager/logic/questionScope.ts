@@ -21,7 +21,8 @@ export const DEFAULT_PUBLISHER_LABEL = '未分類';
 export const DEFAULT_GRADE_LABEL = '未分類';
 
 export const QUESTION_SCOPE_KEY = 'active_question_scope_json';
-const LOCAL_QUESTION_SCOPE_KEY = 'gbe_question_scope_v1';
+const CHANNEL_SUFFIX = import.meta.env.VITE_APP_CHANNEL === 'beta' ? '_beta' : '';
+const LOCAL_QUESTION_SCOPE_KEY = `gbe_question_scope_v1${CHANNEL_SUFFIX}`;
 
 /**
  * 題庫學習範圍設定（採 opt-out 停用清單設計）：

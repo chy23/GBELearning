@@ -15,7 +15,7 @@
  */
 
 const CONFIG = {
-  REMOTE_CORE_URL: 'https://raw.githubusercontent.com/chy23/GBELearning/main/gas/core.js',
+  REMOTE_CORE_URL: 'https://raw.githubusercontent.com/chy23/GBELearning/beta/gas/core.js',
   CACHE_KEY: 'GBE_REMOTE_CORE_V1',
   CACHE_SECONDS: 600, // 快取 10 分鐘，兼顧速度與自動更新
   ALLOW_SELF_REGISTER: false,

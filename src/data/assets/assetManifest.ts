@@ -173,7 +173,8 @@ export const STORY_ASSET_OVERRIDES: Record<string, Partial<Record<AssetCategory,
 function readActiveStoryIdSafe(): string {
   try {
     if (typeof localStorage === 'undefined') return 'learning_realm';
-    const raw = localStorage.getItem('gbe_story_config_v1');
+    const suffix = import.meta.env.VITE_APP_CHANNEL === 'beta' ? '_beta' : '';
+    const raw = localStorage.getItem(`gbe_story_config_v1${suffix}`);
     if (!raw) return 'learning_realm';
     const parsed = JSON.parse(raw) as { activeStoryId?: string };
     return parsed.activeStoryId || 'learning_realm';
