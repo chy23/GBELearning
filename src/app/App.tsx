@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { migrateProgress } from '@core/types';
 import type { BattleMode, PlayerProgress, UserProfile } from '@core/types';
 import { repository } from '@core/repository';
-import type { ClassTruthTreeStatus } from '@core/repository';
+import type { ClassTruthTreeStatus, WorldBossState } from '@core/repository';
 import { useAppStore } from '@core/store/useAppStore';
 import { appStore, TEACHER_PREVIEW_STORAGE_KEY } from '@core/store';
 import { AuthGate, IdentityConfirmModal, SessionSafetyGuard } from '@modules/auth-account';
@@ -16,6 +16,7 @@ import { BattleView, getChallengeStageInfo, MAX_SUBJECT_FLOOR } from '@modules/b
 import type { RaidBattleContext } from '@modules/battle/ui/BattleView';
 import { SquadHubView } from '@modules/coop-squad';
 import type { Squad, TradeOffer } from '@modules/coop-squad';
+import { CharacterProfileView } from '@modules/character-profile';
 import { HonorBoardView } from '@modules/honor-board';
 import { getWorldBossScheduleStatus, WorldBossView } from '@modules/world-boss';
 import { eventBus } from '@core/event-bus';
@@ -100,10 +101,12 @@ import {
   Zap,
   Users,
   Trophy,
+  IdCard,
 } from 'lucide-react';
 
 type ActiveScreen =
   | { view: 'lobby' }
+  | { view: 'profile' }
   | { view: 'battle'; subject: BattleMode; isReviewMode: boolean; raidContext?: RaidBattleContext | null; returnTo?: 'lobby' | 'squad' | 'world_boss' }
   | { view: 'wrong_book' }
   | { view: 'avatar_studio' }
@@ -161,6 +164,8 @@ export function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshToast, setRefreshToast] = useState('');
   const [worldBossForceOpen, setWorldBossForceOpen] = useState(false);
+  const [lobbyWorldBoss, setLobbyWorldBoss] = useState<WorldBossState | null>(null);
+  const [lobbyWorldBossOpen, setLobbyWorldBossOpen] = useState(false);
   const [lobbySquad, setLobbySquad] = useState<Squad | null>(null);
   const [lobbyOpenTrades, setLobbyOpenTrades] = useState(0);
 
@@ -218,13 +223,18 @@ export function App() {
       repository.fetchClassTruthTree(token),
       repository.getAppSettings(token),
       repository.fetchMySquad(token).catch(() => null),
-    ]).then(([status, settings, squadRes]) => {
+      repository.fetchWorldBoss(token).catch(() => null),
+    ]).then(([status, settings, squadRes, wbRes]) => {
       if (!active) return;
       if (status) setClassTree(status);
       if (squadRes?.ok) {
         setLobbySquad(squadRes.squad ?? null);
         const openCount = (squadRes.tradeOffers ?? []).filter((t: TradeOffer) => t.status === 'open').length;
         setLobbyOpenTrades(openCount);
+      }
+      if (wbRes?.ok) {
+        setLobbyWorldBoss(wbRes.boss ?? null);
+        setLobbyWorldBossOpen(Boolean(wbRes.isOpen || wbRes.forceOpen));
       }
       if (settings.module_toggles_json) {
         const parsed = parseModuleToggles(settings.module_toggles_json);
@@ -330,6 +340,7 @@ export function App() {
   const modBattle = isModuleEnabled(moduleToggles, 'battle');
   const modQuestions = isModuleEnabled(moduleToggles, 'question-bank');
   const modAvatar = isModuleEnabled(moduleToggles, 'avatar');
+  const modProfile = isModuleEnabled(moduleToggles, 'character-profile');
   const modEquipment = isModuleEnabled(moduleToggles, 'equipment');
   const modSkills = isModuleEnabled(moduleToggles, 'skills');
   const modPet = isModuleEnabled(moduleToggles, 'pet');
@@ -536,6 +547,18 @@ export function App() {
         {/* 桌機／橫向平板專屬：統一高度、單行不換字之整齊功能導覽列 */}
         <div className="hidden lg:block border-t border-blue-100/80 bg-white/75">
           <div className="max-w-6xl mx-auto px-4 py-2 flex flex-wrap items-center gap-1.5">
+            {modProfile && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundVfx.playClick();
+                  setScreen({ view: 'profile' });
+                }}
+                className="clay-btn h-9 px-3 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-slate-700 border-slate-900 text-white text-xs font-extrabold"
+              >
+                <IdCard className="w-3.5 h-3.5 shrink-0" /> 角色檔案
+              </button>
+            )}
             {modShop && (
               <button
                 type="button"
@@ -749,6 +772,15 @@ export function App() {
         />
       )}
 
+      {screen.view === 'profile' && (
+        <CharacterProfileView
+          user={user}
+          progress={progress}
+          squadName={lobbySquad?.name ?? null}
+          onBack={() => setScreen({ view: 'lobby' })}
+        />
+      )}
+
       {screen.view === 'squad' && (
         <SquadHubView
           user={user}
@@ -948,8 +980,17 @@ export function App() {
               </div>
             </div>
 
-            {(modAvatar || modEquipment || modShop) && (
+            {(modProfile || modAvatar || modEquipment || modShop) && (
               <div className="flex flex-wrap sm:flex-col gap-2 shrink-0 w-full sm:w-auto">
+                {modProfile && (
+                  <button
+                    type="button"
+                    onClick={() => setScreen({ view: 'profile' })}
+                    className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-white/95 border-indigo-300 text-indigo-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
+                  >
+                    <IdCard className="w-4 h-4" /> 角色基本資料
+                  </button>
+                )}
                 {modAvatar && (
                   <button
                     type="button"
@@ -980,6 +1021,84 @@ export function App() {
               </div>
             )}
           </section>
+
+          {/* 🔥 大廳重點卡片：全班世界魔王戰（開放時自動出現，點擊進入世界王討伐頁） */}
+          {modWorldBoss && (worldBossSched.isOpen || lobbyWorldBossOpen) && (
+            <section>
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  soundVfx.playClick();
+                  setScreen({ view: 'world_boss' });
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    soundVfx.playClick();
+                    setScreen({ view: 'world_boss' });
+                  }
+                }}
+                className="w-full text-left rounded-[26px] p-5 sm:p-6 bg-gradient-to-r from-orange-600 via-red-600 to-amber-600 text-white border-2 border-amber-300/60 border-b-4 border-b-red-900/60 shadow-xl hover:brightness-105 active:scale-[0.995] transition cursor-pointer"
+              >
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="space-y-2 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-amber-300 text-slate-950 text-xs font-extrabold animate-pulse">
+                        <Flame className="w-3.5 h-3.5" /> 限時開放中・全班世界魔王戰
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-black/25 border border-white/25 text-xs font-bold">
+                        {worldBossForceOpen ? '教師特開活動場' : '每週六、日 08:00～18:00'}
+                      </span>
+                      {lobbyWorldBoss && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-xs font-extrabold">
+                          👥 已有 {Object.keys(lobbyWorldBoss.contributions ?? {}).length} 位同學參戰
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 className="font-display text-lg sm:text-xl font-extrabold">
+                        🔥 世界魔王：{lobbyWorldBoss?.bossName ?? '週末限定・混沌星域巨獸'}
+                        {lobbyWorldBoss && lobbyWorldBoss.currentHp <= 0 ? '（🎉 全班已討伐成功・快去領獎！）' : ''}
+                      </h3>
+                      {lobbyWorldBoss && (
+                        <span className="font-mono text-xs sm:text-sm font-extrabold text-amber-100">
+                          HP {lobbyWorldBoss.currentHp.toLocaleString()} / {lobbyWorldBoss.maxHp.toLocaleString()}
+                        </span>
+                      )}
+                    </div>
+
+                    {lobbyWorldBoss && (
+                      <div className="h-3 rounded-full bg-black/35 overflow-hidden border border-white/25">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-yellow-300 via-amber-400 to-rose-400 transition-all duration-500"
+                          style={{
+                            width: `${Math.max(
+                              0,
+                              Math.min(
+                                100,
+                                Math.round((lobbyWorldBoss.currentHp / Math.max(1, lobbyWorldBoss.maxHp)) * 100),
+                              ),
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                    )}
+                    <p className="text-xs text-amber-100 font-semibold">
+                      全班同學共享世界魔王血條！只要參戰答題就能與全班合力擊破魔王、領取週末限定豐厚星光獎勵！
+                    </p>
+                  </div>
+
+                  <div className="shrink-0 flex items-center">
+                    <span className="clay-btn px-5 py-2.5 rounded-2xl bg-amber-300 border-amber-500 text-slate-950 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center gap-1.5">
+                      <Flame className="w-4 h-4" /> 進入世界王戰場 ▸
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
 
           {/* 🛡️ 大廳重點卡片：守望者小隊接力討伐戰況（點擊進入小隊儀表板） */}
           {modCoopSquad && (

@@ -172,6 +172,8 @@ export interface IRepository {
   appendAnswerLogs(logs: AnswerLog[], token: string): Promise<{ ok: boolean }>;
   fetchClassSummary(token: string): Promise<ClassSummaryRow[]>;
   fetchStudentSnapshot(targetUserId: string, token: string): Promise<StudentSnapshotResult>;
+  fetchPeerProfile(targetUserId: string, token: string): Promise<StudentSnapshotResult>;
+  refreshGasCore?(token: string): Promise<{ ok: boolean; message?: string; error?: string }>;
   batchCreateStudents(students: StudentCreateInput[], token: string): Promise<BatchCreateResult>;
   updateStudentPasswords(
     updates: Array<{ username: string; password?: string; displayName?: string; seatNo?: string }>,

@@ -25,6 +25,10 @@ export interface GrowthSystemState {
   recentLoginDates: string[];
   /** 最近一次錯題訂正日期（YYYY-MM-DD） */
   lastReviewDate?: string;
+  /** 角色基本資料：自選已解鎖稱號 */
+  selectedTitle?: string;
+  /** 角色基本資料：自選冒險座右銘（限正向預設標籤） */
+  selectedMotto?: string;
 }
 
 export type PetEvolutionStage = 'baby' | 'growth' | 'awakened';
@@ -74,6 +78,8 @@ export function getGrowthState(progress: PlayerProgress): GrowthSystemState {
     wrongMasteredTotal: Math.max(0, Number(g.wrongMasteredTotal ?? 0)),
     recentLoginDates: Array.isArray(g.recentLoginDates) ? g.recentLoginDates : [],
     lastReviewDate: g.lastReviewDate,
+    selectedTitle: typeof g.selectedTitle === 'string' ? g.selectedTitle : undefined,
+    selectedMotto: typeof g.selectedMotto === 'string' ? g.selectedMotto : undefined,
   };
 }
 

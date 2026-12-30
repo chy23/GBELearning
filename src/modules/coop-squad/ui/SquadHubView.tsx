@@ -14,6 +14,7 @@ import {
 } from '../logic/squadEngine';
 import type { MemberContribution, Squad, TradeOffer } from '../logic/squadEngine';
 import { TradingPostView } from './TradingPostView';
+import { PeerProfileModal } from '@modules/character-profile';
 import {
   ArrowLeft,
   Flame,
@@ -58,6 +59,7 @@ export function SquadHubView({
   const [tradeOffers, setTradeOffers] = useState<TradeOffer[]>([]);
   const [memberNames, setMemberNames] = useState<Record<string, string>>({});
   const [selectedCheer, setSelectedCheer] = useState<string>(CHEER_PRESETS[0]);
+  const [inspectPeerId, setInspectPeerId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
 
   const loadSquad = useCallback(async () => {
@@ -497,13 +499,23 @@ export function SquadHubView({
                   key={uid}
                   className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs"
                 >
-                  <div className="font-extrabold text-slate-800">
-                    {memberNames[uid] ?? uid}
+                  <div className="font-extrabold text-slate-800 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundVfx.playClick();
+                        setInspectPeerId(uid);
+                      }}
+                      title="點擊查看隊友冒險名片"
+                      className="hover:text-indigo-600 underline decoration-dotted underline-offset-2 cursor-pointer"
+                    >
+                      {memberNames[uid] ?? uid}
+                    </button>
                     {uid === user.userId && (
-                      <span className="ml-1.5 px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[10px]">我</span>
+                      <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[10px]">我</span>
                     )}
                     {isInactive && (
-                      <span className="ml-1.5 px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px]">請假</span>
+                      <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px]">請假</span>
                     )}
                   </div>
                   <div className="flex items-center gap-3 font-bold text-slate-600">
@@ -543,6 +555,14 @@ export function SquadHubView({
           )}
         </section>
       </div>
+
+      {inspectPeerId && (
+        <PeerProfileModal
+          targetUserId={inspectPeerId}
+          token={token}
+          onClose={() => setInspectPeerId(null)}
+        />
+      )}
     </div>
   );
 }

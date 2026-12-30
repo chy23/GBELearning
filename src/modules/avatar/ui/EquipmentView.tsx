@@ -12,6 +12,7 @@ import type { GearItem, GearSlot } from '@data/catalogs/equipmentCatalog';
 import {
   canEquipGearForClass,
   computeCombatStats,
+  equipBestGearSet,
   equipGearItem,
   getOwnedInventorySet,
   isNovicePlayer,
@@ -145,6 +146,23 @@ export function EquipmentView({
     }
   }
 
+  async function handleEquipBest() {
+    setBusy(true);
+    try {
+      const { changedCount, nextProgress } = equipBestGearSet(progress);
+      if (changedCount === 0) {
+        soundVfx.playClick();
+        showToast('✨ 你目前穿戴的已經是全身最高戰力裝備囉！');
+        return;
+      }
+      soundVfx.playLoot();
+      await appStore.updateProgress(() => nextProgress, 'equip_best_set');
+      showToast(`⚡ 一鍵換裝完成！已自動更換 ${changedCount} 件最強裝備（外觀幻化完整保留）！`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleEquip(item: GearItem) {
     setBusy(true);
     setNotice('');
@@ -215,6 +233,14 @@ export function EquipmentView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleEquipBest()}
+            className="clay-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 border-emerald-700 text-white text-xs font-extrabold cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4" /> 一鍵穿戴最強裝備
+          </button>
           {avatarEnabled && (
             <button
               type="button"
