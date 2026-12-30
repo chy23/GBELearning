@@ -92,6 +92,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.26.0-beta.2',
+    date: '2026-12-30',
+    headline: '【Beta 測試版】大廳新增「🛡️ 守望者小隊・接力討伐」重點戰報卡，點擊直達小隊儀表板！',
+    items: [
+      {
+        category: '功能',
+        title: '大廳重點呈現「守望者小隊接力討伐」即時血條、三科護盾、隊友接力留言與物資交換通知（僅限 Beta 版）',
+        details:
+          '學生進入大廳即可一眼看見所屬小隊的組隊魔王剩餘血量、語文／數學／社會護盾進度、最新隊友接力傷害與應援留言，以及物資交換架待交換提醒，點擊卡片直接進入小隊儀表板開始接力討伐。',
+      },
+    ],
+  },
+  {
     version: 'v1.26.0-beta.1',
     date: '2026-12-30',
     headline: '【Beta 測試版】教師後台「一鍵智慧建帳＋改密」、7 大故事情境大廳深化與「坐騎學習成就免費領取」！',

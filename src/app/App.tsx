@@ -15,6 +15,7 @@ import {
 import { BattleView, getChallengeStageInfo, MAX_SUBJECT_FLOOR } from '@modules/battle';
 import type { RaidBattleContext } from '@modules/battle/ui/BattleView';
 import { SquadHubView } from '@modules/coop-squad';
+import type { Squad, TradeOffer } from '@modules/coop-squad';
 import { HonorBoardView } from '@modules/honor-board';
 import { getWorldBossScheduleStatus, WorldBossView } from '@modules/world-boss';
 import { eventBus } from '@core/event-bus';
@@ -160,6 +161,8 @@ export function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshToast, setRefreshToast] = useState('');
   const [worldBossForceOpen, setWorldBossForceOpen] = useState(false);
+  const [lobbySquad, setLobbySquad] = useState<Squad | null>(null);
+  const [lobbyOpenTrades, setLobbyOpenTrades] = useState(0);
 
   const handleForceLogout = useCallback(() => {
     setScreen({ view: 'lobby' });
@@ -211,26 +214,33 @@ export function App() {
   useEffect(() => {
     if (!token) return;
     let active = true;
-    void Promise.all([repository.fetchClassTruthTree(token), repository.getAppSettings(token)]).then(
-      ([status, settings]) => {
-        if (!active) return;
-        if (status) setClassTree(status);
-        if (settings.module_toggles_json) {
-          const parsed = parseModuleToggles(settings.module_toggles_json);
-          setModuleToggles(parsed);
-          saveLocalModuleToggles(parsed);
-        }
-        if (settings[STORY_CONFIG_KEY]) {
-          const parsedStory = parseStoryConfig(settings[STORY_CONFIG_KEY]);
-          setStoryConfig(parsedStory);
-          saveLocalStoryConfig(parsedStory);
-        }
-        if (settings[QUESTION_SCOPE_KEY]) {
-          saveLocalQuestionScope(parseQuestionScope(settings[QUESTION_SCOPE_KEY]));
-        }
-        setWorldBossForceOpen(settings.world_boss_force_open === '1');
-      },
-    );
+    void Promise.all([
+      repository.fetchClassTruthTree(token),
+      repository.getAppSettings(token),
+      repository.fetchMySquad(token).catch(() => null),
+    ]).then(([status, settings, squadRes]) => {
+      if (!active) return;
+      if (status) setClassTree(status);
+      if (squadRes?.ok) {
+        setLobbySquad(squadRes.squad ?? null);
+        const openCount = (squadRes.tradeOffers ?? []).filter((t: TradeOffer) => t.status === 'open').length;
+        setLobbyOpenTrades(openCount);
+      }
+      if (settings.module_toggles_json) {
+        const parsed = parseModuleToggles(settings.module_toggles_json);
+        setModuleToggles(parsed);
+        saveLocalModuleToggles(parsed);
+      }
+      if (settings[STORY_CONFIG_KEY]) {
+        const parsedStory = parseStoryConfig(settings[STORY_CONFIG_KEY]);
+        setStoryConfig(parsedStory);
+        saveLocalStoryConfig(parsedStory);
+      }
+      if (settings[QUESTION_SCOPE_KEY]) {
+        saveLocalQuestionScope(parseQuestionScope(settings[QUESTION_SCOPE_KEY]));
+      }
+      setWorldBossForceOpen(settings.world_boss_force_open === '1');
+    });
     return () => {
       active = false;
     };
@@ -979,6 +989,110 @@ export function App() {
               </div>
             )}
           </section>
+
+          {/* 🛡️ 大廳重點卡片：守望者小隊接力討伐戰況（點擊進入小隊儀表板） */}
+          {modCoopSquad && (
+            <section>
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  soundVfx.playClick();
+                  setScreen({ view: 'squad' });
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    soundVfx.playClick();
+                    setScreen({ view: 'squad' });
+                  }
+                }}
+                className="w-full text-left rounded-[26px] p-5 sm:p-6 bg-gradient-to-r from-rose-600 via-indigo-700 to-violet-800 text-white border-2 border-white/25 border-b-4 border-b-black/35 shadow-lg hover:brightness-105 active:scale-[0.995] transition cursor-pointer"
+              >
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="space-y-2 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-amber-400 text-slate-900 text-xs font-extrabold">
+                        <Users className="w-3.5 h-3.5" /> 守望者小隊・接力討伐
+                      </span>
+                      {lobbySquad ? (
+                        <span className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-xs font-extrabold">
+                          {lobbySquad.name}（{lobbySquad.memberIds.length} 人小隊・第 {lobbySquad.raidTier} 輪）
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-xs font-bold">
+                          尚未分組・點擊查看小隊系統
+                        </span>
+                      )}
+                      {lobbyOpenTrades > 0 && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-900 text-[11px] font-extrabold animate-pulse">
+                          📦 物資交換架有 {lobbyOpenTrades} 件待交換！
+                        </span>
+                      )}
+                    </div>
+
+                    {lobbySquad ? (
+                      <>
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <h3 className="font-display text-lg sm:text-xl font-extrabold">
+                            ⚔️ 組隊魔王：{lobbySquad.boss.name}
+                            {lobbySquad.boss.defeatedAt
+                              ? '（🎉 已討伐成功・快去領獎！）'
+                              : lobbySquad.boss.isWeakened
+                                ? '（🔥 護盾已全破・傷害加倍！）'
+                                : ''}
+                          </h3>
+                          <span className="font-mono text-xs sm:text-sm font-extrabold text-amber-200">
+                            HP {lobbySquad.boss.currentHp} / {lobbySquad.boss.maxHp}
+                          </span>
+                        </div>
+                        <div className="h-3 rounded-full bg-black/35 overflow-hidden border border-white/20">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-rose-400 via-amber-400 to-emerald-400 transition-all duration-500"
+                            style={{
+                              width: `${Math.max(
+                                0,
+                                Math.min(
+                                  100,
+                                  Math.round((lobbySquad.boss.currentHp / Math.max(1, lobbySquad.boss.maxHp)) * 100),
+                                ),
+                              )}%`,
+                            }}
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-indigo-100">
+                          <span>
+                            🛡️ 語文盾 {lobbySquad.boss.shields.mandarin.current}/{lobbySquad.boss.shields.mandarin.max}
+                          </span>
+                          <span>
+                            🛡️ 數學盾 {lobbySquad.boss.shields.math.current}/{lobbySquad.boss.shields.math.max}
+                          </span>
+                          <span>
+                            🛡️ 社會盾 {lobbySquad.boss.shields.social.current}/{lobbySquad.boss.shields.social.max}
+                          </span>
+                          {lobbySquad.relayLogs[0] && (
+                            <span className="px-2 py-0.5 rounded-lg bg-white/15 text-amber-100">
+                              📢 最新接力：{lobbySquad.relayLogs[0].displayName} 造成 {lobbySquad.relayLogs[0].damageDealt} 傷害「{lobbySquad.relayLogs[0].cheerTag}」
+                            </span>
+                          )}
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-xs sm:text-sm text-indigo-100 font-semibold">
+                        3–5 人組成「守望者小隊」輪班接力討伐高血量組隊魔王、合力破除三科護盾，還能透過物資交換架互助交換戰術道具！
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="shrink-0 flex items-center">
+                    <span className="clay-btn px-5 py-2.5 rounded-2xl bg-amber-400 border-amber-600 text-slate-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center gap-1.5">
+                      <Swords className="w-4 h-4" /> 進入小隊儀表板 ▸
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
 
           {/* 遺忘之霧與真理之樹：引路人葉芽 + 守望者小隊進度 & 大陸傳說檔案 */}
           <section className="grid lg:grid-cols-3 gap-4 items-stretch">
