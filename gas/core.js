@@ -3,6 +3,18 @@
  * 分頁與欄位名稱統一採「中文在前、英文在後」格式，並相容舊版英文分頁無痛升級。
  */
 
+
+/** 產生台北時間（Asia/Taipei, UTC+8）標準 ISO 時間字串，例：2026-12-30T20:25:00+08:00 */
+function nowTaipeiIso_(dateObj) {
+  const d = dateObj || new Date();
+  try {
+    return Utilities.formatDate(d, "Asia/Taipei", "yyyy-MM-dd'T'HH:mm:ss'+08:00'");
+  } catch (e) {
+    const t = new Date(d.getTime() + 8 * 3600 * 1000);
+    return t.toISOString().replace("Z", "+08:00");
+  }
+}
+
 const SHEET_DEFS = {
   USERS: {
     name: '帳號與權限 (Users)',
@@ -230,7 +242,7 @@ function setupSheets() {
 
   const usersSheet = getSheet_(ss, SHEET_DEFS.USERS);
   if (usersSheet.getLastRow() === 1) {
-    const now = new Date().toISOString();
+    const now = nowTaipeiIso_();
     const teacherId = 'teacher-01';
     usersSheet.appendRow([
       teacherId,
@@ -427,7 +439,7 @@ function handleSaveAppSettings_(body) {
       const k = String(rows[i][0] || '').trim();
       if (k) keyRowMap[k] = i + 1;
     }
-    const now = new Date().toISOString();
+    const now = nowTaipeiIso_();
     for (let j = 0; j < keys.length; j++) {
       const k = keys[j];
       const v = String(incoming[k] || '').trim();
@@ -480,7 +492,7 @@ function handleLogin_(body) {
       const storedPass = String(row[3]).trim();
       const passwordMatch = storedPass === targetHash || storedPass === password;
       if (storedUsername === username && passwordMatch) {
-        const now = new Date().toISOString();
+        const now = nowTaipeiIso_();
         const nowMs = Date.now();
         const user = {
           userId: String(row[0]),
@@ -674,7 +686,7 @@ function handleKickStudentSession_(body) {
     for (let i = 1; i < rows.length; i++) {
       if (String(rows[i][0]) === targetUserId) {
         sessSheet.getRange(i + 1, 2).setValue('');
-        sessSheet.getRange(i + 1, 9).setValue('教師已手動解鎖／強制登出 (' + new Date().toISOString().slice(11, 19) + ')');
+        sessSheet.getRange(i + 1, 9).setValue('教師已手動解鎖／強制登出 (' + nowTaipeiIso_().slice(11, 19) + ')');
         break;
       }
     }
@@ -706,7 +718,7 @@ function handleRegister_(body) {
       }
     }
     const userId = 'stu-' + Date.now();
-    const now = new Date().toISOString();
+    const now = nowTaipeiIso_();
     sheet.appendRow([userId, 'student', username, hashPassword_(password), displayName, seatNo, now, now]);
     const progress = createDefaultProgress_(userId);
     saveProgressRow_(ss, progress);
@@ -773,7 +785,7 @@ function handleSaveProgress_(body) {
           const sRows = sessSheet.getDataRange().getValues();
           for (let k = 1; k < sRows.length; k++) {
             if (String(sRows[k][0]) === session.userId) {
-              sessSheet.getRange(k + 1, 7).setValue(new Date().toISOString());
+              sessSheet.getRange(k + 1, 7).setValue(nowTaipeiIso_());
               break;
             }
           }
@@ -861,7 +873,7 @@ function handleAppendAnswerLogs_(body) {
         sanitizeCell_(String(l.selectedAnswer || '')),
         Boolean(l.isCorrect),
         Number(l.timeSpentSec || 0),
-        String(l.createdAt || new Date().toISOString()),
+        String(l.createdAt || nowTaipeiIso_()),
       ];
     });
     sheet.getRange(sheet.getLastRow() + 1, 1, values.length, 8).setValues(values);
@@ -925,7 +937,7 @@ function handleBatchCreateStudents_(body) {
 
     const skipped = [];
     let createdCount = 0;
-    const now = new Date().toISOString();
+    const now = nowTaipeiIso_();
 
     for (let j = 0; j < students.length; j++) {
       const s = students[j];
@@ -1211,7 +1223,7 @@ function loadProgressRow_(ss, userId) {
         pets: safeParseJson_(r[9], fallback.pets),
         mounts: safeParseJson_(r[10], fallback.mounts),
         island: safeParseJson_(r[11], fallback.island),
-        updatedAt: String(r[12] || new Date().toISOString()),
+        updatedAt: String(r[12] || nowTaipeiIso_()),
         wrongBook: safeParseJson_(r[13], fallback.wrongBook),
         dailyBattleCounts: safeParseJson_(r[14], fallback.dailyBattleCounts),
         floors: safeParseJson_(r[15], fallback.floors),
@@ -1250,7 +1262,7 @@ function saveProgressRow_(ss, progress) {
     JSON.stringify(progress.pets || []),
     JSON.stringify(progress.mounts || []),
     JSON.stringify(progress.island || { themeId: 'sunny_meadow', comfortScore: 0, placements: [] }),
-    new Date().toISOString(),
+    nowTaipeiIso_(),
     JSON.stringify(progress.wrongBook || {}),
     JSON.stringify(progress.dailyBattleCounts || {}),
     JSON.stringify(progress.floors || { mandarin: 1, math: 1, social: 1, demon: 1 }),
@@ -1296,7 +1308,7 @@ function createDefaultProgress_(userId) {
     island: { themeId: 'sunny_meadow', comfortScore: 0, placements: [] },
     wrongBook: {},
     dailyBattleCounts: {},
-    updatedAt: new Date().toISOString(),
+    updatedAt: nowTaipeiIso_(),
   };
 }
 
@@ -1356,7 +1368,7 @@ function getTokenSecret_() {
     }
   }
   const generated = Utilities.getUuid() + '-' + Utilities.getUuid();
-  sheet.appendRow(['_internal_token_secret', generated, new Date().toISOString()]);
+  sheet.appendRow(['_internal_token_secret', generated, nowTaipeiIso_()]);
   return generated;
 }
 
@@ -1706,7 +1718,7 @@ function squadToRow_(s) {
     JSON.stringify(s.boss || createDefaultRaidBoss_(1, 3)),
     JSON.stringify(Array.isArray(s.relayLogs) ? s.relayLogs.slice(0, 30) : []),
     JSON.stringify(Array.isArray(s.rewardClaimedUserIds) ? s.rewardClaimedUserIds : []),
-    String(s.updatedAt || new Date().toISOString()),
+    String(s.updatedAt || nowTaipeiIso_()),
   ];
 }
 
@@ -1758,7 +1770,7 @@ function expireStaleTradeOffers_(ss) {
       const ownerProg = loadProgressRow_(ss, offer.fromUserId);
       if (ownerProg) {
         ownerProg.inventoryIds = (ownerProg.inventoryIds || []).concat([offer.offeredItemId]);
-        ownerProg.updatedAt = new Date().toISOString();
+        ownerProg.updatedAt = nowTaipeiIso_();
         saveProgressRow_(ss, ownerProg);
       }
     }
@@ -1800,7 +1812,7 @@ function upsertSquadContrib_(ss, squadId, userId, displayName, mutator) {
     contrib.totalTrades,
     JSON.stringify(contrib.dailyDamageMap || {}),
     JSON.stringify(contrib.dailyTradeMap || {}),
-    String(contrib.lastActiveAt || new Date().toISOString()),
+    String(contrib.lastActiveAt || nowTaipeiIso_()),
   ];
   if (rowIndex > 0) {
     sheet.getRange(rowIndex, 1, 1, vals.length).setValues([vals]);
@@ -1945,7 +1957,7 @@ function handleSubmitSquadRelayAttack_(body) {
     }
 
     const displayName = getUserDisplayName_(ss, session.userId);
-    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayKey = nowTaipeiIso_().slice(0, 10);
     const dailyCap = calcSquadDailyCap_(squad.boss.maxHp);
 
     let effectiveDamage = 0;
@@ -1965,7 +1977,7 @@ function handleSubmitSquadRelayAttack_(body) {
       c.totalDamage = Number(c.totalDamage || 0) + effectiveDamage;
       c.dailyDamageMap = c.dailyDamageMap || {};
       c.dailyDamageMap[todayKey] = already + effectiveDamage;
-      c.lastActiveAt = new Date().toISOString();
+      c.lastActiveAt = nowTaipeiIso_();
     });
 
     if (squad.boss.shields && squad.boss.shields[subject]) {
@@ -1995,10 +2007,10 @@ function handleSubmitSquadRelayAttack_(body) {
       answeredCount: answeredCount,
       shieldBroken: shieldBrokenNow ? subject : null,
       cheerTag: cheerTag,
-      createdAt: new Date().toISOString(),
+      createdAt: nowTaipeiIso_(),
     };
     squad.relayLogs = [logEntry].concat(squad.relayLogs || []).slice(0, 30);
-    squad.updatedAt = new Date().toISOString();
+    squad.updatedAt = nowTaipeiIso_();
 
     sheet.getRange(rowIdx, 1, 1, SHEET_DEFS.SQUADS.headers.length).setValues([squadToRow_(squad)]);
     return {
@@ -2048,11 +2060,11 @@ function handleClaimSquadBossReward_(body) {
       prog.level += 1;
     }
     prog.inventoryIds = (prog.inventoryIds || []).concat([tacId]);
-    prog.updatedAt = new Date().toISOString();
+    prog.updatedAt = nowTaipeiIso_();
     saveProgressRow_(ss, prog);
 
     squad.rewardClaimedUserIds = (squad.rewardClaimedUserIds || []).concat([session.userId]);
-    squad.updatedAt = new Date().toISOString();
+    squad.updatedAt = nowTaipeiIso_();
     sheet.getRange(rowIdx, 1, 1, SHEET_DEFS.SQUADS.headers.length).setValues([squadToRow_(squad)]);
 
     return {
@@ -2101,7 +2113,7 @@ function handleAdvanceSquadBoss_(body) {
     squad.raidTier = Math.max(1, Number(squad.raidTier || 1)) + 1;
     squad.boss = createDefaultRaidBoss_(squad.raidTier, activeCount);
     squad.rewardClaimedUserIds = [];
-    squad.updatedAt = new Date().toISOString();
+    squad.updatedAt = nowTaipeiIso_();
     sheet.getRange(rowIdx, 1, 1, SHEET_DEFS.SQUADS.headers.length).setValues([squadToRow_(squad)]);
     return { ok: true, squad: squad };
   });
@@ -2131,7 +2143,7 @@ function handleCreateTradeOffer_(body) {
     const pos = inv.indexOf(offeredItemId);
     if (pos === -1) return { ok: false, error: '你的背包裡沒有此物品喔！' };
 
-    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayKey = nowTaipeiIso_().slice(0, 10);
     const displayName = getUserDisplayName_(ss, session.userId);
     let overLimit = false;
     upsertSquadContrib_(ss, squadId, session.userId, displayName, function (c) {
@@ -2143,7 +2155,7 @@ function handleCreateTradeOffer_(body) {
       c.dailyTradeMap = c.dailyTradeMap || {};
       c.dailyTradeMap[todayKey] = used + 1;
       c.totalTrades = Number(c.totalTrades || 0) + 1;
-      c.lastActiveAt = new Date().toISOString();
+      c.lastActiveAt = nowTaipeiIso_();
     });
     if (overLimit) {
       return { ok: false, error: '今日物資交換／上架次數已達上限（3 次），明天再來互助吧！' };
@@ -2151,7 +2163,7 @@ function handleCreateTradeOffer_(body) {
 
     inv.splice(pos, 1);
     prog.inventoryIds = inv;
-    prog.updatedAt = new Date().toISOString();
+    prog.updatedAt = nowTaipeiIso_();
     saveProgressRow_(ss, prog);
 
     const nowMs = Date.now();
@@ -2232,7 +2244,7 @@ function handleAcceptTradeOffer_(body) {
     const sellerProg = loadProgressRow_(ss, offer.fromUserId);
     if (!buyerProg || !sellerProg) return { ok: false, error: '找不到雙方玩家存檔' };
 
-    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayKey = nowTaipeiIso_().slice(0, 10);
     const buyerName = getUserDisplayName_(ss, session.userId);
     let overLimit = false;
     upsertSquadContrib_(ss, offer.squadId, session.userId, buyerName, function (c) {
@@ -2244,7 +2256,7 @@ function handleAcceptTradeOffer_(body) {
       c.dailyTradeMap = c.dailyTradeMap || {};
       c.dailyTradeMap[todayKey] = used + 1;
       c.totalTrades = Number(c.totalTrades || 0) + 1;
-      c.lastActiveAt = new Date().toISOString();
+      c.lastActiveAt = nowTaipeiIso_();
     });
     if (overLimit) {
       return { ok: false, error: '今日交換／領取次數已達上限（3 次）！' };
@@ -2280,7 +2292,7 @@ function handleAcceptTradeOffer_(body) {
     }
 
     buyerInv.push(offer.offeredItemId);
-    const nowIso = new Date().toISOString();
+    const nowIso = nowTaipeiIso_();
     buyerProg.inventoryIds = buyerInv;
     buyerProg.updatedAt = nowIso;
     sellerProg.inventoryIds = sellerInv;
@@ -2322,7 +2334,7 @@ function handleCancelTradeOffer_(body) {
     const prog = loadProgressRow_(ss, session.userId);
     if (!prog) return { ok: false, error: '找不到存檔' };
     prog.inventoryIds = (prog.inventoryIds || []).concat([offer.offeredItemId]);
-    prog.updatedAt = new Date().toISOString();
+    prog.updatedAt = nowTaipeiIso_();
     saveProgressRow_(ss, prog);
     sheet.getRange(rowIdx, 10).setValue('cancelled');
     return { ok: true, progress: prog };
@@ -2491,7 +2503,7 @@ function handleFetchHonorBoard_(body) {
     .sort(function (a, b) { return b.raidTier - a.raidTier || b.progressPct - a.progressPct; });
 
   const board = {
-    updatedAt: new Date().toISOString(),
+    updatedAt: nowTaipeiIso_(),
     weeklyMostImproved: weeklyMostImproved,
     powerRankings: powerRankings,
     diligenceRankings: diligenceRankings,
@@ -2558,7 +2570,7 @@ function getOrCreateWeekendWorldBoss_(ss, weekendId) {
       .filter(function (r) { return String(r[1]) === 'student'; }).length,
   );
   const maxHp = studentCount * 1800;
-  const now = new Date().toISOString();
+  const now = nowTaipeiIso_();
   const boss = {
     weekendId: weekendId,
     bossName: '週末限時世界王・真理裂隙巨龍',
@@ -2632,12 +2644,12 @@ function handleSubmitWorldBossHit_(body) {
         displayName: displayName,
         subject: subject,
         damage: applied,
-        createdAt: new Date().toISOString(),
+        createdAt: nowTaipeiIso_(),
       },
     ]
       .concat(boss.recentHits || [])
       .slice(0, 25);
-    boss.updatedAt = new Date().toISOString();
+    boss.updatedAt = nowTaipeiIso_();
 
     const sheet = ensureSheet_(ss, SHEET_DEFS.WORLD_BOSS);
     sheet.getRange(rec.rowIdx, 1, 1, 8).setValues([
@@ -2690,11 +2702,11 @@ function handleClaimWorldBossReward_(body) {
       prog.level += 1;
     }
     prog.inventoryIds = (prog.inventoryIds || []).concat([tac1, tac2]);
-    prog.updatedAt = new Date().toISOString();
+    prog.updatedAt = nowTaipeiIso_();
     saveProgressRow_(ss, prog);
 
     boss.rewardClaimedUserIds = (boss.rewardClaimedUserIds || []).concat([session.userId]);
-    boss.updatedAt = new Date().toISOString();
+    boss.updatedAt = nowTaipeiIso_();
     const sheet = ensureSheet_(ss, SHEET_DEFS.WORLD_BOSS);
     sheet.getRange(rec.rowIdx, 7, 1, 2).setValues([[JSON.stringify(boss.rewardClaimedUserIds), boss.updatedAt]]);
 
