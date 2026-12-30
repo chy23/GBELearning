@@ -269,15 +269,24 @@ export function TeacherDashboard({
 
   async function handleUploadQuestionFileWithMeta(
     file: File,
-    meta: { publisher: string; gradeSemester: string; packName: string; unitOverride?: string },
-  ) {
+    meta: {
+      subject?: Subject;
+      publisher: string;
+      gradeSemester: string;
+      packName: string;
+      unitOverride?: string;
+      skipRefresh?: boolean;
+    },
+  ): Promise<{ ok: boolean; importedCount: number; message: string }> {
+    const targetSubject = meta.subject ?? questionSubject;
     setCloudImporting(true);
-    setCloudImportMsg('');
+    if (!meta.skipRefresh) setCloudImportMsg('');
     try {
       const text = await file.text();
       const applyMeta = (qs: Question[]): Question[] =>
         qs.map((q) => ({
           ...q,
+          subject: targetSubject,
           publisher: meta.publisher,
           gradeSemester: meta.gradeSemester,
           packName: meta.packName,
@@ -295,40 +304,57 @@ export function TeacherDashboard({
           if (subjectsPresent.length > 0) {
             let total = 0;
             for (const subj of subjectsPresent) {
-              const tagged = applyMeta(bundle[subj]!);
+              const tagged = bundle[subj]!.map((q) => ({
+                ...q,
+                subject: subj,
+                publisher: meta.publisher,
+                gradeSemester: meta.gradeSemester,
+                packName: meta.packName,
+                unit: meta.unitOverride || q.unit,
+              }));
               const res = await repository.importQuestions(subj, tagged, 'append', token);
               if (!res.ok) {
-                setCloudImportMsg(`⚠️ 匯入${getSubjectLabel(subj)}失敗：${res.error ?? '請稍後再試'}`);
-                return;
+                const msg = `⚠️ 匯入${getSubjectLabel(subj)}失敗：${res.error ?? '請稍後再試'}`;
+                if (!meta.skipRefresh) setCloudImportMsg(msg);
+                return { ok: false, importedCount: total, message: msg };
               }
               total += res.importedCount;
             }
-            setCloudImportMsg(
-              `✅ 已從「${file.name}」成功匯入共 ${total} 題並標記為【${meta.gradeSemester}・${meta.publisher}・${meta.packName}】（重複題號已自動略過）！`,
-            );
-            await refreshCloudQuestionCounts();
-            return;
+            const msg = `✅ 已從「${file.name}」成功匯入共 ${total} 題並標記為【${meta.gradeSemester}・${meta.publisher}・${meta.packName}】（重複題號已自動略過）！`;
+            if (!meta.skipRefresh) {
+              setCloudImportMsg(msg);
+              await refreshCloudQuestionCounts();
+            }
+            return { ok: true, importedCount: total, message: msg };
           }
         }
       }
 
-      const parsed = parseQuestionsFromFile(text, file.name, questionSubject);
+      const parsed = parseQuestionsFromFile(text, file.name, targetSubject);
       if (parsed.length === 0) {
-        setCloudImportMsg('⚠️ 檔案中找不到有效題目，請確認 CSV 或 JSON 結構正確。');
-        return;
+        const msg = '⚠️ 檔案中找不到有效題目，請確認 CSV 或 JSON 結構正確。';
+        if (!meta.skipRefresh) setCloudImportMsg(msg);
+        return { ok: false, importedCount: 0, message: msg };
       }
       const tagged = applyMeta(parsed);
-      const res = await repository.importQuestions(questionSubject, tagged, 'append', token);
+      const res = await repository.importQuestions(targetSubject, tagged, 'append', token);
       if (res.ok) {
-        setCloudImportMsg(
-          `✅ 已從「${file.name}」成功匯入 ${res.importedCount} 題${getSubjectLabel(questionSubject)}題目，並標記為【${meta.gradeSemester}・${meta.publisher}・${meta.packName}】！`,
-        );
-        await refreshCloudQuestionCounts();
+        const unitLabel = meta.unitOverride ? `・${meta.unitOverride}` : '';
+        const msg = `✅ 已從「${file.name}」成功匯入 ${res.importedCount} 題${getSubjectLabel(targetSubject)}題目，並標記為【${meta.gradeSemester}・${meta.publisher}・${meta.packName}${unitLabel}】！`;
+        if (!meta.skipRefresh) {
+          setCloudImportMsg(msg);
+          await refreshCloudQuestionCounts();
+        }
+        return { ok: true, importedCount: res.importedCount, message: msg };
       } else {
-        setCloudImportMsg(`⚠️ 雲端匯入失敗：${res.error ?? '請稍後再試'}`);
+        const msg = `⚠️ 雲端匯入失敗：${res.error ?? '請稍後再試'}`;
+        if (!meta.skipRefresh) setCloudImportMsg(msg);
+        return { ok: false, importedCount: 0, message: msg };
       }
     } catch (err) {
-      setCloudImportMsg(`⚠️ 解析檔案失敗：${err instanceof Error ? err.message : '格式錯誤'}`);
+      const msg = `⚠️ 解析檔案失敗：${err instanceof Error ? err.message : '格式錯誤'}`;
+      if (!meta.skipRefresh) setCloudImportMsg(msg);
+      return { ok: false, importedCount: 0, message: msg };
     } finally {
       setCloudImporting(false);
     }

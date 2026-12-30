@@ -21,4 +21,14 @@ export type {
   QuestionScopeConfig,
   QuestionUnitGroup,
 } from './logic/questionScope';
+export {
+  BULK_UPLOAD_MAX_FILES,
+  FILENAME_RULE_EXAMPLES,
+  FILENAME_RULE_TEMPLATE,
+  normalizeGradeSemesterToken,
+  parseQuestionFilename,
+  parseSubjectToken,
+  summarizeBulkParsedFiles,
+} from './logic/filenameParser';
+export type { BulkValidationSummary, ParsedFilenameMeta } from './logic/filenameParser';
 export { QuestionBankManagerPanel } from './ui/QuestionBankManagerPanel';
