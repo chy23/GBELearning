@@ -334,11 +334,11 @@ export class GoogleSheetsRepository implements IRepository {
   async importQuestions(
     subject: Subject,
     questions: Question[],
-    mode: 'append' | 'replace',
+    mode: 'append' | 'replace' | 'upsert',
     token: string,
-  ): Promise<{ ok: boolean; importedCount: number; error?: string }> {
+  ): Promise<{ ok: boolean; importedCount: number; updatedCount?: number; error?: string }> {
     try {
-      return await this.post<{ ok: boolean; importedCount: number; error?: string }>('importQuestions', {
+      return await this.post<{ ok: boolean; importedCount: number; updatedCount?: number; error?: string }>('importQuestions', {
         subject,
         questions,
         mode,
@@ -373,14 +373,60 @@ export class GoogleSheetsRepository implements IRepository {
     subject: Subject,
     packName: string,
     token: string,
+    unitName?: string,
   ): Promise<{ ok: boolean; deletedCount: number; error?: string }> {
     try {
       return await this.post<{ ok: boolean; deletedCount: number; error?: string }>(
         'deleteQuestionPack',
-        { subject, packName, token },
+        { subject, packName, token, unitName: unitName || undefined },
       );
     } catch (err) {
       return { ok: false, deletedCount: 0, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async getQuestionBankStatus(token: string) {
+    try {
+      return await this.post<{
+        ok: boolean;
+        isExternal?: boolean;
+        bankId?: string;
+        bankName?: string;
+        counts?: Record<Subject, number>;
+        error?: string;
+      }>('getQuestionBankStatus', { token });
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async setQuestionBankSpreadsheet(sheetUrlOrId: string, token: string) {
+    try {
+      return await this.post<{
+        ok: boolean;
+        isExternal?: boolean;
+        bankId?: string;
+        bankName?: string;
+        counts?: Record<Subject, number>;
+        error?: string;
+      }>('setQuestionBankSpreadsheet', { sheetUrlOrId, token });
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async migrateLocalQuestionsToExternal(token: string) {
+    try {
+      return await this.post<{
+        ok: boolean;
+        bankName?: string;
+        copiedCounts?: Record<Subject, number>;
+        totalCopied?: number;
+        counts?: Record<Subject, number>;
+        error?: string;
+      }>('migrateLocalQuestionsToExternal', { token });
+    } catch (err) {
+      return { ok: false, totalCopied: 0, error: err instanceof Error ? err.message : '連線失敗' };
     }
   }
 

@@ -303,14 +303,29 @@ export class LocalMockRepository implements IRepository {
   async importQuestions(
     subject: Subject,
     questions: Question[],
-    mode: 'append' | 'replace',
-  ): Promise<{ ok: boolean; importedCount: number; error?: string }> {
+    mode: 'append' | 'replace' | 'upsert',
+  ): Promise<{ ok: boolean; importedCount: number; updatedCount?: number; error?: string }> {
     const key = `gbe_mock_questions_${subject}`;
     const existing = mode === 'replace' ? [] : readJson<Question[]>(key, []);
-    const seen = new Set(existing.map((q) => q.id));
-    const added = questions.filter((q) => !seen.has(q.id));
-    localStorage.setItem(key, JSON.stringify([...existing, ...added]));
-    return { ok: true, importedCount: added.length };
+    const byId = new Map(existing.map((q, idx) => [q.id, idx]));
+    const next = [...existing];
+    let importedCount = 0;
+    let updatedCount = 0;
+    for (const q of questions) {
+      const idx = byId.get(q.id);
+      if (idx !== undefined) {
+        if (mode === 'upsert') {
+          next[idx] = q;
+          updatedCount += 1;
+        }
+      } else {
+        byId.set(q.id, next.length);
+        next.push(q);
+        importedCount += 1;
+      }
+    }
+    localStorage.setItem(key, JSON.stringify(next));
+    return { ok: true, importedCount, updatedCount };
   }
 
   async batchTagQuestions(payload: {
@@ -344,10 +359,17 @@ export class LocalMockRepository implements IRepository {
   async deleteQuestionPack(
     subject: Subject,
     packName: string,
+    _token?: string,
+    unitName?: string,
   ): Promise<{ ok: boolean; deletedCount: number; error?: string }> {
     const key = `gbe_mock_questions_${subject}`;
     const existing = readJson<Question[]>(key, []);
-    const kept = existing.filter((q) => (q.packName?.trim() || '未分類預設題庫') !== packName);
+    const kept = existing.filter((q) => {
+      const samePack = (q.packName?.trim() || '未分類預設題庫') === packName;
+      if (!samePack) return true;
+      if (!unitName) return false;
+      return (q.unit?.trim() || '綜合單元') !== unitName;
+    });
     const deletedCount = existing.length - kept.length;
     localStorage.setItem(key, JSON.stringify(kept));
     return { ok: true, deletedCount };

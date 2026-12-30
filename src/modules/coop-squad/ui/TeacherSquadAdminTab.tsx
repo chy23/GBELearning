@@ -138,11 +138,15 @@ export function TeacherSquadAdminTab({ token, students }: TeacherSquadAdminTabPr
     );
   }
 
-  function handleResetBoss(squadId: string, nextTierDelta: 0 | 1) {
+  function handleResetBoss(squadId: string, mode: 'same' | 'next' | 'tier1') {
+    let targetName = '';
+    let targetTier = 1;
     setSquads((prev) =>
       prev.map((sq) => {
         if (sq.squadId !== squadId) return sq;
-        const nextTier = Math.max(1, sq.raidTier + nextTierDelta);
+        const nextTier = mode === 'tier1' ? 1 : Math.max(1, sq.raidTier + (mode === 'next' ? 1 : 0));
+        targetName = sq.name;
+        targetTier = nextTier;
         const activeCount = Math.max(1, sq.memberIds.filter((id) => !sq.inactiveMemberIds.includes(id)).length);
         return {
           ...sq,
@@ -153,6 +157,13 @@ export function TeacherSquadAdminTab({ token, students }: TeacherSquadAdminTabPr
         };
       }),
     );
+    if (targetName) {
+      setNotice(
+        mode === 'tier1'
+          ? `↩️ 已將「${targetName}」重設回第 1 階魔王！請記得點擊上方「儲存分組至試算表」套用至雲端。`
+          : `🔄 已將「${targetName}」切換為第 ${targetTier} 階滿血魔王！請記得點擊上方「儲存分組至試算表」套用至雲端。`,
+      );
+    }
   }
 
   async function handleSaveAll() {
@@ -320,16 +331,26 @@ export function TeacherSquadAdminTab({ token, students }: TeacherSquadAdminTabPr
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
+                    {sq.raidTier > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleResetBoss(sq.squadId, 'tier1')}
+                        className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-bold cursor-pointer"
+                        title="將此小隊的組隊魔王重設回第 1 階滿血狀態"
+                      >
+                        ↩️ 重回第 1 階
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => handleResetBoss(sq.squadId, 0)}
+                      onClick={() => handleResetBoss(sq.squadId, 'same')}
                       className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
                     >
                       重設本階魔王
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleResetBoss(sq.squadId, 1)}
+                      onClick={() => handleResetBoss(sq.squadId, 'next')}
                       className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                     >
                       <Sparkles className="w-3 h-3" /> 召喚第 {sq.raidTier + 1} 階

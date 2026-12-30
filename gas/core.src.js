@@ -294,6 +294,12 @@ function handlePost(body) {
       return jsonResponse_(handleBatchTagQuestions_(body));
     case 'deleteQuestionPack':
       return jsonResponse_(handleDeleteQuestionPack_(body));
+    case 'getQuestionBankStatus':
+      return jsonResponse_(handleGetQuestionBankStatus_(body));
+    case 'setQuestionBankSpreadsheet':
+      return jsonResponse_(handleSetQuestionBankSpreadsheet_(body));
+    case 'migrateLocalQuestionsToExternal':
+      return jsonResponse_(handleMigrateLocalQuestionsToExternal_(body));
     case 'upgradeBilingualHeaders':
       return jsonResponse_(handleUpgradeBilingualHeaders_(body));
     case 'fetchStudentSnapshot':
@@ -837,6 +843,337 @@ function handleSaveProgress_(body) {
   });
 }
 
+/* ==================== 共用題庫跨試算表＆分段快取工具 ==================== */
+
+const QUESTION_BANK_SETTING_KEY = 'teacher_question_bank_sheet_id';
+const QUESTION_CACHE_CHUNK_SIZE = 85000;
+
+function parseSpreadsheetId_(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const m = s.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  if (m && m[1]) return m[1];
+  if (/^[a-zA-Z0-9-_]{20,}$/.test(s)) return s;
+  return '';
+}
+
+function readAppSettingValue_(ss, key) {
+  const sheet = ensureSheet_(ss, SHEET_DEFS.APP_CONFIG);
+  const rows = sheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0] || '').trim() === key) {
+      return String(rows[i][1] || '').trim();
+    }
+  }
+  return '';
+}
+
+function writeAppSettingValue_(ss, key, value) {
+  const sheet = ensureSheet_(ss, SHEET_DEFS.APP_CONFIG);
+  const rows = sheet.getDataRange().getValues();
+  const now = nowTaipeiIso_();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0] || '').trim() === key) {
+      sheet.getRange(i + 1, 2, 1, 2).setValues([[String(value || ''), now]]);
+      return;
+    }
+  }
+  sheet.appendRow([key, String(value || ''), now]);
+}
+
+function getQuestionBankSpreadsheet_(localSs) {
+  const cache = CacheService.getScriptCache();
+  let bankId = '';
+  try {
+    const cachedId = cache.get('qb_ext_id_v1');
+    if (cachedId !== null) {
+      bankId = cachedId === '__LOCAL__' ? '' : cachedId;
+    } else {
+      bankId = parseSpreadsheetId_(readAppSettingValue_(localSs, QUESTION_BANK_SETTING_KEY));
+      cache.put('qb_ext_id_v1', bankId || '__LOCAL__', 300);
+    }
+  } catch (e) {
+    bankId = parseSpreadsheetId_(readAppSettingValue_(localSs, QUESTION_BANK_SETTING_KEY));
+  }
+
+  if (bankId && bankId !== localSs.getId()) {
+    try {
+      const extSs = SpreadsheetApp.openById(bankId);
+      return { ss: extSs, isExternal: true, bankId: bankId, bankName: extSs.getName() };
+    } catch (err) {
+      Logger.log('開啟外部共用題庫試算表失敗，自動回退本表：' + err);
+    }
+  }
+  return { ss: localSs, isExternal: false, bankId: '', bankName: localSs.getName() };
+}
+
+function putChunkedCache_(cache, key, serialized, ttlSeconds) {
+  try {
+    if (!serialized) return;
+    const count = Math.ceil(serialized.length / QUESTION_CACHE_CHUNK_SIZE);
+    if (count > 20) return; // 防止過大快取塞爆配額
+    const entries = {};
+    entries[key + '_n'] = String(count);
+    for (let i = 0; i < count; i++) {
+      entries[key + '_' + i] = serialized.slice(
+        i * QUESTION_CACHE_CHUNK_SIZE,
+        (i + 1) * QUESTION_CACHE_CHUNK_SIZE,
+      );
+    }
+    cache.putAll(entries, ttlSeconds);
+  } catch (e) {}
+}
+
+function getChunkedCache_(cache, key) {
+  try {
+    const nStr = cache.get(key + '_n');
+    if (!nStr) return null;
+    const count = Number(nStr);
+    if (!count || count < 1 || count > 20) return null;
+    const keys = [];
+    for (let i = 0; i < count; i++) keys.push(key + '_' + i);
+    const map = cache.getAll(keys);
+    let out = '';
+    for (let i = 0; i < count; i++) {
+      const part = map[key + '_' + i];
+      if (typeof part !== 'string') return null;
+      out += part;
+    }
+    return out;
+  } catch (e) {
+    return null;
+  }
+}
+
+function clearQuestionCaches_() {
+  try {
+    const cache = CacheService.getScriptCache();
+    const subjects = ['mandarin', 'math', 'social'];
+    const keys = ['qb_ext_id_v1'];
+    for (let s = 0; s < subjects.length; s++) {
+      const base = 'q_cache_v2_' + subjects[s];
+      keys.push(base + '_n');
+      for (let i = 0; i < 12; i++) keys.push(base + '_' + i);
+    }
+    cache.removeAll(keys);
+  } catch (e) {}
+}
+
+/**
+ * 解析「學年學期-年級-科目-版本」題庫分頁命名（例如：115上-六-國-翰林、115上-六-數-康軒、115上-六-社-南一）
+ */
+function parseQuestionTabName_(tabName) {
+  const name = String(tabName || '').trim();
+  const m = name.match(/^(\d{2,3})([上下])[-_]([一二三四五六1-6])[-_](國語?|數學?|社會?)[-_](.+)$/);
+  if (!m) return null;
+  const digitToZh = { '1': '一', '2': '二', '3': '三', '4': '四', '5': '五', '6': '六' };
+  const zhGrade = digitToZh[m[3]] || m[3];
+  const subjRaw = m[4];
+  let subject = '';
+  if (subjRaw === '國' || subjRaw === '國語') subject = 'mandarin';
+  else if (subjRaw === '數' || subjRaw === '數學') subject = 'math';
+  else if (subjRaw === '社' || subjRaw === '社會') subject = 'social';
+  if (!subject) return null;
+  return {
+    academicTerm: m[1] + m[2],
+    gradeSemester: zhGrade + m[2],
+    subject: subject,
+    publisher: m[5].trim(),
+    packName: name,
+  };
+}
+
+/**
+ * 取得指定科目的全部題庫分頁（包含所有「學年學期-年級-科目-版本」命名分頁＋相容既有固定分頁）
+ */
+function getQuestionSheetsForSubject_(ss, subject, def) {
+  const allSheets = ss.getSheets();
+  const result = [];
+  const seenNames = {};
+
+  for (let i = 0; i < allSheets.length; i++) {
+    const sh = allSheets[i];
+    const name = sh.getName();
+    const tabMeta = parseQuestionTabName_(name);
+    if (tabMeta && tabMeta.subject === subject) {
+      result.push({ sheet: sh, tabMeta: tabMeta });
+      seenNames[name] = true;
+    }
+  }
+
+  const defaultSh = ss.getSheetByName(def.name) || (def.legacy ? ss.getSheetByName(def.legacy) : null);
+  if (defaultSh && !seenNames[defaultSh.getName()]) {
+    result.push({ sheet: defaultSh, tabMeta: null });
+  }
+  return result;
+}
+
+function ensureNamedQuestionSheet_(ss, tabName, def) {
+  let sheet = ss.getSheetByName(tabName);
+  if (!sheet) {
+    sheet = ss.insertSheet(tabName);
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(def.headers);
+  } else {
+    sheet.getRange(1, 1, 1, def.headers.length).setValues([def.headers]);
+  }
+  sheet.setFrozenRows(1);
+  sheet.getRange(1, 1, 1, def.headers.length).setFontWeight('bold').setBackground('#E0F2FE');
+  return sheet;
+}
+
+function countQuestionsInSs_(ss) {
+  const counts = { mandarin: 0, math: 0, social: 0 };
+  const map = {
+    mandarin: SHEET_DEFS.Q_MANDARIN,
+    math: SHEET_DEFS.Q_MATH,
+    social: SHEET_DEFS.Q_SOCIAL,
+  };
+  for (const subj in map) {
+    const list = getQuestionSheetsForSubject_(ss, subj, map[subj]);
+    let total = 0;
+    for (let i = 0; i < list.length; i++) {
+      total += Math.max(0, list[i].sheet.getLastRow() - 1);
+    }
+    counts[subj] = total;
+  }
+  return counts;
+}
+
+function handleGetQuestionBankStatus_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, error: '僅限教師檢視題庫來源設定' };
+  }
+  const localSs = SpreadsheetApp.getActiveSpreadsheet();
+  const info = getQuestionBankSpreadsheet_(localSs);
+  return {
+    ok: true,
+    isExternal: info.isExternal,
+    bankId: info.bankId,
+    bankName: info.bankName,
+    counts: countQuestionsInSs_(info.ss),
+  };
+}
+
+function handleSetQuestionBankSpreadsheet_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, error: '僅限教師設定共用題庫試算表' };
+  }
+  const rawInput = String(body.sheetUrlOrId || '').trim();
+  const parsedId = parseSpreadsheetId_(rawInput);
+  if (rawInput && !parsedId) {
+    return { ok: false, error: '無法辨識試算表網址或 ID，請貼上完整的 Google 試算表網址' };
+  }
+
+  return withLock_(function () {
+    const localSs = SpreadsheetApp.getActiveSpreadsheet();
+    if (!parsedId || parsedId === localSs.getId()) {
+      writeAppSettingValue_(localSs, QUESTION_BANK_SETTING_KEY, '');
+      clearQuestionCaches_();
+      return {
+        ok: true,
+        isExternal: false,
+        bankId: '',
+        bankName: localSs.getName(),
+        counts: countQuestionsInSs_(localSs),
+      };
+    }
+
+    let extSs;
+    try {
+      extSs = SpreadsheetApp.openById(parsedId);
+    } catch (err) {
+      return {
+        ok: false,
+        error: '無法開啟該共用題庫試算表！請確認網址正確，且您的 Google 帳號擁有該試算表的存取權限（檢視或編輯）。',
+      };
+    }
+
+    // 若具編輯權限，自動確保三科題庫分頁存在；若僅具檢視權限則略過寫入
+    try {
+      getSheet_(extSs, SHEET_DEFS.Q_MANDARIN);
+      getSheet_(extSs, SHEET_DEFS.Q_MATH);
+      getSheet_(extSs, SHEET_DEFS.Q_SOCIAL);
+    } catch (e) {}
+
+    writeAppSettingValue_(localSs, QUESTION_BANK_SETTING_KEY, parsedId);
+    clearQuestionCaches_();
+    return {
+      ok: true,
+      isExternal: true,
+      bankId: parsedId,
+      bankName: extSs.getName(),
+      counts: countQuestionsInSs_(extSs),
+    };
+  });
+}
+
+function handleMigrateLocalQuestionsToExternal_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, totalCopied: 0, error: '僅限教師執行題庫搬移' };
+  }
+  return withLock_(function () {
+    const localSs = SpreadsheetApp.getActiveSpreadsheet();
+    const info = getQuestionBankSpreadsheet_(localSs);
+    if (!info.isExternal) {
+      return { ok: false, totalCopied: 0, error: '請先連線外部共用題庫試算表後再執行一鍵搬移！' };
+    }
+
+    const map = {
+      mandarin: SHEET_DEFS.Q_MANDARIN,
+      math: SHEET_DEFS.Q_MATH,
+      social: SHEET_DEFS.Q_SOCIAL,
+    };
+    const copiedCounts = { mandarin: 0, math: 0, social: 0 };
+    let totalCopied = 0;
+
+    for (const subj in map) {
+      const def = map[subj];
+      const srcSheet = getSheet_(localSs, def);
+      const dstSheet = getSheet_(info.ss, def);
+      const srcRows = srcSheet.getDataRange().getValues();
+      if (srcRows.length <= 1) continue;
+
+      const dstRows = dstSheet.getDataRange().getValues();
+      const existingIds = {};
+      for (let i = 1; i < dstRows.length; i++) {
+        const id = String(dstRows[i][0] || '').trim();
+        if (id) existingIds[id] = true;
+      }
+
+      const toAppend = [];
+      for (let r = 1; r < srcRows.length; r++) {
+        const row = srcRows[r];
+        const qid = String(row[0] || '').trim();
+        if (!qid || !row[3] || existingIds[qid]) continue;
+        const padded = row.slice(0, 17);
+        while (padded.length < 17) padded.push('');
+        toAppend.push(padded);
+        existingIds[qid] = true;
+      }
+
+      if (toAppend.length > 0) {
+        dstSheet.getRange(dstSheet.getLastRow() + 1, 1, toAppend.length, 17).setValues(toAppend);
+        copiedCounts[subj] = toAppend.length;
+        totalCopied += toAppend.length;
+      }
+    }
+
+    clearQuestionCaches_();
+    return {
+      ok: true,
+      bankName: info.bankName,
+      copiedCounts: copiedCounts,
+      totalCopied: totalCopied,
+      counts: countQuestionsInSs_(info.ss),
+    };
+  });
+}
+
 /* ==================== 題庫與作答紀錄 ==================== */
 
 function handleFetchQuestions_(body) {
@@ -852,47 +1189,59 @@ function handleFetchQuestions_(body) {
   const def = map[body.subject];
   if (!def) return { ok: false, error: '無效的領域：' + body.subject };
 
-  const cacheKey = 'q_cache_v1_' + body.subject;
+  const cacheKey = 'q_cache_v2_' + body.subject;
   const cache = CacheService.getScriptCache();
   try {
-    const cached = cache.get(cacheKey);
+    const cached = getChunkedCache_(cache, cacheKey);
     if (cached) {
       const parsed = safeParseJson_(cached, null);
       if (Array.isArray(parsed)) return { ok: true, questions: parsed };
     }
   } catch (e) {}
 
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = getSheet_(ss, def);
-  const rows = sheet.getDataRange().getValues();
+  const localSs = SpreadsheetApp.getActiveSpreadsheet();
+  const qb = getQuestionBankSpreadsheet_(localSs);
+  const sheetEntries = getQuestionSheetsForSubject_(qb.ss, body.subject, def);
   const questions = [];
+  const seenIds = {};
 
-  for (let i = 1; i < rows.length; i++) {
-    const r = rows[i];
-    if (!r[0] || !r[3]) continue;
-    const options = [r[6], r[7], r[8], r[9]].map(String).filter(function (v) { return v.trim() !== ''; });
-    questions.push({
-      id: String(r[0]),
-      subject: body.subject,
-      unit: String(r[1] || '綜合單元'),
-      type: String(r[2] || 'choice'),
-      stem: String(r[3]),
-      zhuyinTokens: safeParseJson_(r[4], undefined),
-      imageUrl: String(r[5] || '') || undefined,
-      options: options,
-      answer: String(r[10]),
-      explanation: String(r[11] || ''),
-      difficulty: Number(r[12]) || 1,
-      acceptedAnswers: r[13] ? String(r[13]).split('|').map(function (s) { return s.trim(); }).filter(Boolean) : undefined,
-      publisher: r[14] ? String(r[14]).trim() || undefined : undefined,
-      gradeSemester: r[15] ? String(r[15]).trim() || undefined : undefined,
-      packName: r[16] ? String(r[16]).trim() || undefined : undefined,
-    });
+  for (let sIdx = 0; sIdx < sheetEntries.length; sIdx++) {
+    const entry = sheetEntries[sIdx];
+    const tabMeta = entry.tabMeta;
+    const rows = entry.sheet.getDataRange().getValues();
+
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r[0] || !r[3]) continue;
+      const qid = String(r[0]).trim();
+      if (!qid || seenIds[qid]) continue;
+      seenIds[qid] = true;
+
+      const options = [r[6], r[7], r[8], r[9]].map(String).filter(function (v) { return v.trim() !== ''; });
+      const rowPub = r[14] ? String(r[14]).trim() : '';
+      const rowGrade = r[15] ? String(r[15]).trim() : '';
+      const rowPack = r[16] ? String(r[16]).trim() : '';
+
+      questions.push({
+        id: qid,
+        subject: body.subject,
+        unit: String(r[1] || '綜合單元'),
+        type: String(r[2] || 'choice'),
+        stem: String(r[3]),
+        zhuyinTokens: safeParseJson_(r[4], undefined),
+        imageUrl: String(r[5] || '') || undefined,
+        options: options,
+        answer: String(r[10]),
+        explanation: String(r[11] || ''),
+        difficulty: Number(r[12]) || 1,
+        acceptedAnswers: r[13] ? String(r[13]).split('|').map(function (s) { return s.trim(); }).filter(Boolean) : undefined,
+        publisher: rowPub || (tabMeta ? tabMeta.publisher : undefined),
+        gradeSemester: rowGrade || (tabMeta ? tabMeta.gradeSemester : undefined),
+        packName: rowPack || (tabMeta ? tabMeta.packName : undefined),
+      });
+    }
   }
-  try {
-    const serialized = JSON.stringify(questions);
-    if (serialized.length < 95000) cache.put(cacheKey, serialized, 120);
-  } catch (e) {}
+  putChunkedCache_(cache, cacheKey, JSON.stringify(questions), 300);
   return { ok: true, questions: questions };
 }
 
@@ -1061,33 +1410,46 @@ function handleImportQuestions_(body) {
   if (!def) return { ok: false, importedCount: 0, error: '無效的領域：' + body.subject };
 
   const questions = Array.isArray(body.questions) ? body.questions : [];
-  const mode = body.mode === 'replace' ? 'replace' : 'append';
-  if (questions.length === 0) return { ok: true, importedCount: 0 };
+  const mode = body.mode === 'replace' ? 'replace' : body.mode === 'upsert' ? 'upsert' : 'append';
+  if (questions.length === 0) return { ok: true, importedCount: 0, updatedCount: 0 };
 
   return withLock_(function () {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = getSheet_(ss, def);
+    const localSs = SpreadsheetApp.getActiveSpreadsheet();
+    const qb = getQuestionBankSpreadsheet_(localSs);
+    const firstPack = questions[0] ? String(questions[0].packName || '').trim() : '';
+    const parsedTab = parseQuestionTabName_(firstPack);
+    const sheet =
+      parsedTab && parsedTab.subject === body.subject
+        ? ensureNamedQuestionSheet_(qb.ss, parsedTab.packName, def)
+        : getSheet_(qb.ss, def);
 
-    const existingIds = {};
+    const existingRowIdxById = {};
+    let existingMatrix = [];
     if (mode === 'replace') {
       const lastRow = sheet.getLastRow();
       if (lastRow > 1) {
         sheet.deleteRows(2, lastRow - 1);
       }
     } else {
-      const existingRows = sheet.getDataRange().getValues();
-      for (let i = 1; i < existingRows.length; i++) {
-        existingIds[String(existingRows[i][0]).trim()] = true;
+      const rawExisting = sheet.getDataRange().getValues();
+      existingMatrix = rawExisting.slice(1).map(function (r) {
+        const padded = r.slice(0, 17);
+        while (padded.length < 17) padded.push('');
+        return padded;
+      });
+      for (let i = 0; i < existingMatrix.length; i++) {
+        const eid = String(existingMatrix[i][0] || '').trim();
+        if (eid) existingRowIdxById[eid] = i;
       }
     }
 
     const toWrite = [];
+    let updatedCount = 0;
     for (let j = 0; j < questions.length; j++) {
       const q = questions[j];
       const qid = String(q.id || ('Q-' + Date.now() + '-' + j)).trim();
-      if (mode === 'append' && existingIds[qid]) continue;
       const opts = Array.isArray(q.options) ? q.options : [];
-      toWrite.push([
+      const rowData = [
         sanitizeCell_(qid),
         sanitizeCell_(String(q.unit || '綜合單元')),
         sanitizeCell_(String(q.type || 'choice')),
@@ -1105,15 +1467,31 @@ function handleImportQuestions_(body) {
         sanitizeCell_(String(q.publisher || '').trim()),
         sanitizeCell_(String(q.gradeSemester || '').trim()),
         sanitizeCell_(String(q.packName || '').trim()),
-      ]);
-      existingIds[qid] = true;
+      ];
+
+      if (existingRowIdxById[qid] !== undefined) {
+        if (mode === 'upsert') {
+          existingMatrix[existingRowIdxById[qid]] = rowData;
+          updatedCount += 1;
+        }
+        continue;
+      }
+
+      toWrite.push(rowData);
+      existingRowIdxById[qid] = -1;
     }
 
+    if (updatedCount > 0 && existingMatrix.length > 0) {
+      sheet.getRange(2, 1, existingMatrix.length, 17).setValues(existingMatrix);
+    }
     if (toWrite.length > 0) {
       sheet.getRange(sheet.getLastRow() + 1, 1, toWrite.length, 17).setValues(toWrite);
     }
+    if (updatedCount > 0 || toWrite.length > 0) {
+      clearQuestionCaches_();
+    }
 
-    return { ok: true, importedCount: toWrite.length };
+    return { ok: true, importedCount: toWrite.length, updatedCount: updatedCount };
   });
 }
 
@@ -1136,8 +1514,9 @@ function handleBatchTagQuestions_(body) {
   const onlyUntagged = body.onlyUntagged !== false;
 
   return withLock_(function () {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = getSheet_(ss, def);
+    const localSs = SpreadsheetApp.getActiveSpreadsheet();
+    const qb = getQuestionBankSpreadsheet_(localSs);
+    const sheet = getSheet_(qb.ss, def);
     // 確保第 15～17 欄標題已存在
     sheet.getRange(1, 1, 1, def.headers.length).setValues([def.headers]);
     const lastRow = sheet.getLastRow();
@@ -1163,6 +1542,7 @@ function handleBatchTagQuestions_(body) {
 
     if (updatedCount > 0) {
       range.setValues(metaValues);
+      clearQuestionCaches_();
     }
     return { ok: true, updatedCount: updatedCount };
   });
@@ -1182,20 +1562,32 @@ function handleDeleteQuestionPack_(body) {
   if (!def) return { ok: false, deletedCount: 0, error: '無效的領域：' + body.subject };
 
   const targetPack = String(body.packName || '').trim();
+  const targetUnit = String(body.unitName || '').trim();
   if (!targetPack) return { ok: false, deletedCount: 0, error: '缺少題庫包名稱' };
 
   return withLock_(function () {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = getSheet_(ss, def);
-    const rows = sheet.getDataRange().getValues();
+    const localSs = SpreadsheetApp.getActiveSpreadsheet();
+    const qb = getQuestionBankSpreadsheet_(localSs);
+    const sheetEntries = getQuestionSheetsForSubject_(qb.ss, body.subject, def);
     let deletedCount = 0;
-    // 由下往上刪除避免列索引位移
-    for (let i = rows.length - 1; i >= 1; i--) {
-      const rowPack = String(rows[i][16] || '').trim() || '未分類預設題庫';
-      if (rowPack === targetPack) {
-        sheet.deleteRow(i + 1);
-        deletedCount += 1;
+
+    for (let sIdx = 0; sIdx < sheetEntries.length; sIdx++) {
+      const sheet = sheetEntries[sIdx].sheet;
+      const tabMeta = sheetEntries[sIdx].tabMeta;
+      const rows = sheet.getDataRange().getValues();
+      // 由下往上刪除避免列索引位移
+      for (let i = rows.length - 1; i >= 1; i--) {
+        const rowPack =
+          String(rows[i][16] || '').trim() || (tabMeta ? tabMeta.packName : '未分類預設題庫');
+        const rowUnit = String(rows[i][1] || '').trim() || '綜合單元';
+        if (rowPack === targetPack && (!targetUnit || rowUnit === targetUnit)) {
+          sheet.deleteRow(i + 1);
+          deletedCount += 1;
+        }
       }
+    }
+    if (deletedCount > 0) {
+      clearQuestionCaches_();
     }
     return { ok: true, deletedCount: deletedCount };
   });
@@ -1634,30 +2026,6 @@ function handleUpdateStudentPasswords_(body) {
 /* ==================== 教師登入綁定學生密碼自動備份（試算表存密文、金鑰鎖在 ScriptProperties） ==================== */
 
 const SERVER_PWD_VAULT_KEY = 'teacher_server_pwd_vault_v1';
-
-function readAppSettingValue_(ss, key) {
-  const sheet = ensureSheet_(ss, SHEET_DEFS.APP_CONFIG);
-  const rows = sheet.getDataRange().getValues();
-  for (let i = 1; i < rows.length; i++) {
-    if (String(rows[i][0] || '').trim() === key) {
-      return String(rows[i][1] || '').trim();
-    }
-  }
-  return '';
-}
-
-function writeAppSettingValue_(ss, key, value) {
-  const sheet = ensureSheet_(ss, SHEET_DEFS.APP_CONFIG);
-  const rows = sheet.getDataRange().getValues();
-  const now = nowTaipeiIso_();
-  for (let i = 1; i < rows.length; i++) {
-    if (String(rows[i][0] || '').trim() === key) {
-      sheet.getRange(i + 1, 2, 1, 2).setValues([[String(value || ''), now]]);
-      return;
-    }
-  }
-  sheet.appendRow([key, String(value || ''), now]);
-}
 
 function getOrCreateServerVaultSecret_() {
   try {
