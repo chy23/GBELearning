@@ -126,6 +126,32 @@ export function parseQuestionFilename(filename: string): ParsedFilenameMeta {
     };
   }
 
+  // 格式 B：學年學期-年級-科目-版本（可選 _單元），例如：115上-六-國-翰林.csv 或 115上-六-數-康軒_第1單元質因數.csv
+  const termMatch = baseName.match(
+    /^(\d{2,3})([上下])[-_]([一二三四五六1-6])[-_](國語?|數學?|社會?)[-_]([^_]+?)(?:_(.+))?$/,
+  );
+  if (termMatch) {
+    const [, year, sem, gradeRaw, subjRaw, pubRaw, unitRaw] = termMatch;
+    const zhGrade = DIGIT_TO_ZH_GRADE[gradeRaw];
+    const subject = parseSubjectToken(subjRaw);
+    const publisher = pubRaw.trim();
+    const gradeSemester = zhGrade ? `${zhGrade}${sem}` : undefined;
+    if (subject && publisher && gradeSemester && VALID_GRADE_SET.has(gradeSemester)) {
+      const packName = `${year}${sem}-${zhGrade}-${subjRaw.slice(0, 1)}-${publisher}`;
+      return {
+        matched: true,
+        rawName,
+        extension,
+        subject,
+        publisher,
+        isBuiltinPublisher: BUILTIN_PUBLISHER_SET.has(publisher),
+        gradeSemester,
+        packName,
+        unitOverride: unitRaw?.trim() || undefined,
+      };
+    }
+  }
+
   const delimiter = baseName.includes('_') ? '_' : baseName.includes('-') ? '-' : '_';
   const segments = baseName
     .split(delimiter)

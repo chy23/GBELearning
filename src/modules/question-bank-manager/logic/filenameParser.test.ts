@@ -64,6 +64,24 @@ describe('question-bank-manager filenameParser', () => {
     expect(normalizeGradeSemesterToken('9上')).toBeUndefined();
   });
 
+  it('parses academic-term tab format (115上-六-國-翰林 and with unit suffix)', () => {
+    const tabOnly = parseQuestionFilename('115上-六-國-翰林.csv');
+    expect(tabOnly.matched).toBe(true);
+    expect(tabOnly.subject).toBe('mandarin');
+    expect(tabOnly.publisher).toBe('翰林');
+    expect(tabOnly.gradeSemester).toBe('六上');
+    expect(tabOnly.packName).toBe('115上-六-國-翰林');
+    expect(tabOnly.unitOverride).toBeUndefined();
+
+    const withUnit = parseQuestionFilename('115上-六-數-康軒_第1單元質因數分解.csv');
+    expect(withUnit.matched).toBe(true);
+    expect(withUnit.subject).toBe('math');
+    expect(withUnit.publisher).toBe('康軒');
+    expect(withUnit.gradeSemester).toBe('六上');
+    expect(withUnit.packName).toBe('115上-六-數-康軒');
+    expect(withUnit.unitOverride).toBe('第1單元質因數分解');
+  });
+
   it('summarizes bulk parsed files accurately', () => {
     const list = [
       parseQuestionFilename('國語_康軒_六下_段考_L1.csv'),

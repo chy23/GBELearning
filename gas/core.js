@@ -955,6 +955,70 @@ function clearQuestionCaches_() {
   } catch (e) {}
 }
 
+/**
+ * 解析「學年學期-年級-科目-版本」題庫分頁命名（例如：115上-六-國-翰林、115上-六-數-康軒、115上-六-社-南一）
+ */
+function parseQuestionTabName_(tabName) {
+  const name = String(tabName || '').trim();
+  const m = name.match(/^(\d{2,3})([上下])[-_]([一二三四五六1-6])[-_](國語?|數學?|社會?)[-_](.+)$/);
+  if (!m) return null;
+  const digitToZh = { '1': '一', '2': '二', '3': '三', '4': '四', '5': '五', '6': '六' };
+  const zhGrade = digitToZh[m[3]] || m[3];
+  const subjRaw = m[4];
+  let subject = '';
+  if (subjRaw === '國' || subjRaw === '國語') subject = 'mandarin';
+  else if (subjRaw === '數' || subjRaw === '數學') subject = 'math';
+  else if (subjRaw === '社' || subjRaw === '社會') subject = 'social';
+  if (!subject) return null;
+  return {
+    academicTerm: m[1] + m[2],
+    gradeSemester: zhGrade + m[2],
+    subject: subject,
+    publisher: m[5].trim(),
+    packName: name,
+  };
+}
+
+/**
+ * 取得指定科目的全部題庫分頁（包含所有「學年學期-年級-科目-版本」命名分頁＋相容既有固定分頁）
+ */
+function getQuestionSheetsForSubject_(ss, subject, def) {
+  const allSheets = ss.getSheets();
+  const result = [];
+  const seenNames = {};
+
+  for (let i = 0; i < allSheets.length; i++) {
+    const sh = allSheets[i];
+    const name = sh.getName();
+    const tabMeta = parseQuestionTabName_(name);
+    if (tabMeta && tabMeta.subject === subject) {
+      result.push({ sheet: sh, tabMeta: tabMeta });
+      seenNames[name] = true;
+    }
+  }
+
+  const defaultSh = ss.getSheetByName(def.name) || (def.legacy ? ss.getSheetByName(def.legacy) : null);
+  if (defaultSh && !seenNames[defaultSh.getName()]) {
+    result.push({ sheet: defaultSh, tabMeta: null });
+  }
+  return result;
+}
+
+function ensureNamedQuestionSheet_(ss, tabName, def) {
+  let sheet = ss.getSheetByName(tabName);
+  if (!sheet) {
+    sheet = ss.insertSheet(tabName);
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(def.headers);
+  } else {
+    sheet.getRange(1, 1, 1, def.headers.length).setValues([def.headers]);
+  }
+  sheet.setFrozenRows(1);
+  sheet.getRange(1, 1, 1, def.headers.length).setFontWeight('bold').setBackground('#E0F2FE');
+  return sheet;
+}
+
 function countQuestionsInSs_(ss) {
   const counts = { mandarin: 0, math: 0, social: 0 };
   const map = {
@@ -963,8 +1027,12 @@ function countQuestionsInSs_(ss) {
     social: SHEET_DEFS.Q_SOCIAL,
   };
   for (const subj in map) {
-    const sheet = getSheet_(ss, map[subj]);
-    counts[subj] = Math.max(0, sheet.getLastRow() - 1);
+    const list = getQuestionSheetsForSubject_(ss, subj, map[subj]);
+    let total = 0;
+    for (let i = 0; i < list.length; i++) {
+      total += Math.max(0, list[i].sheet.getLastRow() - 1);
+    }
+    counts[subj] = total;
   }
   return counts;
 }
@@ -1129,31 +1197,45 @@ function handleFetchQuestions_(body) {
 
   const localSs = SpreadsheetApp.getActiveSpreadsheet();
   const qb = getQuestionBankSpreadsheet_(localSs);
-  const sheet = getSheet_(qb.ss, def);
-  const rows = sheet.getDataRange().getValues();
+  const sheetEntries = getQuestionSheetsForSubject_(qb.ss, body.subject, def);
   const questions = [];
+  const seenIds = {};
 
-  for (let i = 1; i < rows.length; i++) {
-    const r = rows[i];
-    if (!r[0] || !r[3]) continue;
-    const options = [r[6], r[7], r[8], r[9]].map(String).filter(function (v) { return v.trim() !== ''; });
-    questions.push({
-      id: String(r[0]),
-      subject: body.subject,
-      unit: String(r[1] || '綜合單元'),
-      type: String(r[2] || 'choice'),
-      stem: String(r[3]),
-      zhuyinTokens: safeParseJson_(r[4], undefined),
-      imageUrl: String(r[5] || '') || undefined,
-      options: options,
-      answer: String(r[10]),
-      explanation: String(r[11] || ''),
-      difficulty: Number(r[12]) || 1,
-      acceptedAnswers: r[13] ? String(r[13]).split('|').map(function (s) { return s.trim(); }).filter(Boolean) : undefined,
-      publisher: r[14] ? String(r[14]).trim() || undefined : undefined,
-      gradeSemester: r[15] ? String(r[15]).trim() || undefined : undefined,
-      packName: r[16] ? String(r[16]).trim() || undefined : undefined,
-    });
+  for (let sIdx = 0; sIdx < sheetEntries.length; sIdx++) {
+    const entry = sheetEntries[sIdx];
+    const tabMeta = entry.tabMeta;
+    const rows = entry.sheet.getDataRange().getValues();
+
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r[0] || !r[3]) continue;
+      const qid = String(r[0]).trim();
+      if (!qid || seenIds[qid]) continue;
+      seenIds[qid] = true;
+
+      const options = [r[6], r[7], r[8], r[9]].map(String).filter(function (v) { return v.trim() !== ''; });
+      const rowPub = r[14] ? String(r[14]).trim() : '';
+      const rowGrade = r[15] ? String(r[15]).trim() : '';
+      const rowPack = r[16] ? String(r[16]).trim() : '';
+
+      questions.push({
+        id: qid,
+        subject: body.subject,
+        unit: String(r[1] || '綜合單元'),
+        type: String(r[2] || 'choice'),
+        stem: String(r[3]),
+        zhuyinTokens: safeParseJson_(r[4], undefined),
+        imageUrl: String(r[5] || '') || undefined,
+        options: options,
+        answer: String(r[10]),
+        explanation: String(r[11] || ''),
+        difficulty: Number(r[12]) || 1,
+        acceptedAnswers: r[13] ? String(r[13]).split('|').map(function (s) { return s.trim(); }).filter(Boolean) : undefined,
+        publisher: rowPub || (tabMeta ? tabMeta.publisher : undefined),
+        gradeSemester: rowGrade || (tabMeta ? tabMeta.gradeSemester : undefined),
+        packName: rowPack || (tabMeta ? tabMeta.packName : undefined),
+      });
+    }
   }
   putChunkedCache_(cache, cacheKey, JSON.stringify(questions), 300);
   return { ok: true, questions: questions };
@@ -1320,7 +1402,12 @@ function handleImportQuestions_(body) {
   return withLock_(function () {
     const localSs = SpreadsheetApp.getActiveSpreadsheet();
     const qb = getQuestionBankSpreadsheet_(localSs);
-    const sheet = getSheet_(qb.ss, def);
+    const firstPack = questions[0] ? String(questions[0].packName || '').trim() : '';
+    const parsedTab = parseQuestionTabName_(firstPack);
+    const sheet =
+      parsedTab && parsedTab.subject === body.subject
+        ? ensureNamedQuestionSheet_(qb.ss, parsedTab.packName, def)
+        : getSheet_(qb.ss, def);
 
     const existingIds = {};
     if (mode === 'replace') {
@@ -1444,15 +1531,21 @@ function handleDeleteQuestionPack_(body) {
   return withLock_(function () {
     const localSs = SpreadsheetApp.getActiveSpreadsheet();
     const qb = getQuestionBankSpreadsheet_(localSs);
-    const sheet = getSheet_(qb.ss, def);
-    const rows = sheet.getDataRange().getValues();
+    const sheetEntries = getQuestionSheetsForSubject_(qb.ss, body.subject, def);
     let deletedCount = 0;
-    // 由下往上刪除避免列索引位移
-    for (let i = rows.length - 1; i >= 1; i--) {
-      const rowPack = String(rows[i][16] || '').trim() || '未分類預設題庫';
-      if (rowPack === targetPack) {
-        sheet.deleteRow(i + 1);
-        deletedCount += 1;
+
+    for (let sIdx = 0; sIdx < sheetEntries.length; sIdx++) {
+      const sheet = sheetEntries[sIdx].sheet;
+      const tabMeta = sheetEntries[sIdx].tabMeta;
+      const rows = sheet.getDataRange().getValues();
+      // 由下往上刪除避免列索引位移
+      for (let i = rows.length - 1; i >= 1; i--) {
+        const rowPack =
+          String(rows[i][16] || '').trim() || (tabMeta ? tabMeta.packName : '未分類預設題庫');
+        if (rowPack === targetPack) {
+          sheet.deleteRow(i + 1);
+          deletedCount += 1;
+        }
       }
     }
     if (deletedCount > 0) {
