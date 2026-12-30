@@ -99,6 +99,39 @@ export const STORY_PACKS: StoryPackManifest[] = [
     npcGuideName: '金幣先生 (Mr. Coin)',
     switchedModules: ALL_STORY_SWITCHED_MODULES.map((m) => m.id),
   },
+  {
+    id: 'cyber_debugger',
+    name: '數位方舟：除錯特攻隊',
+    subtitle: '賽博龐克與系統除錯',
+    description:
+      '未來科技防毒世界觀：與像素機器貓「Bit 小幫手」發射修復代碼，清除吞字木馬與溢位哥布林，打倒終極藍屏魔王！',
+    currencyName: '數據晶幣（Byte）',
+    worldName: '數位方舟・四大核心磁區',
+    npcGuideName: 'Bit 小幫手',
+    switchedModules: ALL_STORY_SWITCHED_MODULES.map((m) => m.id),
+  },
+  {
+    id: 'galactic_chef',
+    name: '星際料理王：味覺大作戰',
+    subtitle: '宇宙美食與料理對決',
+    description:
+      '熱鬧宇宙美食世界觀：與黃金飯匙精靈「阿勺師」掌握黃金比例，用閃耀料理擊敗黑暗料理總主廚，籌備星際大辦桌！',
+    currencyName: '美味星幣',
+    worldName: '美味星系・四大美食星球',
+    npcGuideName: '阿勺師',
+    switchedModules: ALL_STORY_SWITCHED_MODULES.map((m) => m.id),
+  },
+  {
+    id: 'mystery_detective',
+    name: '迷霧偵探社：真相只有一個',
+    subtitle: '懸疑推理與鐵證反駁',
+    description:
+      '古典懸疑推理世界觀：與披風警探「夏洛克柯基」深入四大案發現場甩出鐵證，破解「怪盜粗心」的鐘樓最終詭計！',
+    currencyName: '偵探懸賞金',
+    worldName: '學園迷霧島・四大案發現場',
+    npcGuideName: '夏洛克柯基',
+    switchedModules: ALL_STORY_SWITCHED_MODULES.map((m) => m.id),
+  },
 ];
 
 export const DEFAULT_STORY_CONFIG: StoryConfigState = {

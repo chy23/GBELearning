@@ -630,6 +630,423 @@ export const STORY_WORLDS_DATA: Record<string, StoryWorldRuntime> = {
       },
     },
   },
+
+  // 5. 數位方舟：除錯特攻隊
+  cyber_debugger: {
+    id: 'cyber_debugger',
+    bannerGradient: 'from-cyan-600 via-sky-700 to-indigo-900',
+    terms: {
+      currencyName: '數據晶幣',
+      currencyUnit: 'Byte',
+      expLabel: '算力值',
+      wrongBookName: '除錯日誌 (Debug Log)',
+      dailyQuestName: '日常系統體檢',
+      classGoalTitle: '全班解鎖全頻寬超級伺服器',
+      classGoalUnit: '區修復',
+      retreatTitle: '安全模式重啟',
+      retreatLabel: '系統偵測到高強度雜訊，已自動存檔漏洞位置並安全撤回基地，整備完畢隨時重戰！',
+      replayLabel: '系統定期掃毒',
+      magnifierName: '掃毒濾鏡',
+      hiddenRealmTitle: '主控塔防火牆・終極藍屏戰',
+      hiddenRealmDesc: '三大核心磁區皆修復至第 15 層後解鎖！正面對決讓系統大當機的「終極藍屏魔王」，奪取傳說神裝！',
+    },
+    rankTitles: ['見習除錯員', '防火牆工程師', '核心架構師', '方舟守護神'],
+    chapters: [
+      {
+        step: 1,
+        id: 'prologue',
+        name: '序章：新手訓練伺服器',
+        subtitle: '連線測試・發射修復代碼',
+        desc: '領取最高權限終端機，與像素機器貓 Bit 小幫手一起完成第一次系統除錯！',
+      },
+      {
+        step: 2,
+        id: 'four_sectors',
+        name: '中盤：四大核心磁區',
+        subtitle: '語料庫・處理器・資料庫修復',
+        desc: '深入語料庫陣列、運算處理器與全球資料庫，清除吞字木馬與溢位哥布林！',
+      },
+      {
+        step: 3,
+        id: 'firewall_tower',
+        name: '高潮：主控塔防火牆',
+        subtitle: '綜合除錯・對決終極藍屏魔王',
+        desc: '與專攻粗心與未存檔的終極藍屏魔王正面交鋒，寫下最強修復指令！',
+      },
+      {
+        step: 4,
+        id: 'system_reboot',
+        name: '終章：系統重啟完成',
+        subtitle: '100% 順暢・傳奇工程師名人堂',
+        desc: '數位方舟全面恢復運作，你的玩家 ID 將永久刻上「傳奇工程師名人堂」！',
+      },
+    ],
+    subjectCards: {
+      mandarin: {
+        title: '語料庫陣列・語文除錯',
+        desc: '國語磁區：清除吃掉標點的「吞字木馬」與製造錯別字的「亂碼史萊姆」！',
+      },
+      math: {
+        title: '運算處理器・演算法修復',
+        desc: '數學磁區：修復讓小數點亂跑的「溢位哥布林」與公式反轉的「死循環機甲」！',
+      },
+      social: {
+        title: '全球資料庫・歷史還原',
+        desc: '社會磁區：還原被病毒加密的臺灣與世界檔案，守護數位方舟的雲端記憶！',
+      },
+    },
+    monsterPools: {
+      mandarin: ['吞字木馬', '亂碼史萊姆', '斷句病毒蟲', '雜訊字庫怪'],
+      math: ['溢位哥布林', '死循環機甲', '小數點蠕蟲', '錯誤演算法核心'],
+      social: ['歷史空白木馬', '座標偏移蟲', '加密檔案怪', '防火牆干擾機'],
+      demon: ['終極藍屏魔王・系統崩潰者', '深網黑洞・零日領主'],
+    },
+    stageIntros: {
+      review: () => '開啟「除錯日誌 (Debug Log)」！已定位上次漏洞位置，這次雙倍清理同型病毒！',
+      demon: (floor) => `主控塔防火牆第 ${floor} 層！「終極藍屏魔王」發動當機風暴，輸入精準 Patch 擊破牠！`,
+      mandarin: (floor) => `連線語料庫陣列第 ${floor} 磁區！吞字木馬正啃食標點與字句，立刻發射修復代碼！`,
+      math: (floor) => `進入運算處理器第 ${floor} 磁區！溢位哥布林讓數字大亂，冷靜驗算就能秒殺 Bug！`,
+      social: (floor) => `掃描全球資料庫第 ${floor} 磁區！歷史檔案出現空白區塊，靠你的知識還原真相！`,
+    },
+    classLabels: {
+      swordsman: { name: '防火牆守衛', tagline: '高穩防禦・堅不可摧' },
+      mage: { name: '核心演算法師', tagline: '高頻算力・瞬間除錯' },
+      archer: { name: '網路狙擊手', tagline: '精準定位・連環修復' },
+      rogue: { name: '白帽滲透師', tagline: '漏洞暴擊・晶幣滿載' },
+    },
+    npc: {
+      id: 'bit_cat',
+      name: 'Bit 小幫手',
+      nickname: 'Bit',
+      title: '像素機器貓・數位方舟系統精靈',
+      avatarEmoji: '🤖',
+      moodLabels: {
+        glow: 'Bit (^ω^)・修復成功',
+        battle: 'Bit (ง •̀_•́)ง・火力除錯',
+        sweat: 'Bit (・_・;)・安全防護',
+      },
+      chatCta: '跟 Bit 連線 ▸',
+      dialogues: {
+        first_meet: [
+          {
+            id: 'cd_fm_01',
+            text: '逼逼～(^ω^) 連線成功！我是像素機器貓 Bit！病毒蟲把數位方舟搞得亂七八糟，快拿起最高權限終端機，跟我一起發射修復指令吧！',
+            mood: 'glow',
+          },
+          {
+            id: 'cd_fm_02',
+            text: '歡迎報到，見習除錯員！(ง •̀_•́)ง 你每答對一題就是一段超帥的 Patch，讓那些亂碼木馬見識一下你的算力吧！',
+            mood: 'battle',
+          },
+        ],
+        single_correct: [
+          { id: 'cd_sc_01', text: 'Patch 套用成功！(^▽^) 病毒血條瞬間掉一大格！', mood: 'glow' },
+          { id: 'cd_sc_02', text: '0 Error 0 Warning！這個精準度簡直是神級工程師！', mood: 'battle' },
+        ],
+        combo_3: [
+          { id: 'cd_c3_01', text: 'COMBO x3！算力超頻飆升，防火牆全線綠燈！(★ω★)', mood: 'glow' },
+          { id: 'cd_c3_02', text: '連環除錯太猛啦，病毒蟲準備打包退散了！', mood: 'battle' },
+        ],
+        single_wrong: [
+          { id: 'cd_sw_01', text: '(・_・;) 偵測到雜訊干擾，穩定度微降！看一眼除錯日誌馬上修好～', mood: 'sweat' },
+        ],
+        wrong_streak_comfort: [
+          { id: 'cd_ws_01', text: '別緊張！這隻 Bug 藏得很深，已寫入「除錯日誌」，看懂漏洞下次直接雙倍清理！', mood: 'sweat' },
+          { id: 'cd_ws_02', text: 'Bit 幫你開啟防毒護盾擋雜訊！慢慢讀題一定抓得到破綻！', mood: 'battle' },
+        ],
+        defeat_retreat: [
+          { id: 'cd_dr_01', text: '啟動「安全模式重啟」！已自動存檔漏洞位置並安全撤回基地，整備完畢隨時重戰！', mood: 'sweat' },
+        ],
+        replay_patrol: [
+          { id: 'cd_rp_01', text: '叮咚！系統定期掃毒與安全性更新時間到，順便多刷一點數據晶幣 Byte 吧！', mood: 'glow' },
+        ],
+        magnifier_used: [
+          { id: 'cd_mg_01', text: '掃毒濾鏡啟動！已幫你隔離並刪除一個偽裝錯誤選項！', mood: 'glow' },
+        ],
+        victory_clear: [
+          { id: 'cd_vc_01', text: '磁區 100% 修復完成！(^ω^) 全班超級伺服器頻寬又升級啦！', mood: 'glow' },
+        ],
+      },
+    },
+  },
+
+  // 6. 星際料理王：味覺大作戰
+  galactic_chef: {
+    id: 'galactic_chef',
+    bannerGradient: 'from-orange-500 via-rose-500 to-amber-500',
+    terms: {
+      currencyName: '美味星幣',
+      currencyUnit: '星幣',
+      expLabel: '星級評分',
+      wrongBookName: '主廚秘傳筆記',
+      dailyQuestName: '今日備料清單',
+      classGoalTitle: '全班合辦星際大辦桌美食祭',
+      classGoalUnit: '道佳餚',
+      retreatTitle: '回備料間試菜調整',
+      retreatLabel: '哎呀，這鍋稍微煮過頭了！先把火關小、翻一下秘傳筆記調整比例，下一鍋一定香到爆！',
+      replayLabel: '老饕回訪加點',
+      magnifierName: '試吃小湯匙',
+      hiddenRealmTitle: '星際廚神爭霸戰・黑暗廚房',
+      hiddenRealmDesc: '三大美食星球皆通過第 15 道考驗後解鎖！正面對決「黑暗料理總主廚」，端出傳說級滿漢全席！',
+    },
+    rankTitles: ['見習小當家', '副主廚', '摘星主廚', '傳奇星際食神'],
+    chapters: [
+      {
+        step: 1,
+        id: 'prologue',
+        name: '序章：街角餐車',
+        subtitle: '掌握火候・端出第一道招牌菜',
+        desc: '領取閃亮星際鍋鏟，跟著黃金飯匙精靈「阿勺師」學會精準調味！',
+      },
+      {
+        step: 2,
+        id: 'four_planets',
+        name: '中盤：四大美食星球',
+        subtitle: '茶樓・烘焙・環球夜市巡禮',
+        desc: '探索詩意茶樓星、黃金比例烘焙星與環球夜市星，用黃金料理征服黑暗怪獸！',
+      },
+      {
+        step: 3,
+        id: 'chef_championship',
+        name: '高潮：星際廚神爭霸戰',
+        subtitle: '終極對決・黑暗料理總主廚',
+        desc: '直面專做焦黑怪味餐的黑暗料理總主廚，守護全星系的味覺幸福！',
+      },
+      {
+        step: 4,
+        id: 'cosmic_feast',
+        name: '終章：傳奇星際食神',
+        subtitle: '傳說食譜・宇宙滿漢全席',
+        desc: '集齊全星系閃亮食譜，成為眾人景仰的傳奇星際食神！',
+      },
+    ],
+    subjectCards: {
+      mandarin: {
+        title: '詩意茶樓星・菜單語文',
+        desc: '國語星球：擊退吃掉菜名的「漏字貪吃鬼」與亂翻譯菜單的「雞同鴨講鍋」！',
+      },
+      math: {
+        title: '黃金比例烘焙星・精準算術',
+        desc: '數學星球：制伏偷加鹽巴的「亂算調味罐」與份量亂跳的「爆漿秤重怪」！',
+      },
+      social: {
+        title: '環球夜市星・飲食文化',
+        desc: '社會星球：品嘗臺灣與世界各地的歷史人文佳餚，收服挑剔老饕！',
+      },
+    },
+    monsterPools: {
+      mandarin: ['漏字貪吃鬼', '雞同鴨講鍋', '無味標點湯', '錯字食譜怪'],
+      math: ['亂算調味罐', '爆漿秤重怪', '爆鹽比例麵', '失控計時烤箱'],
+      social: ['迷路美食評論家', '搶位饕客怪', '夜市斷電怪', '仿冒招牌廚'],
+      demon: ['黑暗料理總主廚・焦黑魔王', '味覺破壞王・宇宙暗黑鍋'],
+    },
+    stageIntros: {
+      review: () => '翻開「主廚秘傳筆記」！抓到上次差一點的黃金比例，這次端上桌直接加倍美味！',
+      demon: (floor) => `星際廚神爭霸戰第 ${floor} 回合！「黑暗料理總主廚」端出怪味黑鍋，用完美料理反擊！`,
+      mandarin: (floor) => `來到詩意茶樓星第 ${floor} 桌！漏字貪吃鬼把菜單咬得坑坑巴巴，快用文采補齊佳餚！`,
+      math: (floor) => `黃金比例烘焙星第 ${floor} 關！亂算調味罐偷加鹽巴，算對比例就能烤出閃耀黃金點心！`,
+      social: (floor) => `環球夜市星第 ${floor} 攤！各星球老饕排起長龍，用你的歷史與地理知識驚豔全場！`,
+    },
+    classLabels: {
+      swordsman: { name: '鐵鍋大廚', tagline: '大火快炒・耐力滿點' },
+      mage: { name: '分子魔廚', tagline: '華麗擺盤・美味爆發' },
+      archer: { name: '刀工快手', tagline: '精準切配・流暢出餐' },
+      rogue: { name: '香料尋味師', tagline: '秘傳暴擊・星幣爆棚' },
+    },
+    npc: {
+      id: 'master_spoon',
+      name: '阿勺師',
+      nickname: '阿勺',
+      title: '黃金飯匙精靈・星際毒舌食評師',
+      avatarEmoji: '🥄',
+      moodLabels: {
+        glow: '阿勺師・太美味啦！',
+        battle: '阿勺師・大火開炒！',
+        sweat: '阿勺師・火候微調',
+      },
+      chatCta: '聽阿勺師講評 ▸',
+      dialogues: {
+        first_meet: [
+          {
+            id: 'gc_fm_01',
+            text: '哼哼，我是黃金飯匙精靈阿勺師！黑暗料理團把全星系的食譜都攪亂了，拿起你的鍋鏟，答對題目煮出會發光的黃金料理讓我嚐嚐看吧！',
+            mood: 'glow',
+          },
+          {
+            id: 'gc_fm_02',
+            text: '見習小當家報到！別看我嘴巴嚴格，只要你算準比例、寫對字句，我保證給你最高的米其林星級評分！',
+            mood: 'battle',
+          },
+        ],
+        single_correct: [
+          { id: 'gc_sc_01', text: '哇啊！這道菜在發光耶！香氣、火候跟知識比例都滿分！', mood: 'glow' },
+          { id: 'gc_sc_02', text: '漂亮的一手翻鍋！評審席已經起立鼓掌啦！', mood: 'battle' },
+        ],
+        combo_3: [
+          { id: 'gc_c3_01', text: '連出三道滿分佳餚！根本是星際食神降臨，我都快感動到流淚了！', mood: 'glow' },
+          { id: 'gc_c3_02', text: '黑暗料理團完全被你的香氣震飛啦，趁熱繼續上菜！', mood: 'battle' },
+        ],
+        single_wrong: [
+          { id: 'gc_sw_01', text: '哎呀，稍微火候過頭了一點！沒事，調整一下比例馬上變好吃～', mood: 'sweat' },
+        ],
+        wrong_streak_comfort: [
+          { id: 'gc_ws_01', text: '別洩氣！連大主廚也會試菜失敗，記進「主廚秘傳筆記」，下次煮這道直接加倍美味！', mood: 'sweat' },
+          { id: 'gc_ws_02', text: '阿勺師幫你把火轉小！慢慢看清楚食材與題目再下鍋！', mood: 'battle' },
+        ],
+        defeat_retreat: [
+          { id: 'gc_dr_01', text: '先「回備料間試菜調整」！翻一下秘傳筆記抓準比例，下一鍋保證香到爆！', mood: 'sweat' },
+        ],
+        replay_patrol: [
+          { id: 'gc_rp_01', text: '老饕回訪加點囉！再刷一次精進火候，順便衝刺滿星米其林評級！', mood: 'glow' },
+        ],
+        magnifier_used: [
+          { id: 'gc_mg_01', text: '試吃小湯匙出動！阿勺師幫你挑掉一個最難吃的錯誤選項！', mood: 'glow' },
+        ],
+        victory_clear: [
+          { id: 'gc_vc_01', text: '完美上菜！挑剔怪獸吃得心滿意足，全班星際大辦桌離完成又更近一步！', mood: 'glow' },
+        ],
+      },
+    },
+  },
+
+  // 7. 迷霧偵探社：真相只有一個
+  mystery_detective: {
+    id: 'mystery_detective',
+    bannerGradient: 'from-slate-800 via-indigo-900 to-amber-700',
+    terms: {
+      currencyName: '偵探懸賞金',
+      currencyUnit: '懸賞金',
+      expLabel: '破案積分',
+      wrongBookName: '案情重演筆記',
+      dailyQuestName: '今日委託案件',
+      classGoalTitle: '全班拼出怪盜秘密基地地圖',
+      classGoalUnit: '件破案',
+      retreatTitle: '退回事務所重組線索',
+      retreatLabel: '目前的證據還差一點點，我們先帶著新線索回事務所喝杯可可，整理完再來抓人！',
+      replayLabel: '舊案卷宗複查',
+      magnifierName: '測謊放大鏡',
+      hiddenRealmTitle: '鐘樓對決・怪盜粗心終極戰',
+      hiddenRealmDesc: '三大案發現場皆偵破第 15 案後解鎖！與「怪盜粗心」於古典鐘樓正面舉證對決，奪回傳說寶物！',
+    },
+    rankTitles: ['見習偵探', '銀牌警探', '首席推理師', '傳奇名偵探'],
+    chapters: [
+      {
+        step: 1,
+        id: 'prologue',
+        name: '序章：遺失的鑰匙',
+        subtitle: '初次辦案・取得專屬放大鏡',
+        desc: '與柯基警探「夏洛克柯基」偵辦第一起失竊案，學會用鐵證反駁謊言！',
+      },
+      {
+        step: 2,
+        id: 'four_scenes',
+        name: '中盤：四大案發現場',
+        subtitle: '暗號・金庫・博物館大追查',
+        desc: '深入圖書館暗號案、金庫密碼案與博物館失竊案，一一揭穿說謊共犯！',
+      },
+      {
+        step: 3,
+        id: 'clocktower_duel',
+        name: '高潮：鐘樓對決',
+        subtitle: '連環舉證・破解怪盜最終詭計',
+        desc: '與愛出陷阱題挑釁的「怪盜粗心」正面交鋒，真相永遠只有一個！',
+      },
+      {
+        step: 4,
+        id: 'case_closed',
+        name: '終章：結案榮譽',
+        subtitle: '島嶼和平・傳奇名偵探榮譽牆',
+        desc: '學園迷霧島重歸平靜，你的名字將刻上「傳奇名偵探榮譽牆」！',
+      },
+    ],
+    subjectCards: {
+      mandarin: {
+        title: '圖書館暗號案・語文推理',
+        desc: '國語現場：抓出藏起關鍵字的「煙霧暗號犯」與顛倒證詞的「說謊鸚鵡」！',
+      },
+      math: {
+        title: '金庫密碼案・邏輯精算',
+        desc: '數學現場：識破竄改帳本的「偽造會計師」與偷換時間的「壞掉懷錶怪」！',
+      },
+      social: {
+        title: '博物館失竊案・史料鑑識',
+        desc: '社會現場：比對臺灣與世界歷史檔案，找出怪盜調包古物的鐵證！',
+      },
+    },
+    monsterPools: {
+      mandarin: ['煙霧暗號犯', '說謊鸚鵡', '塗改筆記客', '無名挑釁信'],
+      math: ['偽造會計師', '壞掉懷錶怪', '密碼鎖干擾者', '錯帳管家'],
+      social: ['假古董商', '地圖塗改犯', '幽靈館員', '時空偽造者'],
+      demon: ['怪盜粗心・千面詭計師', '鐘樓黑影・終極怪盜'],
+    },
+    stageIntros: {
+      review: () => '翻開「案情重演筆記」！我們已經抓到這起案件的破綻，這次對質直接一擊揭穿！',
+      demon: (floor) => `鐘樓對決第 ${floor} 回合！「怪盜粗心」發出最終預告函，甩出鐵證擊破他的心理防線！`,
+      mandarin: (floor) => `圖書館暗號案第 ${floor} 頁！說謊鸚鵡正顛倒證詞，用你的語文推理指認真相！`,
+      math: (floor) => `金庫密碼案第 ${floor} 層！偽造會計師偷改了帳本數字，精準驗算就能當場逮人！`,
+      social: (floor) => `博物館失竊案第 ${floor} 展廳！歷史文獻出現可疑破綻，快還原真正的歷史線索！`,
+    },
+    classLabels: {
+      swordsman: { name: '重裝警探', tagline: '堅定防線・現場鎮壓' },
+      mage: { name: '首席推理師', tagline: '邏輯爆發・瞬間破案' },
+      archer: { name: '鑑識追蹤手', tagline: '神準取證・連環反駁' },
+      rogue: { name: '秘密線人', tagline: '看穿破綻・高額懸賞' },
+    },
+    npc: {
+      id: 'sherlock_corgi',
+      name: '夏洛克柯基',
+      nickname: '夏洛克',
+      title: '披風柯基警探・首席推理搭檔',
+      avatarEmoji: '🕵️',
+      moodLabels: {
+        glow: '夏洛克柯基・抓到你了！',
+        battle: '夏洛克柯基・甩出鐵證！',
+        sweat: '夏洛克柯基・重組線索',
+      },
+      chatCta: '跟柯基警探討論 ▸',
+      dialogues: {
+        first_meet: [
+          {
+            id: 'md_fm_01',
+            text: '汪！真相永遠只有一個！我是叼著放大鏡的夏洛克柯基。怪盜粗心又留挑釁信了，答對題目就是甩出鐵證，跟我一起破案吧！（破案後可以吃肉乾嗎？）',
+            mood: 'glow',
+          },
+          {
+            id: 'md_fm_02',
+            text: '見習名偵探就位！我已經嗅到怪盜留下的破綻味道了，準備好進入第一個案發現場了嗎？',
+            mood: 'battle',
+          },
+        ],
+        single_correct: [
+          { id: 'md_sc_01', text: '抓到你了！這份鐵證無懈可擊，犯人開始冒冷汗啦！', mood: 'glow' },
+          { id: 'md_sc_02', text: '汪嗚！精彩的反駁，推理完全命中核心！', mood: 'battle' },
+        ],
+        combo_3: [
+          { id: 'md_c3_01', text: '三連舉證！怪盜粗心的詭計被你徹底拆穿，簡直是傳奇名偵探！', mood: 'glow' },
+          { id: 'md_c3_02', text: '太神啦！我決定把今天的骨頭零食分你一半（精神上）！', mood: 'battle' },
+        ],
+        single_wrong: [
+          { id: 'md_sw_01', text: '唔，推理稍微受阻了！別慌，這只是怪盜設的障眼法，再檢視一次證物～', mood: 'sweat' },
+        ],
+        wrong_streak_comfort: [
+          { id: 'md_ws_01', text: '沒關係，先收進「案情重演筆記」！看懂破綻後，下次對質直接一擊揭穿！', mood: 'sweat' },
+          { id: 'md_ws_02', text: '柯基警探幫你聞一聞線索！冷靜排除假證詞就能找到真相！', mood: 'battle' },
+        ],
+        defeat_retreat: [
+          { id: 'md_dr_01', text: '我們先「退回事務所重組線索」！喝杯熱可可整理好新線索，馬上回來逮住怪盜！', mood: 'sweat' },
+        ],
+        replay_patrol: [
+          { id: 'md_rp_01', text: '來做個「舊案卷宗複查」吧！說不定怪盜又偷偷留下了新的隱藏線索喔！', mood: 'glow' },
+        ],
+        magnifier_used: [
+          { id: 'md_mg_01', text: '測謊放大鏡發動！汪！已經幫你揪出並刪除一個說謊選項！', mood: 'glow' },
+        ],
+        victory_clear: [
+          { id: 'md_vc_01', text: '宣布結案！全班的「怪盜秘密基地藏寶地圖」又多拼上一塊拼圖啦！', mood: 'glow' },
+        ],
+      },
+    },
+  },
 };
 
 export function getStoryWorldRuntime(storyId?: string | null): StoryWorldRuntime {

@@ -11,12 +11,15 @@ import {
 import { STORY_WORLDS_DATA, getStoryWorldRuntime } from './storyWorldsData';
 
 describe('story-theme/logic/storyCatalog', () => {
-  it('registers all 4 complete story worlds covering all 9 switched modules', () => {
+  it('registers all 7 complete story worlds covering all 9 switched modules', () => {
     expect(STORY_PACKS.map((p) => p.id)).toEqual([
       'learning_realm',
       'job_life_island',
       'rhythm_planet',
       'knowledge_monopoly',
+      'cyber_debugger',
+      'galactic_chef',
+      'mystery_detective',
     ]);
     for (const pack of STORY_PACKS) {
       expect(pack.switchedModules).toHaveLength(ALL_STORY_SWITCHED_MODULES.length);
@@ -27,6 +30,9 @@ describe('story-theme/logic/storyCatalog', () => {
     expect(getStoryWorldRuntime('job_life_island').npc.name).toBe('阿凱店長');
     expect(getStoryWorldRuntime('rhythm_planet').npc.name).toBe('嘟嘟');
     expect(getStoryWorldRuntime('knowledge_monopoly').npc.name).toBe('金幣先生');
+    expect(getStoryWorldRuntime('cyber_debugger').npc.name).toBe('Bit 小幫手');
+    expect(getStoryWorldRuntime('galactic_chef').npc.name).toBe('阿勺師');
+    expect(getStoryWorldRuntime('mystery_detective').npc.name).toBe('夏洛克柯基');
   });
 
   it('keeps activeProfileId when continuing records and isolates profile when starting fresh', () => {

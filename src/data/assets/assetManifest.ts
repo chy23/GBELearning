@@ -155,6 +155,9 @@ export const STORY_ASSET_OVERRIDES: Record<string, Partial<Record<AssetCategory,
   job_life_island: {},
   rhythm_planet: {},
   knowledge_monopoly: {},
+  cyber_debugger: {},
+  galactic_chef: {},
+  mystery_detective: {},
 };
 
 function readActiveStoryIdSafe(): string {

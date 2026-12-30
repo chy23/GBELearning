@@ -92,6 +92,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.21.1',
+    date: '2026-12-30',
+    headline: '再新增三大全新故事世界觀（數位方舟／星際料理王／迷霧偵探社），全站故事庫擴充至 7 套！',
+    items: [
+      {
+        category: '功能',
+        title: '新增「數位方舟：除錯特攻隊」、「星際料理王：味覺大作戰」、「迷霧偵探社：真相只有一個」三大故事模組',
+        details:
+          '擴充 storyWorldsData 與 storyCatalog 至 7 套完整故事宇宙，分別搭載引路人 NPC「Bit 小幫手（像素機器貓）」、「阿勺師（黃金飯匙精靈）」與「夏洛克柯基（披風柯基警探）」，內建全套 9 大事件台詞、痛點怪物池、四章節劇情、貨幣／錯題本／戰術道具／安全撤退文案與專屬配色橫幅。',
+      },
+    ],
+  },
+  {
     version: 'v1.21.0',
     date: '2026-12-30',
     headline: '正式上線三大全新故事世界觀（夢想打工島／律動星系／知識大富翁），全站 NPC・怪物・名詞・關卡即時切換！',
