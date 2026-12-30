@@ -104,9 +104,9 @@ class AppStore {
     }
     try {
       sessionStorage.removeItem('gbe_teacher_slip_draft_v1');
-      // 清除公用電腦殘留之離線佇列（含舊 Session Token）
-      localStorage.removeItem('gbe_pending_progress_v1');
-      localStorage.removeItem('gbe_pending_logs_v1');
+      // 清除公用電腦殘留之離線佇列（含舊 Session Token，依正式版／Beta 頻道各自隔離）
+      localStorage.removeItem(`gbe_pending_progress_v1${CHANNEL_SUFFIX}`);
+      localStorage.removeItem(`gbe_pending_logs_v1${CHANNEL_SUFFIX}`);
     } catch {
       // ignore storage errors
     }
