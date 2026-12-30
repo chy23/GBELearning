@@ -3,7 +3,11 @@ import type { AvatarConfig, BattleMode, EquipmentSlots, PetState } from '@core/t
 import { getAssetUrl, getHeroSpriteUrl } from '@data/assets/assetManifest';
 import { isFlyingPet } from '@data/catalogs/petCatalog';
 import { isFlyingMount } from '@data/catalogs/mountCatalog';
-import { buildAvatarDataUrl } from '@modules/avatar';
+import {
+  bakeFilteredImageCanvas,
+  buildAvatarDataUrl,
+  getIllustratedHeroCssFilter,
+} from '@modules/avatar';
 import { getPetBattleTextureUrl } from '@modules/pet';
 import { getMountBattleTextureUrl } from '@modules/mount';
 import type { BattleVisualCue, MonsterProfile } from '../types';
@@ -231,33 +235,43 @@ export class BattleScene extends Phaser.Scene {
 
     this.riderContainer = this.add.container(this.heroBaseX, this.riderBaseY).setDepth(11);
 
-    const heroTexUrl =
-      this.initData.avatar.renderMode === 'custom_svg'
-        ? buildAvatarDataUrl(this.initData.avatar, this.initData.equipment)
-        : getHeroSpriteUrl(this.initData.equipment, this.initData.avatar.outfitId) ??
-          buildAvatarDataUrl(this.initData.avatar, this.initData.equipment);
+    const isIllustratedHero =
+      this.initData.avatar.renderMode !== 'custom_svg' &&
+      Boolean(getHeroSpriteUrl(this.initData.equipment, this.initData.avatar.outfitId));
+    const heroTexUrl = isIllustratedHero
+      ? (getHeroSpriteUrl(this.initData.equipment, this.initData.avatar.outfitId) as string)
+      : buildAvatarDataUrl(this.initData.avatar, this.initData.equipment);
+    const heroCssFilter = isIllustratedHero
+      ? getIllustratedHeroCssFilter(this.initData.avatar)
+      : undefined;
 
-    this.loadImageTexture(heroTexUrl, `hero-${Date.now()}`, (key) => {
-      this.heroTexKey = key;
-      if (!this.riderContainer) return;
-      if (hasMount) {
-        const saddle = MOUNT_SADDLE_OFFSETS[this.initData.equippedMountId ?? ''] ?? {
-          x: -10,
-          y: -12,
-          heroW: 96,
-          heroH: 106,
-        };
-        // 主角重心穩坐於背鞍中央，微前傾 4 度呈現自然騎乘姿態
-        this.heroSprite = this.add
-          .image(saddle.x, saddle.y, key)
-          .setDisplaySize(saddle.heroW, saddle.heroH)
-          .setAngle(4);
-      } else {
-        this.heroSprite = this.add.image(0, 0, key).setDisplaySize(144, 158);
-      }
-      this.riderContainer.add(this.heroSprite);
-      this.riderContainer.bringToTop(this.heroSprite);
-    });
+    this.loadImageTexture(
+      heroTexUrl,
+      `hero-${Date.now()}`,
+      (key) => {
+        this.heroTexKey = key;
+        if (!this.riderContainer) return;
+        if (hasMount) {
+          const saddle = MOUNT_SADDLE_OFFSETS[this.initData.equippedMountId ?? ''] ?? {
+            x: -10,
+            y: -12,
+            heroW: 96,
+            heroH: 106,
+          };
+          // 主角重心穩坐於背鞍中央，微前傾 4 度呈現自然騎乘姿態
+          this.heroSprite = this.add
+            .image(saddle.x, saddle.y, key)
+            .setDisplaySize(saddle.heroW, saddle.heroH)
+            .setAngle(4);
+        } else {
+          this.heroSprite = this.add.image(0, 0, key).setDisplaySize(144, 158);
+        }
+        this.riderContainer.add(this.heroSprite);
+        this.riderContainer.bringToTop(this.heroSprite);
+      },
+      undefined,
+      heroCssFilter,
+    );
 
     if (this.initData.equippedMountId) {
       const mountUrl = getMountBattleTextureUrl(this.initData.equippedMountId);
@@ -332,13 +346,19 @@ export class BattleScene extends Phaser.Scene {
     key: string,
     onReady: (textureKey: string) => void,
     onError?: () => void,
+    cssFilter?: string,
   ) {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       if (!this.scene || !this.scene.isActive()) return;
       if (this.textures.exists(key)) this.textures.remove(key);
-      this.textures.addImage(key, img);
+      const filteredCanvas = cssFilter ? bakeFilteredImageCanvas(img, cssFilter) : null;
+      if (filteredCanvas) {
+        this.textures.addCanvas(key, filteredCanvas);
+      } else {
+        this.textures.addImage(key, img);
+      }
       onReady(key);
     };
     img.onerror = () => {

@@ -12,9 +12,14 @@ import {
   SKIN_COLORS,
 } from '../logic/avatarCatalog';
 import { soundVfx } from '@modules/sound-vfx';
+import {
+  DEFAULT_OUTFIT_PRIMARY,
+  DEFAULT_OUTFIT_SECONDARY,
+  hasIllustratedColorOverride,
+} from '../logic/heroColorFilter';
 import { AvatarPreview } from './AvatarPreview';
 import { ContinuousColorPicker } from './ContinuousColorPicker';
-import { ArrowLeft, Check, Dices, Palette, Save, Shield } from 'lucide-react';
+import { ArrowLeft, Check, Dices, Palette, RotateCcw, Save, Shield } from 'lucide-react';
 
 interface AvatarStudioProps {
   progress: PlayerProgress;
@@ -172,7 +177,7 @@ export function AvatarStudio({ progress, onBack, onOpenEquipment }: AvatarStudio
             />
             <p className="relative z-10 mt-2 text-[11px] font-bold text-slate-500 text-center">
               {avatar.renderMode !== 'custom_svg'
-                ? '精繪立繪會隨「職業」與「史詩以上神裝」自動進化造型！'
+                ? '精繪立繪支援「服裝主色即時染色」與「披風魔法光環」，並隨職業與神裝自動進化！'
                 : '調整右側臉型、髮型與 256 色調色盤可自由客製專屬角色'}
             </p>
           </div>
@@ -209,7 +214,7 @@ export function AvatarStudio({ progress, onBack, onOpenEquipment }: AvatarStudio
                 presets={SKIN_COLORS}
                 spectrumMode="skin"
                 onChange={(hex) => {
-                  setAvatar((prev) => ({ ...prev, skinColor: hex }));
+                  setAvatar((prev) => ({ ...prev, renderMode: 'custom_svg', skinColor: hex }));
                   setSavedNotice(false);
                 }}
               />
@@ -222,7 +227,7 @@ export function AvatarStudio({ progress, onBack, onOpenEquipment }: AvatarStudio
                       key={h.id}
                       type="button"
                       onClick={() => {
-                        setAvatar((prev) => ({ ...prev, hairStyle: h.id }));
+                        setAvatar((prev) => ({ ...prev, renderMode: 'custom_svg', hairStyle: h.id }));
                         setSavedNotice(false);
                       }}
                       className={`px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
@@ -242,7 +247,7 @@ export function AvatarStudio({ progress, onBack, onOpenEquipment }: AvatarStudio
                 value={avatar.hairColor}
                 presets={HAIR_COLORS}
                 onChange={(hex) => {
-                  setAvatar((prev) => ({ ...prev, hairColor: hex }));
+                  setAvatar((prev) => ({ ...prev, renderMode: 'custom_svg', hairColor: hex }));
                   setSavedNotice(false);
                 }}
               />
@@ -255,7 +260,7 @@ export function AvatarStudio({ progress, onBack, onOpenEquipment }: AvatarStudio
                       key={e.id}
                       type="button"
                       onClick={() => {
-                        setAvatar((prev) => ({ ...prev, eyeStyle: e.id }));
+                        setAvatar((prev) => ({ ...prev, renderMode: 'custom_svg', eyeStyle: e.id }));
                         setSavedNotice(false);
                       }}
                       className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
@@ -275,7 +280,7 @@ export function AvatarStudio({ progress, onBack, onOpenEquipment }: AvatarStudio
                 value={avatar.eyeColor}
                 presets={EYE_COLORS}
                 onChange={(hex) => {
-                  setAvatar((prev) => ({ ...prev, eyeColor: hex }));
+                  setAvatar((prev) => ({ ...prev, renderMode: 'custom_svg', eyeColor: hex }));
                   setSavedNotice(false);
                 }}
               />
@@ -288,7 +293,7 @@ export function AvatarStudio({ progress, onBack, onOpenEquipment }: AvatarStudio
                       key={m.id}
                       type="button"
                       onClick={() => {
-                        setAvatar((prev) => ({ ...prev, mouthStyle: m.id }));
+                        setAvatar((prev) => ({ ...prev, renderMode: 'custom_svg', mouthStyle: m.id }));
                         setSavedNotice(false);
                       }}
                       className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
@@ -307,6 +312,31 @@ export function AvatarStudio({ progress, onBack, onOpenEquipment }: AvatarStudio
 
           {tab === 'style' && (
             <div className="space-y-4">
+              {avatar.renderMode !== 'custom_svg' && (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-[11px] font-bold text-indigo-800">
+                  <span>
+                    ✨ 精繪立繪即時染色：下方「服裝主色」會變更盔甲／服裝色系，「披風／領巾配色」會加上專屬魔法光環！
+                  </span>
+                  {hasIllustratedColorOverride(avatar) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundVfx.playClick();
+                        setAvatar((prev) => ({
+                          ...prev,
+                          outfitPrimaryColor: DEFAULT_OUTFIT_PRIMARY,
+                          outfitSecondaryColor: DEFAULT_OUTFIT_SECONDARY,
+                        }));
+                        setSavedNotice(false);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-indigo-300 text-indigo-700 hover:bg-indigo-100 cursor-pointer shrink-0"
+                    >
+                      <RotateCcw className="w-3 h-3" /> 恢復立繪原色
+                    </button>
+                  )}
+                </div>
+              )}
+
               <ContinuousColorPicker
                 label="服裝主色（免費自由改色）"
                 value={avatar.outfitPrimaryColor}
@@ -318,7 +348,7 @@ export function AvatarStudio({ progress, onBack, onOpenEquipment }: AvatarStudio
               />
 
               <ContinuousColorPicker
-                label="披風／領巾配色"
+                label="披風／領巾配色（精繪模式為魔法光環）"
                 value={avatar.outfitSecondaryColor}
                 presets={OUTFIT_COLORS}
                 onChange={(hex) => {
@@ -328,14 +358,16 @@ export function AvatarStudio({ progress, onBack, onOpenEquipment }: AvatarStudio
               />
 
               <div>
-                <div className="text-xs font-bold text-slate-600 mb-2">服裝印花圖案</div>
+                <div className="text-xs font-bold text-slate-600 mb-2">
+                  服裝印花圖案 <span className="text-[11px] font-normal text-slate-400">（點選將自動切換至 256 色自訂捏臉）</span>
+                </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {OUTFIT_PATTERNS.map((p) => (
                     <button
                       key={p.id}
                       type="button"
                       onClick={() => {
-                        setAvatar((prev) => ({ ...prev, outfitPattern: p.id }));
+                        setAvatar((prev) => ({ ...prev, renderMode: 'custom_svg', outfitPattern: p.id }));
                         setSavedNotice(false);
                       }}
                       className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${

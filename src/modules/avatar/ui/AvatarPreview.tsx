@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { AvatarConfig, EquipmentSlots, HeroClass } from '@core/types';
 import { getHeroSpriteUrl } from '@data/assets/assetManifest';
 import { buildAvatarDataUrl } from '../logic/avatarSvgBuilder';
+import { getIllustratedHeroCssFilter } from '../logic/heroColorFilter';
 
 interface AvatarPreviewProps {
   avatar: AvatarConfig;
@@ -16,6 +17,11 @@ export function AvatarPreview({ avatar, equipment, heroClass, className = 'w-44 
     return getHeroSpriteUrl(equipment, avatar.outfitId, heroClass);
   }, [avatar.renderMode, avatar.outfitId, equipment, heroClass]);
 
+  const cssFilter = useMemo(
+    () => (illustratedUrl ? getIllustratedHeroCssFilter(avatar) : undefined),
+    [illustratedUrl, avatar],
+  );
+
   const dataUrl = useMemo(
     () => (illustratedUrl ? illustratedUrl : buildAvatarDataUrl(avatar, equipment)),
     [illustratedUrl, avatar, equipment],
@@ -25,7 +31,8 @@ export function AvatarPreview({ avatar, equipment, heroClass, className = 'w-44 
     <img
       src={dataUrl}
       alt="主角外觀預覽"
-      className={`object-contain select-none drop-shadow-md ${className}`}
+      style={cssFilter ? { filter: cssFilter } : undefined}
+      className={`object-contain select-none drop-shadow-md transition-[filter] duration-200 ${className}`}
     />
   );
 }
