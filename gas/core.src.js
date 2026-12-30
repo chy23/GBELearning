@@ -308,6 +308,10 @@ function handlePost(body) {
       return jsonResponse_(handleFetchClassTruthTree_(body));
     case 'updateStudentPasswords':
       return jsonResponse_(handleUpdateStudentPasswords_(body));
+    case 'fetchStudentPasswords':
+      return jsonResponse_(handleFetchStudentPasswords_(body));
+    case 'saveStudentPasswords':
+      return jsonResponse_(handleSaveStudentPasswords_(body));
     case 'deleteStudents':
       return jsonResponse_(handleDeleteStudents_(body));
     case 'fetchClassWrongStats':
@@ -1005,6 +1009,16 @@ function handleBatchCreateStudents_(body) {
       createdCount++;
     }
 
+    if (createdCount > 0) {
+      const pwdMap = readServerPasswordMap_(ss);
+      for (let k = 0; k < students.length; k++) {
+        const u = String(students[k].username || '').trim().toLowerCase();
+        const p = String(students[k].password || '').trim();
+        if (u && p) pwdMap[u] = p;
+      }
+      writeServerPasswordMap_(ss, pwdMap);
+    }
+
     return { ok: true, createdCount: createdCount, skippedUsernames: skipped };
   });
 }
@@ -1601,7 +1615,147 @@ function handleUpdateStudentPasswords_(body) {
       }
     }
 
+    if (updatedCount > 0) {
+      const pwdMap = readServerPasswordMap_(ss);
+      let pwdChanged = false;
+      for (const uname in updateMap) {
+        if (updateMap[uname].password) {
+          pwdMap[uname] = updateMap[uname].password;
+          pwdChanged = true;
+        }
+      }
+      if (pwdChanged) writeServerPasswordMap_(ss, pwdMap);
+    }
+
     return { ok: true, updatedCount: updatedCount };
+  });
+}
+
+/* ==================== 教師登入綁定學生密碼自動備份（試算表存密文、金鑰鎖在 ScriptProperties） ==================== */
+
+const SERVER_PWD_VAULT_KEY = 'teacher_server_pwd_vault_v1';
+
+function readAppSettingValue_(ss, key) {
+  const sheet = ensureSheet_(ss, SHEET_DEFS.APP_CONFIG);
+  const rows = sheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0] || '').trim() === key) {
+      return String(rows[i][1] || '').trim();
+    }
+  }
+  return '';
+}
+
+function writeAppSettingValue_(ss, key, value) {
+  const sheet = ensureSheet_(ss, SHEET_DEFS.APP_CONFIG);
+  const rows = sheet.getDataRange().getValues();
+  const now = nowTaipeiIso_();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0] || '').trim() === key) {
+      sheet.getRange(i + 1, 2, 1, 2).setValues([[String(value || ''), now]]);
+      return;
+    }
+  }
+  sheet.appendRow([key, String(value || ''), now]);
+}
+
+function getOrCreateServerVaultSecret_() {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    let sec = props.getProperty('GBE_SERVER_VAULT_SECRET');
+    if (!sec) {
+      sec = Utilities.getUuid() + '-' + Utilities.getUuid();
+      props.setProperty('GBE_SERVER_VAULT_SECRET', sec);
+    }
+    return sec;
+  } catch (e) {
+    return String(CONFIG.PASSWORD_SALT || 'GBE_DEFAULT_SALT') + '_vault_v1';
+  }
+}
+
+function serverVaultXorBytes_(bytes, secret, nonce) {
+  const out = [];
+  let blockIdx = 0;
+  let mask = [];
+  for (let i = 0; i < bytes.length; i++) {
+    if (i % 32 === 0) {
+      mask = Utilities.computeDigest(
+        Utilities.DigestAlgorithm.SHA_256,
+        secret + ':' + nonce + ':' + blockIdx,
+        Utilities.Charset.UTF_8,
+      );
+      blockIdx++;
+    }
+    const b = (bytes[i] + 256) % 256;
+    const m = (mask[i % 32] + 256) % 256;
+    out.push(b ^ m);
+  }
+  return out;
+}
+
+function serverVaultEncrypt_(plainText) {
+  const secret = getOrCreateServerVaultSecret_();
+  const nonce = Utilities.getUuid().slice(0, 12);
+  const rawBytes = Utilities.newBlob(plainText, 'text/plain', 'v.txt').getBytes();
+  const encBytes = serverVaultXorBytes_(rawBytes, secret, nonce);
+  return 'v1:' + nonce + ':' + Utilities.base64Encode(encBytes);
+}
+
+function serverVaultDecrypt_(cipherText) {
+  const raw = String(cipherText || '').trim();
+  if (!raw || raw.indexOf('v1:') !== 0) return null;
+  const parts = raw.split(':');
+  if (parts.length < 3) return null;
+  const nonce = parts[1];
+  const b64 = parts.slice(2).join(':');
+  try {
+    const secret = getOrCreateServerVaultSecret_();
+    const encBytes = Utilities.base64Decode(b64);
+    const plainBytes = serverVaultXorBytes_(encBytes, secret, nonce);
+    return Utilities.newBlob(plainBytes).getDataAsString('UTF-8');
+  } catch (e) {
+    return null;
+  }
+}
+
+function readServerPasswordMap_(ss) {
+  const cipher = readAppSettingValue_(ss, SERVER_PWD_VAULT_KEY);
+  if (!cipher) return {};
+  const plain = serverVaultDecrypt_(cipher);
+  const parsed = safeParseJson_(plain, {});
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+}
+
+function writeServerPasswordMap_(ss, map) {
+  const cipher = serverVaultEncrypt_(JSON.stringify(map || {}));
+  writeAppSettingValue_(ss, SERVER_PWD_VAULT_KEY, cipher);
+}
+
+function handleFetchStudentPasswords_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, passwords: {}, error: '僅限教師檢視學生密碼' };
+  }
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  return { ok: true, passwords: readServerPasswordMap_(ss) };
+}
+
+function handleSaveStudentPasswords_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, error: '僅限教師儲存學生密碼備份' };
+  }
+  const incoming = body.passwords && typeof body.passwords === 'object' ? body.passwords : {};
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const current = readServerPasswordMap_(ss);
+    for (const k in incoming) {
+      const u = String(k || '').trim().toLowerCase();
+      const p = String(incoming[k] || '').trim();
+      if (u && p) current[u] = p;
+    }
+    writeServerPasswordMap_(ss, current);
+    return { ok: true };
   });
 }
 
@@ -1640,6 +1794,18 @@ function handleDeleteStudents_(body) {
         usersSheet.deleteRow(r + 1);
         deletedCount += 1;
       }
+    }
+
+    if (deletedCount > 0) {
+      const pwdMap = readServerPasswordMap_(ss);
+      let removedAny = false;
+      for (const uname in targetSet) {
+        if (pwdMap[uname] !== undefined) {
+          delete pwdMap[uname];
+          removedAny = true;
+        }
+      }
+      if (removedAny) writeServerPasswordMap_(ss, pwdMap);
     }
 
     if (deletedCount > 0 && Object.keys(deletedUserIds).length > 0) {

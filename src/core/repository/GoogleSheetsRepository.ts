@@ -288,6 +288,33 @@ export class GoogleSheetsRepository implements IRepository {
     }
   }
 
+  async fetchStudentPasswords(
+    token: string,
+  ): Promise<{ ok: boolean; passwords: Record<string, string>; error?: string }> {
+    try {
+      return await this.post<{ ok: boolean; passwords: Record<string, string>; error?: string }>(
+        'fetchStudentPasswords',
+        { token },
+      );
+    } catch (err) {
+      return { ok: false, passwords: {}, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async saveStudentPasswords(
+    passwords: Record<string, string>,
+    token: string,
+  ): Promise<{ ok: boolean; error?: string }> {
+    try {
+      return await this.post<{ ok: boolean; error?: string }>('saveStudentPasswords', {
+        passwords,
+        token,
+      });
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
   async updateTeacherCredentials(
     newUsername: string,
     newPassword: string,
