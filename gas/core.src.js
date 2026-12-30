@@ -1410,8 +1410,8 @@ function handleImportQuestions_(body) {
   if (!def) return { ok: false, importedCount: 0, error: '無效的領域：' + body.subject };
 
   const questions = Array.isArray(body.questions) ? body.questions : [];
-  const mode = body.mode === 'replace' ? 'replace' : 'append';
-  if (questions.length === 0) return { ok: true, importedCount: 0 };
+  const mode = body.mode === 'replace' ? 'replace' : body.mode === 'upsert' ? 'upsert' : 'append';
+  if (questions.length === 0) return { ok: true, importedCount: 0, updatedCount: 0 };
 
   return withLock_(function () {
     const localSs = SpreadsheetApp.getActiveSpreadsheet();
@@ -1423,26 +1423,33 @@ function handleImportQuestions_(body) {
         ? ensureNamedQuestionSheet_(qb.ss, parsedTab.packName, def)
         : getSheet_(qb.ss, def);
 
-    const existingIds = {};
+    const existingRowIdxById = {};
+    let existingMatrix = [];
     if (mode === 'replace') {
       const lastRow = sheet.getLastRow();
       if (lastRow > 1) {
         sheet.deleteRows(2, lastRow - 1);
       }
     } else {
-      const existingRows = sheet.getDataRange().getValues();
-      for (let i = 1; i < existingRows.length; i++) {
-        existingIds[String(existingRows[i][0]).trim()] = true;
+      const rawExisting = sheet.getDataRange().getValues();
+      existingMatrix = rawExisting.slice(1).map(function (r) {
+        const padded = r.slice(0, 17);
+        while (padded.length < 17) padded.push('');
+        return padded;
+      });
+      for (let i = 0; i < existingMatrix.length; i++) {
+        const eid = String(existingMatrix[i][0] || '').trim();
+        if (eid) existingRowIdxById[eid] = i;
       }
     }
 
     const toWrite = [];
+    let updatedCount = 0;
     for (let j = 0; j < questions.length; j++) {
       const q = questions[j];
       const qid = String(q.id || ('Q-' + Date.now() + '-' + j)).trim();
-      if (mode === 'append' && existingIds[qid]) continue;
       const opts = Array.isArray(q.options) ? q.options : [];
-      toWrite.push([
+      const rowData = [
         sanitizeCell_(qid),
         sanitizeCell_(String(q.unit || '綜合單元')),
         sanitizeCell_(String(q.type || 'choice')),
@@ -1460,16 +1467,31 @@ function handleImportQuestions_(body) {
         sanitizeCell_(String(q.publisher || '').trim()),
         sanitizeCell_(String(q.gradeSemester || '').trim()),
         sanitizeCell_(String(q.packName || '').trim()),
-      ]);
-      existingIds[qid] = true;
+      ];
+
+      if (existingRowIdxById[qid] !== undefined) {
+        if (mode === 'upsert') {
+          existingMatrix[existingRowIdxById[qid]] = rowData;
+          updatedCount += 1;
+        }
+        continue;
+      }
+
+      toWrite.push(rowData);
+      existingRowIdxById[qid] = -1;
     }
 
+    if (updatedCount > 0 && existingMatrix.length > 0) {
+      sheet.getRange(2, 1, existingMatrix.length, 17).setValues(existingMatrix);
+    }
     if (toWrite.length > 0) {
       sheet.getRange(sheet.getLastRow() + 1, 1, toWrite.length, 17).setValues(toWrite);
+    }
+    if (updatedCount > 0 || toWrite.length > 0) {
       clearQuestionCaches_();
     }
 
-    return { ok: true, importedCount: toWrite.length };
+    return { ok: true, importedCount: toWrite.length, updatedCount: updatedCount };
   });
 }
 
@@ -1540,6 +1562,7 @@ function handleDeleteQuestionPack_(body) {
   if (!def) return { ok: false, deletedCount: 0, error: '無效的領域：' + body.subject };
 
   const targetPack = String(body.packName || '').trim();
+  const targetUnit = String(body.unitName || '').trim();
   if (!targetPack) return { ok: false, deletedCount: 0, error: '缺少題庫包名稱' };
 
   return withLock_(function () {
@@ -1556,7 +1579,8 @@ function handleDeleteQuestionPack_(body) {
       for (let i = rows.length - 1; i >= 1; i--) {
         const rowPack =
           String(rows[i][16] || '').trim() || (tabMeta ? tabMeta.packName : '未分類預設題庫');
-        if (rowPack === targetPack) {
+        const rowUnit = String(rows[i][1] || '').trim() || '綜合單元';
+        if (rowPack === targetPack && (!targetUnit || rowUnit === targetUnit)) {
           sheet.deleteRow(i + 1);
           deletedCount += 1;
         }

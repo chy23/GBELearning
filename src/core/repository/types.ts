@@ -194,9 +194,9 @@ export interface IRepository {
   importQuestions(
     subject: Subject,
     questions: Question[],
-    mode: 'append' | 'replace',
+    mode: 'append' | 'replace' | 'upsert',
     token: string,
-  ): Promise<{ ok: boolean; importedCount: number; error?: string }>;
+  ): Promise<{ ok: boolean; importedCount: number; updatedCount?: number; error?: string }>;
   batchTagQuestions(
     payload: {
       subject: Subject;
@@ -211,6 +211,7 @@ export interface IRepository {
     subject: Subject,
     packName: string,
     token: string,
+    unitName?: string,
   ): Promise<{ ok: boolean; deletedCount: number; error?: string }>;
   getQuestionBankStatus?(token: string): Promise<{
     ok: boolean;

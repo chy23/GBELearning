@@ -45,6 +45,7 @@ export interface UploadQuestionMeta {
   gradeSemester: string;
   packName: string;
   unitOverride?: string;
+  duplicateMode?: 'append' | 'upsert';
   skipRefresh?: boolean;
 }
 
@@ -95,6 +96,7 @@ export function QuestionBankManagerPanel({
   onRefreshQuestions,
 }: QuestionBankManagerPanelProps) {
   const [uploadMode, setUploadMode] = useState<'single' | 'bulk'>('single');
+  const [duplicateMode, setDuplicateMode] = useState<'append' | 'upsert'>('append');
   const [showRuleGuide, setShowRuleGuide] = useState(true);
 
   const [publisherPick, setPublisherPick] = useState<string>('康軒');
@@ -118,6 +120,7 @@ export function QuestionBankManagerPanel({
   const [scopeMsg, setScopeMsg] = useState('');
   const [batchTagBusy, setBatchTagBusy] = useState(false);
   const [deletingPackKey, setDeletingPackKey] = useState<string | null>(null);
+  const [deletingUnitKey, setDeletingUnitKey] = useState<string | null>(null);
   const [filterPublisher, setFilterPublisher] = useState<string>('all');
   const [filterGrade, setFilterGrade] = useState<string>('all');
 
@@ -309,6 +312,26 @@ export function QuestionBankManagerPanel({
     }
   }
 
+  async function handleDeleteUnit(pack: QuestionPackGroup, unitName: string, unitKey: string, count: number) {
+    const ok = window.confirm(
+      `確定要從 Google 試算表刪除【${pack.packName} › ${unitName}】（共 ${count} 題）嗎？\n只會刪除此單元的題目，其他單元不受影響；刪除後無法復原！`,
+    );
+    if (!ok) return;
+    setDeletingUnitKey(unitKey);
+    setScopeMsg('');
+    try {
+      const res = await repository.deleteQuestionPack(pack.subject, pack.packName, token, unitName);
+      if (res.ok) {
+        setScopeMsg(`🗑️ 已從試算表刪除單元【${unitName}】共 ${res.deletedCount} 題！`);
+        await onRefreshQuestions();
+      } else {
+        setScopeMsg(`⚠️ 刪除單元失敗：${res.error ?? '請稍後再試'}`);
+      }
+    } finally {
+      setDeletingUnitKey(null);
+    }
+  }
+
   /**
    * 單檔選取：立刻解析檔名並自動帶入「科目／出版社／年級學期／題庫包／單元」，再由老師確認匯入。
    */
@@ -349,6 +372,7 @@ export function QuestionBankManagerPanel({
       gradeSemester,
       packName: defaultPack,
       unitOverride: unitOverride.trim() || undefined,
+      duplicateMode,
     });
     if (res.ok) {
       setStagedFile(null);
@@ -441,6 +465,7 @@ export function QuestionBankManagerPanel({
           gradeSemester: item.gradeSemester,
           packName: item.packName.trim() || `${item.gradeSemester}_${item.publisher}_題庫`,
           unitOverride: item.unitOverride.trim() || undefined,
+          duplicateMode,
           skipRefresh: true,
         });
 
@@ -576,6 +601,33 @@ export function QuestionBankManagerPanel({
           >
             <Files className="w-3.5 h-3.5" /> 大量批次上傳（最多 {BULK_UPLOAD_MAX_FILES} 份）
           </button>
+
+          <div className="ml-auto flex items-center gap-1.5 bg-white border border-indigo-200 rounded-xl px-2.5 py-1">
+            <span className="text-[11px] font-bold text-slate-600">重複題號：</span>
+            <button
+              type="button"
+              onClick={() => setDuplicateMode('append')}
+              className={`px-2 py-0.5 rounded-lg text-[11px] font-extrabold cursor-pointer ${
+                duplicateMode === 'append'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              略過重複（預設）
+            </button>
+            <button
+              type="button"
+              onClick={() => setDuplicateMode('upsert')}
+              className={`px-2 py-0.5 rounded-lg text-[11px] font-extrabold cursor-pointer ${
+                duplicateMode === 'upsert'
+                  ? 'bg-amber-500 text-white'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+              title="若試算表已有相同題號 (id)，直接以新檔案內容覆蓋更新"
+            >
+              覆蓋更新同題號
+            </button>
+          </div>
         </div>
 
         {/* 共用預設標籤表單（單檔模式為主要欄位；大量模式作為未符規則檔案的預設套用值） */}
@@ -1136,25 +1188,39 @@ export function QuestionBankManagerPanel({
                     <div className="border-t border-slate-100 px-4 py-2.5 bg-slate-50/70 grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
                       {pack.units.map((u) => {
                         const unitEnabled = !packDisabled && !disabledUnitSet.has(u.unitKey);
+                        const isDeletingUnit = deletingUnitKey === u.unitKey;
                         return (
-                          <button
+                          <div
                             key={u.unitKey}
-                            type="button"
-                            onClick={() => toggleUnitChecked(pack, u.unitKey)}
-                            className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-left text-xs transition cursor-pointer ${
+                            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs transition ${
                               unitEnabled
                                 ? 'bg-white border-teal-300 text-slate-800 font-bold'
                                 : 'bg-slate-100 border-slate-200 text-slate-400'
                             }`}
                           >
-                            {unitEnabled ? (
-                              <CheckSquare className="w-4 h-4 text-teal-600 shrink-0" />
-                            ) : (
-                              <Square className="w-4 h-4 text-slate-400 shrink-0" />
-                            )}
-                            <span className="truncate flex-1">{u.unitName}</span>
-                            <span className="text-[10px] text-slate-500 shrink-0">{u.count} 題</span>
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleUnitChecked(pack, u.unitKey)}
+                              className="flex items-center gap-2 text-left min-w-0 flex-1 cursor-pointer"
+                            >
+                              {unitEnabled ? (
+                                <CheckSquare className="w-4 h-4 text-teal-600 shrink-0" />
+                              ) : (
+                                <Square className="w-4 h-4 text-slate-400 shrink-0" />
+                              )}
+                              <span className="truncate flex-1">{u.unitName}</span>
+                              <span className="text-[10px] text-slate-500 shrink-0">{u.count} 題</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isDeletingUnit}
+                              onClick={() => void handleDeleteUnit(pack, u.unitName, u.unitKey, u.count)}
+                              className="p-1 rounded-md text-rose-400 hover:text-rose-700 hover:bg-rose-50 cursor-pointer disabled:opacity-40 shrink-0"
+                              title={`刪除此單元【${u.unitName}】的全部 ${u.count} 題`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         );
                       })}
                     </div>

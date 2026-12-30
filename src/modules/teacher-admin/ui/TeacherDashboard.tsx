@@ -267,10 +267,12 @@ export function TeacherDashboard({
       gradeSemester: string;
       packName: string;
       unitOverride?: string;
+      duplicateMode?: 'append' | 'upsert';
       skipRefresh?: boolean;
     },
   ): Promise<{ ok: boolean; importedCount: number; message: string }> {
     const targetSubject = meta.subject ?? questionSubject;
+    const importMode = meta.duplicateMode === 'upsert' ? 'upsert' : 'append';
     setCloudImporting(true);
     if (!meta.skipRefresh) setCloudImportMsg('');
     try {
@@ -304,7 +306,7 @@ export function TeacherDashboard({
                 packName: meta.packName,
                 unit: meta.unitOverride || q.unit,
               }));
-              const res = await repository.importQuestions(subj, tagged, 'append', token);
+              const res = await repository.importQuestions(subj, tagged, importMode, token);
               if (!res.ok) {
                 const msg = `⚠️ 匯入${getSubjectLabel(subj)}失敗：${res.error ?? '請稍後再試'}`;
                 if (!meta.skipRefresh) setCloudImportMsg(msg);
@@ -329,15 +331,16 @@ export function TeacherDashboard({
         return { ok: false, importedCount: 0, message: msg };
       }
       const tagged = applyMeta(parsed);
-      const res = await repository.importQuestions(targetSubject, tagged, 'append', token);
+      const res = await repository.importQuestions(targetSubject, tagged, importMode, token);
       if (res.ok) {
         const unitLabel = meta.unitOverride ? `・${meta.unitOverride}` : '';
-        const msg = `✅ 已從「${file.name}」成功匯入 ${res.importedCount} 題${getSubjectLabel(targetSubject)}題目，並標記為【${meta.gradeSemester}・${meta.publisher}・${meta.packName}${unitLabel}】！`;
+        const updText = res.updatedCount ? `、覆蓋更新 ${res.updatedCount} 題` : '';
+        const msg = `✅ 已從「${file.name}」成功新增 ${res.importedCount} 題${updText}${getSubjectLabel(targetSubject)}題目，並標記為【${meta.gradeSemester}・${meta.publisher}・${meta.packName}${unitLabel}】！`;
         if (!meta.skipRefresh) {
           setCloudImportMsg(msg);
           await refreshCloudQuestionCounts();
         }
-        return { ok: true, importedCount: res.importedCount, message: msg };
+        return { ok: true, importedCount: res.importedCount + (res.updatedCount ?? 0), message: msg };
       } else {
         const msg = `⚠️ 雲端匯入失敗：${res.error ?? '請稍後再試'}`;
         if (!meta.skipRefresh) setCloudImportMsg(msg);
