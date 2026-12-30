@@ -120,6 +120,9 @@ export function getOwnedInventorySet(progress: PlayerProgress): Set<string> {
 }
 
 export function switchHeroClass(progress: PlayerProgress, nextClass: HeroClass): PlayerProgress {
+  if (progress.classLocked && progress.heroClass !== nextClass) {
+    return progress;
+  }
   const owned = getOwnedInventorySet(progress);
   const classWeapons = EQUIPMENT_CATALOG.filter(
     (g) => g.slot === 'weapon' && g.classReq === nextClass && owned.has(g.id),

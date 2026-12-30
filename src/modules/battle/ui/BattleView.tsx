@@ -14,6 +14,8 @@ import {
 import { soundVfx } from '@modules/sound-vfx';
 import { getActivePet } from '@modules/pet';
 import { getEquippedMount } from '@modules/mount';
+import { getUnlockedBattleSkills } from '@modules/skills';
+import type { SkillComputedStats } from '@modules/skills';
 import {
   getNpcLine,
   getStageIntroLine,
@@ -66,6 +68,11 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
   const [wrongStreak, setWrongStreak] = useState(0);
   const [magnifierLeft, setMagnifierLeft] = useState(1);
   const [eliminatedOpt, setEliminatedOpt] = useState<string | null>(null);
+  const [skillCooldowns, setSkillCooldowns] = useState<Record<string, number>>({});
+  const [primedSkillId, setPrimedSkillId] = useState<string | null>(null);
+  const [activeShield, setActiveShield] = useState<{ pct: number; turns: number } | null>(null);
+  const [skillBanner, setSkillBanner] = useState<string>('');
+  const battleSkills = getUnlockedBattleSkills(progress);
   const [leafyLine, setLeafyLine] = useState<LeafyDialogueLine>(() => ({
     id: `intro-${subject}`,
     text: getStageIntroLine(subject, Math.max(1, progress.floors?.[subject] ?? 1), isReviewMode),
@@ -183,30 +190,131 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
   const heroHpPct = Math.round((battle.heroHp / battle.heroMaxHp) * 100);
   const monsterHpPct = Math.round((battle.monsterHp / battle.monster.maxHp) * 100);
 
+  function handleCastOrPrimeSkill(computed: SkillComputedStats) {
+    if (!battle || battle.status !== 'answering') return;
+    const { skill } = computed;
+    if ((skillCooldowns[skill.id] ?? 0) > 0) return;
+
+    // 1. 純回血／護盾技能：點擊立即施放！
+    if (skill.kind === 'heal' || skill.kind === 'buff_heal') {
+      const healAmt = Math.max(10, Math.round(battle.heroMaxHp * computed.healPct));
+      const nextHp = Math.min(battle.heroMaxHp, battle.heroHp + healAmt);
+      setBattle({ ...battle, heroHp: nextHp });
+      if (computed.shieldPct > 0) {
+        setActiveShield({ pct: computed.shieldPct, turns: 2 });
+      }
+      setSkillCooldowns((prev) => ({ ...prev, [skill.id]: skill.cooldownTurns }));
+      soundVfx.playPetHappy();
+      const shieldText = computed.shieldPct > 0 ? `並獲得 ${Math.round(computed.shieldPct * 100)}% 減傷護盾（2 回合）` : '';
+      const msg = `${skill.emoji} 發動【${skill.name} Lv.${computed.level}】！回復 ${healAmt} 血量${shieldText}！`;
+      setSkillBanner(msg);
+      setLeafyLine({ id: `sk-${Date.now()}`, text: msg, mood: 'glow' });
+      return;
+    }
+
+    // 2. 攻擊／複合技能：點擊「蓄力啟用」，下一題答對瞬間施放！
+    soundVfx.playClick();
+    if (primedSkillId === skill.id) {
+      setPrimedSkillId(null);
+      setSkillBanner('');
+    } else {
+      setPrimedSkillId(skill.id);
+      setSkillBanner(`${skill.emoji} 已蓄力【${skill.name} Lv.${computed.level}】！下一題答對立即施放（${computed.damageMultiplier}× 傷害）！`);
+    }
+  }
+
   function handleAnswer(answerText: string) {
     if (!battle || battle.status !== 'answering' || !answerText.trim()) return;
     const elapsedSec = (Date.now() - questionStartRef.current) / 1000;
-    const next = submitBattleAnswer(battle, user.userId, answerText, elapsedSec);
-    setBattle(next);
+    let next = submitBattleAnswer(battle, user.userId, answerText, elapsedSec);
     setShortInput('');
     setEliminatedOpt(null);
     questionStartRef.current = Date.now();
 
     if (next.lastOutcome?.isCorrect) {
+      // 答對一題：所有技能冷卻 -1
+      const nextCooldowns: Record<string, number> = {};
+      for (const [sid, cd] of Object.entries(skillCooldowns)) {
+        if (cd > 1) nextCooldowns[sid] = cd - 1;
+      }
+
+      // 若有蓄力攻擊／複合技能，立即結算強化倍率、回血、護盾與額外星光
+      const primed = primedSkillId ? battleSkills.find((s) => s.skill.id === primedSkillId) : null;
+      if (primed && next.lastOutcome) {
+        const baseDmg = next.lastOutcome.damageDealt;
+        const boostedDmg = Math.max(
+          baseDmg + 5,
+          Math.round(baseDmg * primed.damageMultiplier * (primed.skill.guaranteedCrit && !next.lastOutcome.isCrit ? 1.25 : 1)),
+        );
+        const extraDmg = boostedDmg - baseDmg;
+        const nextMonsterHp = Math.max(0, next.monsterHp - extraDmg);
+        const healAmt = primed.healPct > 0 ? Math.round(next.heroMaxHp * primed.healPct) : 0;
+        const nextHeroHp = Math.min(next.heroMaxHp, next.heroHp + healAmt);
+        const nextStatus =
+          nextMonsterHp <= 0 && next.answeredCount >= next.minQuestionsRequired ? 'victory' : next.status;
+
+        next = {
+          ...next,
+          monsterHp: nextMonsterHp,
+          heroHp: nextHeroHp,
+          status: nextStatus,
+          lastOutcome: {
+            ...next.lastOutcome,
+            damageDealt: boostedDmg,
+            isCrit: next.lastOutcome.isCrit || Boolean(primed.skill.guaranteedCrit),
+          },
+        };
+
+        if (primed.shieldPct > 0) {
+          setActiveShield({ pct: primed.shieldPct, turns: 2 });
+        }
+        if (primed.bonusCoins > 0) {
+          void appStore.updateProgress(
+            (prev) => ({ ...prev, coins: prev.coins + primed.bonusCoins, updatedAt: new Date().toISOString() }),
+            `skill_bonus_coins_${primed.skill.id}`,
+          );
+        }
+        nextCooldowns[primed.skill.id] = primed.skill.cooldownTurns;
+        setPrimedSkillId(null);
+        setSkillBanner(
+          `${primed.skill.emoji} 施放【${primed.skill.name}】打出 ${boostedDmg} 傷害${healAmt > 0 ? `＋回血 ${healAmt}` : ''}${primed.bonusCoins > 0 ? `＋星光 ${primed.bonusCoins}` : ''}！`,
+        );
+      } else {
+        setSkillBanner('');
+      }
+
+      setSkillCooldowns(nextCooldowns);
+      setBattle(next);
       setWrongStreak(0);
       if (next.combo > 0 && next.combo % 3 === 0) {
         setLeafyLine(getNpcLine('combo_3'));
       } else {
         setLeafyLine(getNpcLine('single_correct'));
       }
-      if (next.lastOutcome.isCrit) {
+      if (next.lastOutcome?.isCrit || primed) {
         soundVfx.playCrit();
-        setCue({ id: Date.now(), type: 'hero_crit', damage: next.lastOutcome.damageDealt });
+        setCue({ id: Date.now(), type: 'hero_crit', damage: next.lastOutcome?.damageDealt ?? 0 });
       } else {
         soundVfx.playCorrect();
-        setCue({ id: Date.now(), type: 'hero_attack', damage: next.lastOutcome.damageDealt });
+        setCue({ id: Date.now(), type: 'hero_attack', damage: next.lastOutcome?.damageDealt ?? 0 });
       }
     } else {
+      // 答錯時若有護盾，減免本次迷霧反噬傷害
+      if (activeShield && activeShield.turns > 0 && next.lastOutcome && next.lastOutcome.damageTaken > 0) {
+        const reduced = Math.max(1, Math.round(next.lastOutcome.damageTaken * (1 - activeShield.pct)));
+        const savedHp = next.lastOutcome.damageTaken - reduced;
+        const nextHeroHp = Math.min(next.heroMaxHp, next.heroHp + savedHp);
+        next = {
+          ...next,
+          heroHp: nextHeroHp,
+          status: nextHeroHp > 0 && next.status === 'defeat' ? 'showing_explanation' : next.status,
+          lastOutcome: { ...next.lastOutcome, damageTaken: reduced },
+        };
+        setActiveShield(activeShield.turns > 1 ? { ...activeShield, turns: activeShield.turns - 1 } : null);
+        setSkillBanner(`🛡️ 聖光護盾抵擋了 ${savedHp} 點迷霧反噬傷害！`);
+      }
+
+      setBattle(next);
       const nextWrong = wrongStreak + 1;
       setWrongStreak(nextWrong);
       setLeafyLine(getNpcLine(nextWrong >= 2 ? 'wrong_streak_comfort' : 'single_wrong'));
@@ -331,6 +439,57 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
       {/* 答題區 / 錯題解析區 / 結算區 */}
       {battle.status === 'answering' && currentQuestion && (
         <div className="clay-card p-6 space-y-5">
+          {/* 戰鬥技能快捷列 */}
+          {battleSkills.length > 0 && (
+            <div className="space-y-2 pb-3 border-b border-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-slate-600">
+                  ⚡ 主動技能（回血／護盾立即施放；攻擊技點擊蓄力後答對觸發）
+                </span>
+                {activeShield && (
+                  <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                    🛡️ 護盾啟動中（減傷 {Math.round(activeShield.pct * 100)}%・剩 {activeShield.turns} 回合）
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {battleSkills.map((sk) => {
+                  const cd = skillCooldowns[sk.skill.id] ?? 0;
+                  const isPrimed = primedSkillId === sk.skill.id;
+                  return (
+                    <button
+                      key={sk.skill.id}
+                      type="button"
+                      disabled={cd > 0}
+                      onClick={() => handleCastOrPrimeSkill(sk)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition cursor-pointer ${
+                        cd > 0
+                          ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                          : isPrimed
+                            ? 'bg-amber-400 border-amber-600 text-slate-900 ring-2 ring-amber-300 scale-105'
+                            : sk.skill.kind === 'heal' || sk.skill.kind === 'buff_heal'
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100'
+                              : 'bg-indigo-50 border-indigo-300 text-indigo-800 hover:bg-indigo-100'
+                      }`}
+                      title={sk.skill.description}
+                    >
+                      <span>{sk.skill.emoji}</span>
+                      <span>{sk.skill.name}</span>
+                      <span className="text-[10px] opacity-80">
+                        {cd > 0 ? `(冷卻${cd})` : isPrimed ? '蓄力中!' : `Lv.${sk.level}`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {skillBanner && (
+                <div className="rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-1.5 text-xs font-extrabold text-indigo-800">
+                  {skillBanner}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               {subject === 'demon' && (

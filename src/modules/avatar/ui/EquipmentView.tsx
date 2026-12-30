@@ -92,6 +92,11 @@ export function EquipmentView({
 
   async function handleSwitchClass(nextClass: HeroClass) {
     if (nextClass === heroClass) return;
+    if (progress.classLocked) {
+      soundVfx.playWrong();
+      setNotice('🔒 你已完成 Lv.10 正式轉職，轉職後無法再變換職業！');
+      return;
+    }
     setBusy(true);
     setNotice('');
     try {
@@ -345,23 +350,35 @@ export function EquipmentView({
         {/* 右側：職業切換＋四部位裝備穿戴 */}
         <div className="lg:col-span-8 clay-card p-5 space-y-5">
           <div>
-            <div className="text-xs font-extrabold text-slate-600 mb-2">
-              切換冒險職業（不同職業有專屬武器與屬性加成）
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div className="text-xs font-extrabold text-slate-600">
+                {progress.classLocked
+                  ? '目前冒險職業（已於 Lv.10 正式轉職，職業永久鎖定）'
+                  : '試穿體驗職業（達 Lv.10 後請至「技能轉職」殿堂正式轉職，轉職後無法更改）'}
+              </div>
+              {progress.classLocked && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
+                  <Lock className="w-3 h-3" /> 已轉職鎖定
+                </span>
+              )}
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {(['swordsman', 'mage', 'archer', 'rogue'] as const).map((cls) => {
                 const info = HERO_CLASSES[cls];
                 const active = heroClass === cls;
+                const lockedOut = Boolean(progress.classLocked) && !active;
                 return (
                   <button
                     key={cls}
                     type="button"
-                    disabled={busy}
+                    disabled={busy || lockedOut}
                     onClick={() => void handleSwitchClass(cls)}
-                    className={`p-2.5 rounded-xl border-2 text-left transition cursor-pointer ${
+                    className={`p-2.5 rounded-xl border-2 text-left transition ${
                       active
-                        ? 'bg-blue-50 border-blue-500 text-blue-900 ring-2 ring-blue-100'
-                        : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
+                        ? 'bg-blue-50 border-blue-500 text-blue-900 ring-2 ring-blue-100 cursor-default'
+                        : lockedOut
+                          ? 'bg-slate-100/80 border-slate-200 text-slate-400 opacity-60 cursor-not-allowed'
+                          : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer'
                     }`}
                   >
                     <div className="flex items-center gap-2">

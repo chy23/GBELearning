@@ -3,6 +3,7 @@ export type ModuleId =
   | 'question-bank'
   | 'battle'
   | 'avatar'
+  | 'skills'
   | 'pet'
   | 'mount'
   | 'island'
@@ -24,6 +25,7 @@ export const MODULE_REGISTRY: ModuleDescriptor[] = [
   { id: 'question-bank', name: '三大領域題庫', phase: 1, description: '國語、數學、社會抽題引擎、直式注音與錯題本' },
   { id: 'battle', name: '回合制答題戰鬥', phase: 1, description: 'Phaser 3 戰鬥演出、答題攻擊、技能與獎勵結算' },
   { id: 'avatar', name: '主角捏臉與裝扮', phase: 1, description: 'SVG 紙娃娃捏臉、服裝配色設計、裝備與飾品' },
+  { id: 'skills', name: '技能與職業轉職', phase: 1, description: '新手回血／攻擊技、Lv.10 正式轉職鎖定、五階職業技能樹與技能點升級（預留 3～5 人組隊定位）' },
   { id: 'pet', name: '寵物養成與換裝', phase: 1, description: '寵物領養、餵食升級、寵物專屬服裝配件與助戰屬性加成' },
   { id: 'mount', name: '坐騎收集系統', phase: 1, description: '坐騎解鎖、召喚騎乘展示與戰力／掉寶幸運加成' },
   { id: 'economy-shop', name: '商店與背包', phase: 1, description: '金幣與三領域徽章交易、道具與裝扮管理' },
@@ -45,6 +47,7 @@ export const DEFAULT_MODULE_TOGGLES: ModuleToggleMap = {
   'question-bank': true,
   battle: true,
   avatar: true,
+  skills: true,
   pet: true,
   mount: true,
   island: true,

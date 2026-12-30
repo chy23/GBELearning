@@ -85,6 +85,12 @@ export interface PlayerProgress {
   schemaVersion: number;
   userId: string;
   heroClass: HeroClass;
+  /** 是否已完成 Lv.10 正式轉職（轉職後永久鎖定職業，無法再變換） */
+  classLocked?: boolean;
+  /** 各技能等級（鍵值為 SkillId，已解鎖預設 Lv.1，可消耗技能點升級） */
+  skillLevels?: Record<string, number>;
+  /** 已花費之升級技能點數（每升 1 級獲得 2 點技能點） */
+  spentSkillPoints?: number;
   level: number;
   exp: number;
   coins: number;
@@ -139,6 +145,9 @@ export function createDefaultProgress(userId: string): PlayerProgress {
     schemaVersion: SAVE_SCHEMA_VERSION,
     userId,
     heroClass: 'swordsman',
+    classLocked: false,
+    skillLevels: {},
+    spentSkillPoints: 0,
     level: 1,
     exp: 0,
     coins: 100,
@@ -192,6 +201,9 @@ export function migrateProgress(raw: Partial<PlayerProgress> & { userId: string 
     ...base,
     ...raw,
     heroClass: raw.heroClass ?? base.heroClass,
+    classLocked: Boolean(raw.classLocked),
+    skillLevels: raw.skillLevels ?? {},
+    spentSkillPoints: typeof raw.spentSkillPoints === 'number' ? raw.spentSkillPoints : 0,
     schemaVersion: SAVE_SCHEMA_VERSION,
     badges: { ...base.badges, ...(raw.badges ?? {}) },
     floors: { ...base.floors, ...(raw.floors ?? {}) },

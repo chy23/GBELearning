@@ -15,6 +15,11 @@ import {
   tickEyeCareSession,
 } from '@modules/auth-account';
 import { AvatarPreview, AvatarStudio, EquipmentView } from '@modules/avatar';
+import {
+  canChooseClassAdvancement,
+  getAvailableSkillPoints,
+  SkillClassView,
+} from '@modules/skills';
 import { BattleView, getChallengeStageInfo, MAX_SUBJECT_FLOOR } from '@modules/battle';
 import {
   BackpackView,
@@ -78,6 +83,7 @@ import {
   History,
   Palmtree,
   BarChart3,
+  Zap,
 } from 'lucide-react';
 
 type ActiveScreen =
@@ -86,6 +92,7 @@ type ActiveScreen =
   | { view: 'wrong_book' }
   | { view: 'avatar_studio' }
   | { view: 'equipment' }
+  | { view: 'skills' }
   | { view: 'shop' }
   | { view: 'backpack' }
   | { view: 'pets' }
@@ -293,6 +300,7 @@ export function App() {
       wrong_book: 'question-bank',
       avatar_studio: 'avatar',
       equipment: 'avatar',
+      skills: 'skills',
       shop: 'economy-shop',
       backpack: 'economy-shop',
       pets: 'pet',
@@ -336,6 +344,7 @@ export function App() {
   const modBattle = isModuleEnabled(moduleToggles, 'battle');
   const modQuestions = isModuleEnabled(moduleToggles, 'question-bank');
   const modAvatar = isModuleEnabled(moduleToggles, 'avatar');
+  const modSkills = isModuleEnabled(moduleToggles, 'skills');
   const modPet = isModuleEnabled(moduleToggles, 'pet');
   const modMount = isModuleEnabled(moduleToggles, 'mount');
   const modShop = isModuleEnabled(moduleToggles, 'economy-shop');
@@ -351,6 +360,8 @@ export function App() {
   const currentChapterObj = STORY_CHAPTERS[getCurrentStoryChapter(progress) - 1] ?? STORY_CHAPTERS[0];
   const unlockedLoreCount = CONTINENT_LORE_CARDS.filter((c) => c.isUnlocked(progress)).length;
   const claimablePatrolCount = getDailyPatrolQuests(progress).filter((q) => q.completed && !q.claimed).length;
+  const availableSkillPts = getAvailableSkillPoints(progress);
+  const canAdvanceClass = canChooseClassAdvancement(progress);
 
   return (
     <div className={`min-h-screen student-bg ${screen.view !== 'battle' ? 'pb-24 lg:pb-0' : ''}`}>
@@ -486,6 +497,24 @@ export function App() {
                     <Shield className="w-3.5 h-3.5" /> 裝備
                   </button>
                 </>
+              )}
+
+              {modSkills && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setScreen({ view: 'skills' });
+                  }}
+                  className="clay-btn relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 border-indigo-800 text-white text-xs font-extrabold"
+                >
+                  <Zap className="w-3.5 h-3.5" /> 技能
+                  {(canAdvanceClass || availableSkillPts > 0) && (
+                    <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-amber-300 text-slate-900 text-[10px] font-black">
+                      {canAdvanceClass ? '轉職' : `+${availableSkillPts}`}
+                    </span>
+                  )}
+                </button>
               )}
 
               {modPet && (
@@ -733,6 +762,10 @@ export function App() {
           onOpenShop={() => setScreen({ view: 'shop' })}
           onOpenAvatar={() => setScreen({ view: 'avatar_studio' })}
         />
+      )}
+
+      {screen.view === 'skills' && (
+        <SkillClassView progress={progress} onBack={() => setScreen({ view: 'lobby' })} />
       )}
 
       {screen.view === 'shop' && (
@@ -1105,7 +1138,7 @@ export function App() {
           <div className="max-w-xl mx-auto flex items-center justify-around gap-0.5 px-1 pt-1.5">
             {[
               { id: 'lobby' as const, label: '大廳', icon: Home, badge: 0, enabled: true },
-              { id: 'avatar_studio' as const, label: '捏臉', icon: Palette, badge: 0, enabled: modAvatar },
+              { id: 'skills' as const, label: '技能', icon: Zap, badge: canAdvanceClass ? 1 : availableSkillPts, enabled: modSkills },
               { id: 'equipment' as const, label: '裝備', icon: Shield, badge: 0, enabled: modAvatar },
               { id: 'shop' as const, label: '商店', icon: ShoppingBag, badge: 0, enabled: modShop },
               { id: 'backpack' as const, label: '背包', icon: Backpack, badge: 0, enabled: modShop },
