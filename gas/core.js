@@ -1512,16 +1512,16 @@ function handleFetchClassTruthTree_(body) {
 }
 
 /**
- * 教師批次／個別修改既有學生密碼（寫入 帳號與權限 (Users) 的 password_hash）
+ * 教師批次／個別修改既有學生資料（密碼、姓名暱稱、座號，寫入 帳號與權限 (Users)）
  */
 function handleUpdateStudentPasswords_(body) {
   const session = verifyToken_(body.token);
   if (!session || session.role !== 'teacher') {
-    return { ok: false, updatedCount: 0, error: '僅限教師修改學生密碼' };
+    return { ok: false, updatedCount: 0, error: '僅限教師修改學生資料' };
   }
   const updates = Array.isArray(body.updates) ? body.updates : [];
   if (updates.length === 0) {
-    return { ok: false, updatedCount: 0, error: '未提供欲修改的學生密碼清單' };
+    return { ok: false, updatedCount: 0, error: '未提供欲修改的學生資料清單' };
   }
 
   return withLock_(function () {
@@ -1532,17 +1532,35 @@ function handleUpdateStudentPasswords_(body) {
     const updateMap = {};
     for (let i = 0; i < updates.length; i++) {
       const uname = String(updates[i].username || '').trim().toLowerCase();
+      if (!uname) continue;
       const pwd = String(updates[i].password || '').trim();
-      if (uname && pwd) updateMap[uname] = pwd;
+      const dName = updates[i].displayName !== undefined ? String(updates[i].displayName || '').trim() : '';
+      const sNo = updates[i].seatNo !== undefined ? String(updates[i].seatNo || '').trim() : '';
+      if (pwd || dName || sNo) {
+        updateMap[uname] = { password: pwd, displayName: dName, seatNo: sNo };
+      }
     }
 
     let updatedCount = 0;
     for (let r = 1; r < rows.length; r++) {
       const role = String(rows[r][1] || '').trim();
       const uname = String(rows[r][2] || '').trim().toLowerCase();
-      if (role === 'student' && updateMap[uname]) {
-        usersSheet.getRange(r + 1, 4).setValue(hashPassword_(updateMap[uname]));
-        updatedCount += 1;
+      const upd = updateMap[uname];
+      if (role === 'student' && upd) {
+        let changed = false;
+        if (upd.password) {
+          usersSheet.getRange(r + 1, 4).setValue(hashPassword_(upd.password));
+          changed = true;
+        }
+        if (upd.displayName && String(rows[r][4] || '').trim() !== upd.displayName) {
+          usersSheet.getRange(r + 1, 5).setValue(upd.displayName);
+          changed = true;
+        }
+        if (upd.seatNo && String(rows[r][5] || '').trim() !== upd.seatNo) {
+          usersSheet.getRange(r + 1, 6).setValue(upd.seatNo);
+          changed = true;
+        }
+        if (changed) updatedCount += 1;
       }
     }
 

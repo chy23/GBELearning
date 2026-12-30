@@ -174,7 +174,7 @@ export interface IRepository {
   fetchStudentSnapshot(targetUserId: string, token: string): Promise<StudentSnapshotResult>;
   batchCreateStudents(students: StudentCreateInput[], token: string): Promise<BatchCreateResult>;
   updateStudentPasswords(
-    updates: Array<{ username: string; password: string }>,
+    updates: Array<{ username: string; password?: string; displayName?: string; seatNo?: string }>,
     token: string,
   ): Promise<{ ok: boolean; updatedCount: number; error?: string }>;
   updateTeacherCredentials(newUsername: string, newPassword: string, token: string): Promise<{ ok: boolean; error?: string }>;

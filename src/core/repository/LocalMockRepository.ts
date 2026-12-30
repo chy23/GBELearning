@@ -215,16 +215,36 @@ export class LocalMockRepository implements IRepository {
   }
 
   async updateStudentPasswords(
-    updates: Array<{ username: string; password: string }>,
+    updates: Array<{ username: string; password?: string; displayName?: string; seatNo?: string }>,
   ): Promise<{ ok: boolean; updatedCount: number; error?: string }> {
     const users = readJson<StoredMockUser[]>(USERS_KEY, []);
-    const map = new Map(updates.map((u) => [u.username.trim().toLowerCase(), u.password.trim()]));
+    const map = new Map(
+      updates.map((u) => [
+        u.username.trim().toLowerCase(),
+        {
+          password: (u.password ?? '').trim(),
+          displayName: (u.displayName ?? '').trim(),
+          seatNo: (u.seatNo ?? '').trim(),
+        },
+      ]),
+    );
     let updatedCount = 0;
     const next = users.map((u) => {
-      const nextPwd = map.get(u.username.trim().toLowerCase());
-      if (u.role === 'student' && nextPwd) {
-        updatedCount += 1;
-        return { ...u, password: nextPwd };
+      const upd = map.get(u.username.trim().toLowerCase());
+      if (u.role === 'student' && upd) {
+        const changed =
+          Boolean(upd.password) ||
+          (Boolean(upd.displayName) && upd.displayName !== u.displayName) ||
+          (Boolean(upd.seatNo) && upd.seatNo !== u.seatNo);
+        if (changed) {
+          updatedCount += 1;
+          return {
+            ...u,
+            password: upd.password || u.password,
+            displayName: upd.displayName || u.displayName,
+            seatNo: upd.seatNo || u.seatNo,
+          };
+        }
       }
       return u;
     });
