@@ -92,6 +92,25 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.22.1',
+    date: '2026-12-30',
+    headline: '緊急修復學生端登入後空白畫面，並新增教師專屬 AES-256 加密密碼保險箱！',
+    items: [
+      {
+        category: '修正',
+        title: '修復學生端首次登入後畫面空白的問題',
+        details:
+          '修正 src/app/App.tsx 中故事模組 NPC 切換 useEffect 放置於未登入提前返回之後導致的 React Hooks 順序錯誤（Error #310），移至提前返回前，確保所有裝置學生登入後立即正常顯示冒險大廳。',
+      },
+      {
+        category: '功能',
+        title: '教師後台新增「AES-256-GCM 加密密碼保險箱」（跨電腦查明碼）',
+        details:
+          '採用 Web Crypto API（PBKDF2-SHA256 10 萬次迭代＋AES-256-GCM）將學生明碼加密為密文存於試算表 AppConfig[teacher_password_vault_enc]，GAS 端嚴格限制僅教師帳號可讀取 teacher_* 設定鍵；老師換任何電腦輸入保險箱密鑰即可解密查看明碼並一鍵列印通知單，關閉分頁自動鎖定。',
+      },
+    ],
+  },
+  {
     version: 'v1.22.0',
     date: '2026-12-30',
     headline: '全新上線「守望者小隊組隊系統」：非同步接力打魔王、三科破盾機制、營地物資交換架與團戰精繪音樂！',

@@ -341,7 +341,10 @@ function handleGetAppSettings_(body) {
   const settings = {};
   for (let i = 1; i < rows.length; i++) {
     const k = String(rows[i][0] || '').trim();
-    if (k && k.indexOf('_internal_') !== 0) settings[k] = String(rows[i][1] || '');
+    if (!k || k.indexOf('_internal_') === 0) continue;
+    // 教師專屬密文設定（例如密碼保險箱）嚴禁回傳給學生端
+    if (k.indexOf('teacher_') === 0 && session.role !== 'teacher') continue;
+    settings[k] = String(rows[i][1] || '');
   }
   return { ok: true, settings: settings };
 }

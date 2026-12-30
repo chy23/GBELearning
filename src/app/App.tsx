@@ -285,6 +285,11 @@ export function App() {
     }
   }, []);
 
+  // 當教師切換故事模組時，即時切換大廳引路人 NPC 開場台詞（必須在 early return 之前呼叫 Hook）
+  useEffect(() => {
+    setLobbyLeafy(getNpcLine('first_meet', storyConfig.activeStoryId));
+  }, [storyConfig.activeStoryId]);
+
   if (!user || !token || !progress) {
     return <AuthGate portal="student" />;
   }
@@ -304,10 +309,6 @@ export function App() {
   const modSessionSafety = isModuleEnabled(moduleToggles, 'session-safety');
   const combatStats = computeCombatStats(progress);
   const demonUnlocked = isDemonRealmUnlocked(progress);
-  // 當教師切換故事模組時，即時切換大廳引路人 NPC 開場台詞
-  useEffect(() => {
-    setLobbyLeafy(getNpcLine('first_meet', storyConfig.activeStoryId));
-  }, [storyConfig.activeStoryId]);
 
   const activeWorld = getStoryWorldRuntime(storyConfig.activeStoryId);
   const currentClassInfo = HERO_CLASSES[progress.heroClass ?? 'swordsman'];
