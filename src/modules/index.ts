@@ -13,7 +13,6 @@ export type ModuleId =
   | 'learning-analytics'
   | 'coop-squad'
   | 'honor-board'
-  | 'world-boss'
   | 'session-safety'
   | 'teacher-admin'
   | 'sound-vfx';
@@ -39,9 +38,13 @@ export const MODULE_REGISTRY: ModuleDescriptor[] = [
   { id: 'backpack', name: '冒險背包倉庫', phase: 1, description: '查看與管理裝備、戰術道具、批量賣出與跨職業裝備收納' },
   { id: 'island', name: '個人小島家園', phase: 1, description: '無縫實景 2.5D 家園、四時段光影微粒與點擊建築互動' },
   { id: 'learning-analytics', name: '學習歷程與每日巡邏', phase: 1, description: '三科熟練度星等、守護者每日巡邏任務領獎與圖鑑收集度' },
-  { id: 'coop-squad', name: '守望者小隊組隊', phase: 2, description: '3～5 人非同步接力討伐魔王、三科破盾協作與營地物資交換架' },
+  {
+    id: 'coop-squad',
+    name: '守望者小隊組隊＆週末世界王',
+    phase: 2,
+    description: '3～5 人非同步接力討伐魔王、三科破盾、營地物資交換架，與每週六日 08:00～18:00 限時全班世界魔王戰',
+  },
   { id: 'honor-board', name: '每週進步王與雙軌榮譽榜', phase: 2, description: '班級每週進步王、雙軌榮譽榜與小組攻略進度榜' },
-  { id: 'world-boss', name: '週末限時全班世界魔王戰', phase: 2, description: '每週六、日 08:00～18:00 限時開放全班共同集火討伐世界大魔王' },
   { id: 'session-safety', name: '護眼休息與待機保護', phase: 1, description: '15 分鐘待機自動登出、30 分鐘護眼提醒與 60 分鐘強制休息 10 分鐘倒數' },
   { id: 'teacher-admin', name: '老師管理後台', phase: 1, description: '全班 25 人進度總覽、高頻錯題統計與題庫管理', teacherOnly: true },
   { id: 'sound-vfx', name: '音效與打擊手感', phase: 1, description: '答對特效與音效控制（支援教室一鍵靜音）' },
@@ -69,7 +72,6 @@ export const DEFAULT_MODULE_TOGGLES: ModuleToggleMap = {
   'learning-analytics': true,
   'coop-squad': true,
   'honor-board': true,
-  'world-boss': true,
   'session-safety': true,
   'teacher-admin': true,
   'sound-vfx': true,

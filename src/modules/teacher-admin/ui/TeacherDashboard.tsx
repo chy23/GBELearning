@@ -467,7 +467,6 @@ export function TeacherDashboard({
             island: false,
             'coop-squad': false,
             'honor-board': false,
-            'world-boss': false,
             'sound-vfx': false,
           };
     const label = preset === 'all_on' ? '已開啟全部冒險功能模組' : '已切換為「專注測驗模式」（僅保留答題戰鬥、題庫錯題與學習歷程）';
@@ -1744,23 +1743,29 @@ export function TeacherDashboard({
           <div className="bg-white rounded-3xl border border-orange-200 p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-extrabold text-orange-950">
-                🔥 週末限時「全班世界魔王戰」排程控制（預設：每週六、日 08:00～18:00）
+                🔥 週末限時「全班世界魔王戰」排程控制（綁定於「守望者小隊組隊」模組・預設週六、日 08:00～18:00）
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                若想於平日課堂測試或加開班級同樂場，可手動開啟「特別加場」；關閉後即自動回歸每週六、日 08:00～18:00 開放。
+                {moduleToggles['coop-squad'] !== false
+                  ? '若想於平日課堂測試或加開班級同樂場，可手動開啟「特別加場」；關閉後即自動回歸每週六、日 08:00～18:00 開放。'
+                  : '目前「守望者小隊組隊＆週末世界王」模組已關閉，世界魔王戰已同步停用（重新開啟小隊模組後即可控制）。'}
               </p>
             </div>
             <button
               type="button"
-              disabled={savingWorldBossToggle}
+              disabled={savingWorldBossToggle || moduleToggles['coop-squad'] === false}
               onClick={() => void handleToggleWorldBossForceOpen()}
-              className={`px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer ${
+              className={`px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                 worldBossForceOpen
                   ? 'bg-orange-500 hover:bg-orange-600 text-white'
                   : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
               }`}
             >
-              {worldBossForceOpen ? '🔥 特別加場開放中（點擊回歸週末排程）' : '目前依週末排程（點擊開啟平日加場）'}
+              {moduleToggles['coop-squad'] === false
+                ? '已隨小隊模組關閉'
+                : worldBossForceOpen
+                  ? '🔥 特別加場開放中（點擊回歸週末排程）'
+                  : '目前依週末排程（點擊開啟平日加場）'}
             </button>
           </div>
 
