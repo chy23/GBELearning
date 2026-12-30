@@ -92,6 +92,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.24.0-beta.2',
+    date: '2026-12-30',
+    headline: '【Beta 測試版】補齊「夢想打工島」團戰觀光大樓舞台、連鎖危機大魔王與 4 件職場戰術道具精繪！',
+    items: [
+      {
+        category: '美術',
+        title: '新增「夢想打工島」團戰舞台（bg-raid）、團戰魔王（raid_chaos_behemoth）與 4 件職場戰術道具（僅限 Beta 版）',
+        details:
+          '生成並去背登錄夢幻觀光大樓頂樓露天團戰舞台、年度連鎖危機檔案櫃大魔王、前輩支援券（tac_magnifier）、冰涼珍奶提神飲料（tac_hourglass）、黃金 SOP 秘笈（tac_wisdom_potion）與微笑防客訴護身符（tac_guardian_leaf），夢想打工島全部戰鬥／團戰／戰術道具美術共 14 張精繪已 100% 齊全！',
+      },
+    ],
+  },
+  {
     version: 'v1.24.0-beta.1',
     date: '2026-12-30',
     headline: '【Beta 測試版搶先上線】「夢想打工島：職人進化論」專屬 8 張精繪美術＋2 首 Lyria 3.5 原創配樂！',
