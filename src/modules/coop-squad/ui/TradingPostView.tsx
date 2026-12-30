@@ -60,8 +60,6 @@ export function TradingPostView({
 }: TradingPostViewProps) {
   const [tab, setTab] = useState<'consumable' | 'same_tier_gear'>('consumable');
   const [selectedOfferItem, setSelectedOfferItem] = useState('');
-  const [requestMode, setRequestMode] = useState<TradeRequestMode>('free_gift');
-  const [requestedItemId, setRequestedItemId] = useState('tac_magnifier');
   const [counterGearByOffer, setCounterGearByOffer] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -138,7 +136,8 @@ export function TradingPostView({
     setNotice('');
     try {
       const gear = EQUIPMENT_BY_ID[selectedOfferItem];
-      const mode: TradeRequestMode = tab === 'same_tier_gear' ? 'same_rarity_any' : requestMode;
+      // 戰術道具僅限免費贈送給隊友；裝備類別僅限以同等級（同稀有度）裝備交換
+      const mode: TradeRequestMode = tab === 'same_tier_gear' ? 'same_rarity_any' : 'free_gift';
       const res = await repository.createTradeOffer(
         {
           squadId: squad.squadId,
@@ -146,7 +145,6 @@ export function TradingPostView({
           offeredItemId: selectedOfferItem,
           offeredRarity: gear?.rarity,
           requestedMode: mode,
-          requestedItemId: mode === 'specific' ? requestedItemId : undefined,
         },
         token,
       );
@@ -271,7 +269,7 @@ export function TradingPostView({
             tab === 'consumable' ? 'bg-white text-amber-700 shadow-xs' : 'text-slate-600'
           }`}
         >
-          🎒 戰術道具互助 ({tradeOffers.filter((o) => o.offerKind === 'consumable').length})
+          🎁 戰術道具免費贈送 ({tradeOffers.filter((o) => o.offerKind === 'consumable').length})
         </button>
         <button
           type="button"
@@ -283,7 +281,7 @@ export function TradingPostView({
             tab === 'same_tier_gear' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'
           }`}
         >
-          ⚔️ 同階跨職業裝備交換 ({tradeOffers.filter((o) => o.offerKind === 'same_tier_gear').length})
+          ⚔️ 同等級裝備交換 ({tradeOffers.filter((o) => o.offerKind === 'same_tier_gear').length})
         </button>
       </div>
 
@@ -291,19 +289,23 @@ export function TradingPostView({
       <section className="clay-card p-5 space-y-4">
         <h3 className="font-display text-base font-extrabold text-slate-900 flex items-center gap-2">
           <Gift className="w-4 h-4 text-amber-500" />
-          {tab === 'consumable' ? '上架戰術道具（可指定交換或免費贈送給隊友）' : '上架跨職業裝備（僅限隊友用相同稀有度裝備互換）'}
+          {tab === 'consumable'
+            ? '免費贈送戰術道具給神隊友（僅限免費互助贈送）'
+            : '上架同等級裝備交換（僅限裝備類別，並須以相同稀有度裝備互換）'}
         </h3>
 
         {tab === 'consumable' ? (
-          <div className="grid sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">1. 選擇要提供的戰術道具</label>
+          <div className="flex flex-col sm:flex-row gap-3 items-end">
+            <div className="flex-1 w-full">
+              <label className="block text-xs font-bold text-slate-600 mb-1">
+                選擇要免費贈送給隊友的戰術道具（48 小時無人領取自動退回背包）
+              </label>
               <select
                 value={selectedOfferItem}
                 onChange={(e) => setSelectedOfferItem(e.target.value)}
                 className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 text-sm font-bold bg-white"
               >
-                <option value="">-- 請選擇背包道具 --</option>
+                <option value="">-- 請選擇背包中的戰術道具 --</option>
                 {TACTICAL_ITEMS.map((item) => {
                   const cnt = tacticalCounts[item.id] ?? 0;
                   return (
@@ -314,56 +316,14 @@ export function TradingPostView({
                 })}
               </select>
             </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">2. 選擇交換方式</label>
-              <select
-                value={requestMode}
-                onChange={(e) => setRequestMode(e.target.value as TradeRequestMode)}
-                className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 text-sm font-bold bg-white"
-              >
-                <option value="free_gift">🎁 免費贈送給神隊友</option>
-                <option value="specific">🔄 指定交換另一種戰術道具</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">
-                {requestMode === 'specific' ? '3. 想換到的戰術道具' : '3. 確認上架'}
-              </label>
-              {requestMode === 'specific' ? (
-                <select
-                  value={requestedItemId}
-                  onChange={(e) => setRequestedItemId(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 text-sm font-bold bg-white"
-                >
-                  {TACTICAL_ITEMS.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.emoji} {item.name}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <button
-                  type="button"
-                  disabled={busy || !selectedOfferItem || remainingTrades <= 0}
-                  onClick={() => void handleCreateOffer()}
-                  className="clay-btn w-full py-2.5 rounded-xl bg-amber-400 border-amber-600 disabled:bg-slate-200 disabled:border-slate-300 text-slate-900 text-sm font-extrabold"
-                >
-                  放上交換架
-                </button>
-              )}
-            </div>
-            {requestMode === 'specific' && (
-              <div className="sm:col-span-3 flex justify-end">
-                <button
-                  type="button"
-                  disabled={busy || !selectedOfferItem || remainingTrades <= 0}
-                  onClick={() => void handleCreateOffer()}
-                  className="clay-btn px-6 py-2.5 rounded-xl bg-amber-400 border-amber-600 disabled:bg-slate-200 disabled:border-slate-300 text-slate-900 text-sm font-extrabold"
-                >
-                  確認上架交換
-                </button>
-              </div>
-            )}
+            <button
+              type="button"
+              disabled={busy || !selectedOfferItem || remainingTrades <= 0}
+              onClick={() => void handleCreateOffer()}
+              className="clay-btn px-6 py-2.5 rounded-xl bg-amber-400 border-amber-600 disabled:bg-slate-200 disabled:border-slate-300 text-slate-900 text-sm font-extrabold shrink-0"
+            >
+              🎁 免費贈送上架
+            </button>
           </div>
         ) : (
           <div className="flex flex-col sm:flex-row gap-3 items-end">
