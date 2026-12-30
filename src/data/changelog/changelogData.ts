@@ -92,6 +92,25 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.24.0-beta.1',
+    date: '2026-12-30',
+    headline: '【Beta 測試版搶先上線】「夢想打工島：職人進化論」專屬 8 張精繪美術＋2 首 Lyria 3.5 原創配樂！',
+    items: [
+      {
+        category: '美術',
+        title: '新增「夢想打工島」4 大商圈戰鬥場景＋4 隻職場痛點怪物精繪（僅限 Beta 版）',
+        details:
+          '生成並登錄文青書店街（bg-mandarin）、會計金融區（bg-math）、市政觀光區（bg-social）、年度大案總部（bg-demon）與錯字合約客、暴走收銀機、迷路外送怪、終極大奧客 4 隻透明去背精繪，教師於 Beta 後台切換為「夢想打工島」即可體驗。',
+      },
+      {
+        category: '功能',
+        title: '新增「夢想打工島」2 首 Google Lyria 3.5 原創配樂（大廳 City-Pop＋戰鬥 Funk-Pop）',
+        details:
+          '生成並登錄 bgm-lobby.mp3 與 bgm-battle.mp3 於 public/assets/stories/job_life_island/audio/，透過 STORY_ASSET_OVERRIDES 無縫覆寫預設配樂。',
+      },
+    ],
+  },
+  {
     version: 'v1.23.1',
     date: '2026-12-30',
     headline: '新增「Lv.10 以下見習新手」專屬裝扮與職業裝穿戴限制，正式轉職後解鎖各職業裝扮！',

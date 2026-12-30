@@ -156,7 +156,11 @@ const ASSET_SET: Record<AssetCategory, Set<string>> = {
  * 並登記於此，未覆寫的項目會自動回退至預設資源，零破圖！）。
  */
 export const STORY_ASSET_OVERRIDES: Record<string, Partial<Record<AssetCategory, readonly string[]>>> = {
-  job_life_island: {},
+  job_life_island: {
+    backgrounds: ['bg-mandarin', 'bg-math', 'bg-social', 'bg-demon'],
+    monsters: ['mon-ink-golem', 'mon-geo-bot', 'mon-time-guard', 'mon-chaos-lord'],
+    audio: ['bgm-lobby', 'bgm-battle'],
+  },
   rhythm_planet: {},
   knowledge_monopoly: {},
   cyber_debugger: {},
