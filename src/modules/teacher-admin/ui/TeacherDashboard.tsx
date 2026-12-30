@@ -158,6 +158,7 @@ export function TeacherDashboard({
   const [siteUrlSavedMsg, setSiteUrlSavedMsg] = useState('');
   const [creating, setCreating] = useState(false);
   const [updatingPwds, setUpdatingPwds] = useState(false);
+  const [pendingDeleteUsernames, setPendingDeleteUsernames] = useState<string[]>([]);
   const [uniformPasswordDraft, setUniformPasswordDraft] = useState('');
   const [addStudentCount, setAddStudentCount] = useState<number>(5);
   const [createMessage, setCreateMessage] = useState('');
@@ -738,19 +739,47 @@ export function TeacherDashboard({
   }
 
   function removeRow(idx: number) {
+    const removed = draftStudents[idx];
+    const uname = removed?.username.trim();
+    if (uname) {
+      setPendingDeleteUsernames((prev) =>
+        prev.includes(uname) ? prev : [...prev, uname],
+      );
+    }
     setDraftStudents((prev) => prev.filter((_, i) => i !== idx));
   }
 
   async function handleSmartSyncStudentsToSheet() {
     const rowsWithUser = draftStudents.filter((s) => s.username.trim());
-    if (rowsWithUser.length === 0) {
+    const activeSet = new Set(rowsWithUser.map((r) => r.username.trim().toLowerCase()));
+    const toDelete = pendingDeleteUsernames.filter((u) => !activeSet.has(u.toLowerCase()));
+
+    if (rowsWithUser.length === 0 && toDelete.length === 0) {
       setCreateMessage('⚠️ 名單中沒有可同步的學生帳號。請先產生或新增學生名單！');
       return;
+    }
+    if (toDelete.length > 0) {
+      const okConfirm = window.confirm(
+        `您移除了 ${toDelete.length} 位學生（${toDelete.join('、')}），確定要一併從 Google 試算表刪除這些學生帳號與進度嗎？`,
+      );
+      if (!okConfirm) return;
     }
     setCreating(true);
     setUpdatingPwds(true);
     setCreateMessage('');
     try {
+      // 0. 先從試算表刪除教師在清單中按垃圾桶移除的學生
+      let deletedCount = 0;
+      if (toDelete.length > 0) {
+        const delRes = await repository.deleteStudents(toDelete, token);
+        if (!delRes.ok) {
+          setCreateMessage(`⚠️ 刪除學生失敗：${delRes.error ?? '請確認 GAS 核心已同步最新'}`);
+          return;
+        }
+        deletedCount = delRes.deletedCount;
+        setPendingDeleteUsernames([]);
+      }
+
       // 1. 有填寫密碼的列先嘗試建立尚未存在於試算表的新學生帳號
       const withPwd = rowsWithUser.filter((s) => s.password.trim());
       let createdCount = 0;
@@ -796,13 +825,15 @@ export function TeacherDashboard({
 
       if (repository.mode === 'google_sheets') {
         setCreateMessage(
-          `✅ 智慧同步完成（上傳雲端資料）！新建 ${createdCount} 位學生、更新 ${updatedCount} 位既有學生的姓名／座號／密碼！${
-            vaultSynced ? '（已同步加密存入教師密碼保險箱）' : ''
-          }`,
+          `✅ 智慧同步完成（上傳雲端資料）！新建 ${createdCount} 位、更新 ${updatedCount} 位${
+            deletedCount > 0 ? `、刪除 ${deletedCount} 位` : ''
+          }學生資料！${vaultSynced ? '（已同步加密存入教師密碼保險箱）' : ''}`,
         );
       } else {
         setCreateMessage(
-          `⚠️ 目前為【本機測試模式】：已暫存新建 ${createdCount} 位、更新 ${updatedCount} 位（尚未寫入 Google 試算表，請先在上方貼上 GAS 網址）。`,
+          `⚠️ 目前為【本機測試模式】：已暫存新建 ${createdCount} 位、更新 ${updatedCount} 位${
+            deletedCount > 0 ? `、刪除 ${deletedCount} 位` : ''
+          }（尚未寫入 Google 試算表，請先在上方貼上 GAS 網址）。`,
         );
       }
     } finally {

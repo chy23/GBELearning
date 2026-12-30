@@ -177,6 +177,10 @@ export interface IRepository {
     updates: Array<{ username: string; password?: string; displayName?: string; seatNo?: string }>,
     token: string,
   ): Promise<{ ok: boolean; updatedCount: number; error?: string }>;
+  deleteStudents(
+    usernames: string[],
+    token: string,
+  ): Promise<{ ok: boolean; deletedCount: number; error?: string }>;
   updateTeacherCredentials(newUsername: string, newPassword: string, token: string): Promise<{ ok: boolean; error?: string }>;
   importQuestions(
     subject: Subject,
