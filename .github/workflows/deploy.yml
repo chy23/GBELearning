@@ -51,7 +51,10 @@ jobs:
           VITE_GAS_API_URL: ${{ vars.VITE_BETA_GAS_API_URL }}
           VITE_APP_CHANNEL: beta
 
-      - name: Assemble Combined Pages Output
+      - name: Assemble Combined Pages Output (+ Multi-Class Subpaths)
+        env:
+          CLASS_SITES_JSON: ${{ vars.CLASS_SITES_JSON }}
+          BETA_CLASS_SITES_JSON: ${{ vars.BETA_CLASS_SITES_JSON }}
         run: |
           mkdir -p site-out
           cp -r prod/dist/. site-out/
@@ -59,6 +62,47 @@ jobs:
             mkdir -p site-out/beta
             cp -r beta/dist/. site-out/beta/
           fi
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            function copyDir(src, dst) {
+              fs.mkdirSync(dst, { recursive: true });
+              for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+                const s = path.join(src, entry.name);
+                const d = path.join(dst, entry.name);
+                if (entry.isDirectory()) copyDir(s, d);
+                else fs.copyFileSync(s, d);
+              }
+            }
+            function injectClassSites(rawJson, srcDist, outBase) {
+              if (!rawJson || !rawJson.trim() || !fs.existsSync(srcDist)) return;
+              let list = [];
+              try { list = JSON.parse(rawJson); } catch (e) { console.warn("Invalid class JSON:", e.message); return; }
+              if (!Array.isArray(list)) return;
+              for (const item of list) {
+                const slug = String(item.slug || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+                if (!slug || slug === "beta" || slug === "assets") continue;
+                const targetDir = path.join(outBase, slug);
+                copyDir(srcDist, targetDir);
+                const payload = JSON.stringify({
+                  slug,
+                  name: String(item.name || slug),
+                  gasUrl: String(item.gasUrl || "").trim(),
+                }).replace(/</g, "\\u003c");
+                const tag = `<script>window.__GBE_CLASS_CONFIG__=${payload};</script></head>`;
+                for (const htmlFile of ["index.html", "teacher.html"]) {
+                  const fp = path.join(targetDir, htmlFile);
+                  if (fs.existsSync(fp)) {
+                    const html = fs.readFileSync(fp, "utf8").replace("</head>", tag);
+                    fs.writeFileSync(fp, html, "utf8");
+                  }
+                }
+                console.log("Built class site:", targetDir, "->", item.name || slug);
+              }
+            }
+            injectClassSites(process.env.CLASS_SITES_JSON, "prod/dist", "site-out");
+            injectClassSites(process.env.BETA_CLASS_SITES_JSON, "beta/dist", "site-out/beta");
+          '
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

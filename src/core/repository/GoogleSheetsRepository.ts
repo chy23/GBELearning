@@ -30,7 +30,9 @@ import {
   getOrCreateDeviceId,
 } from '@modules/auth-account/logic/clientIdentity';
 
-const CHANNEL_SUFFIX = import.meta.env.VITE_APP_CHANNEL === 'beta' ? '_beta' : '';
+import { getChannelStorageSuffix } from '../channelStorage';
+
+const CHANNEL_SUFFIX = getChannelStorageSuffix();
 const PENDING_PROGRESS_KEY = `gbe_pending_progress_v1${CHANNEL_SUFFIX}`;
 const PENDING_LOGS_KEY = `gbe_pending_logs_v1${CHANNEL_SUFFIX}`;
 

@@ -57,7 +57,9 @@ export type ModuleToggleMap = Record<ModuleId, boolean>;
 /** 核心模組（不可關閉，避免學生無法登入或同步存檔） */
 export const CORE_REQUIRED_MODULES: ModuleId[] = ['auth-account'];
 
-const CHANNEL_SUFFIX = import.meta.env.VITE_APP_CHANNEL === 'beta' ? '_beta' : '';
+import { getChannelStorageSuffix } from '@core/channelStorage';
+
+const CHANNEL_SUFFIX = getChannelStorageSuffix();
 export const LOCAL_MODULE_TOGGLES_KEY = `gbe_module_toggles_v1${CHANNEL_SUFFIX}`;
 
 export const DEFAULT_MODULE_TOGGLES: ModuleToggleMap = {

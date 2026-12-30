@@ -177,6 +177,10 @@ export function AuthGate({ portal }: AuthGateProps) {
   }
 
   const isBeta = import.meta.env.VITE_APP_CHANNEL === 'beta';
+  const classLabel =
+    typeof window !== 'undefined'
+      ? (window.__GBE_CLASS_CONFIG__?.name || window.__GBE_CLASS_CONFIG__?.slug || '').trim()
+      : '';
 
   return (
     <div
@@ -211,6 +215,11 @@ export function AuthGate({ portal }: AuthGateProps) {
               <div>
                 <div className="flex items-center gap-1.5">
                   <h1 className="font-display text-xl font-extrabold text-slate-900 tracking-tight">GBELearning</h1>
+                  {classLabel && (
+                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-600 text-white tracking-wider">
+                      🏫 {classLabel}
+                    </span>
+                  )}
                   {isBeta && (
                     <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-orange-500 text-white tracking-wider">
                       BETA

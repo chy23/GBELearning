@@ -45,7 +45,9 @@ export interface StoryConfigState {
 
 export const STORY_CONFIG_KEY = 'story_theme_config_json';
 export const STORY_PROFILE_KEY = 'active_story_profile_id';
-const CHANNEL_SUFFIX = import.meta.env.VITE_APP_CHANNEL === 'beta' ? '_beta' : '';
+import { getChannelStorageSuffix } from '@core/channelStorage';
+
+const CHANNEL_SUFFIX = getChannelStorageSuffix();
 const LOCAL_STORY_CONFIG_KEY = `gbe_story_config_v1${CHANNEL_SUFFIX}`;
 
 /**
