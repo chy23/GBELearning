@@ -27,6 +27,8 @@ import {
   setActivePet,
 } from '../logic/petEngine';
 import { PetPreview } from './PetPreview';
+import { PetPlaygroundTab } from './PetPlaygroundTab';
+import type { PetVideoSceneId } from './PetPlaygroundTab';
 import {
   ArrowLeft,
   Award,
@@ -44,7 +46,8 @@ interface PetStudioViewProps {
 }
 
 export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
-  const [tab, setTab] = useState<'my_pets' | 'adopt' | 'cosmetics'>('my_pets');
+  const [tab, setTab] = useState<'my_pets' | 'play' | 'adopt' | 'cosmetics'>('my_pets');
+  const [initialVideoScene, setInitialVideoScene] = useState<PetVideoSceneId | null>(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -190,9 +193,10 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
       )}
 
       {/* 頁籤 */}
-      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 bg-white/80 border-2 border-blue-100 p-1.5 rounded-2xl">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 bg-white/80 border-2 border-blue-100 p-1.5 rounded-2xl">
         {[
           { id: 'my_pets' as const, label: `我的寵物 (${pets.length})` },
+          { id: 'play' as const, label: '🎮 互動遊戲＆影片' },
           { id: 'adopt' as const, label: '寵物領養中心' },
           { id: 'cosmetics' as const, label: '服裝與配件' },
         ].map((t) => (
@@ -201,6 +205,7 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
             type="button"
             onClick={() => {
               soundVfx.playClick();
+              if (t.id !== 'play') setInitialVideoScene(null);
               setTab(t.id);
             }}
             className={`min-h-[44px] py-2 px-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer ${
@@ -257,6 +262,7 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
                           speciesId={activePet.speciesId}
                           outfitId={activePet.outfitId}
                           accessoryId={activePet.accessoryId}
+                          evolutionStage={stage.stage}
                           className="w-28 h-28"
                           animate
                         />
@@ -311,6 +317,36 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
                           <span className="px-2 py-0.5 rounded-lg bg-sky-50 text-sky-700">防 +{bonus.def}</span>
                           <span className="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700">幸 +{bonus.luck}</span>
                           <span className="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800">血 +{bonus.hp}</span>
+                        </div>
+
+                        {/* 三階段進化路線圖 */}
+                        <div className="mt-2 rounded-2xl bg-indigo-50/70 border border-indigo-200 p-2.5 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold text-indigo-900">
+                              ✨ 進化路線：{activePet.level < 5 ? `再升 ${5 - activePet.level} 級自動進化【成長體】` : activePet.level < 10 ? `再升 ${10 - activePet.level} 級自動進化【覺醒體】` : '已達最終【覺醒體】！'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setInitialVideoScene('evolve');
+                                setTab('play');
+                              }}
+                              className="text-[10px] font-extrabold px-2 py-0.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer shrink-0"
+                            >
+                              🎬 進化短片
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-3 gap-1 text-center text-[10px] font-extrabold">
+                            <div className={`rounded-lg py-1 px-1 ${activePet.level >= 1 ? 'bg-white text-indigo-800 border border-indigo-300' : 'bg-slate-100 text-slate-400'}`}>
+                              🥚 幼體 Lv.1
+                            </div>
+                            <div className={`rounded-lg py-1 px-1 ${activePet.level >= 5 ? 'bg-indigo-600 text-white' : 'bg-white/60 text-slate-400 border border-dashed border-slate-300'}`}>
+                              🌟 成長體 Lv.5
+                            </div>
+                            <div className={`rounded-lg py-1 px-1 ${activePet.level >= 10 ? 'bg-amber-400 text-slate-900' : 'bg-white/60 text-slate-400 border border-dashed border-slate-300'}`}>
+                              👑 覺醒體 Lv.10
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -431,6 +467,24 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
             </>
           )}
         </div>
+      )}
+
+      {tab === 'play' && (
+        activePet ? (
+          <PetPlaygroundTab
+            progress={progress}
+            activePet={activePet}
+            initialScene={initialVideoScene}
+            onNotice={setNotice}
+          />
+        ) : (
+          <div className="clay-card p-10 text-center space-y-3">
+            <PawPrint className="w-10 h-10 text-pink-400 mx-auto" />
+            <p className="font-display text-base font-extrabold text-slate-800">
+              請先至「寵物領養中心」領養一隻寵物，就能陪牠玩互動遊戲＆看短片喔！
+            </p>
+          </div>
+        )
       )}
 
       {tab === 'adopt' && (

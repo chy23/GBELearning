@@ -174,6 +174,72 @@ export function feedPet(
   };
 }
 
+export const DAILY_PET_PLAY_REWARD_LIMIT = 3;
+
+export function getTodayPetPlayCount(progress: PlayerProgress, now = new Date()): number {
+  const key = `pet_play_${now.toISOString().slice(0, 10)}`;
+  return progress.dailyBattleCounts?.[key] ?? 0;
+}
+
+/** 寵物互動小遊戲通關獎勵親密度（每日最多領取 3 次獎勵，超過仍可免費遊玩） */
+export function rewardPetPlayAffection(
+  progress: PlayerProgress,
+  petId: string,
+  affectionGain = 25,
+  now = new Date(),
+): {
+  ok: boolean;
+  rewarded: boolean;
+  leveledUp: boolean;
+  nextLevel: number;
+  remainingToday: number;
+  nextProgress: PlayerProgress;
+} {
+  const key = `pet_play_${now.toISOString().slice(0, 10)}`;
+  const used = progress.dailyBattleCounts?.[key] ?? 0;
+  const target = (progress.pets ?? []).find((p) => p.petId === petId) ?? getActivePet(progress);
+  if (!target) {
+    return { ok: false, rewarded: false, leveledUp: false, nextLevel: 1, remainingToday: 0, nextProgress: progress };
+  }
+  if (used >= DAILY_PET_PLAY_REWARD_LIMIT) {
+    return {
+      ok: true,
+      rewarded: false,
+      leveledUp: false,
+      nextLevel: target.level,
+      remainingToday: 0,
+      nextProgress: progress,
+    };
+  }
+
+  let level = Math.max(1, target.level || 1);
+  let affection = (target.affection || 0) + affectionGain;
+  let leveledUp = false;
+  while (affection >= getPetLevelThreshold(level) && level < 30) {
+    affection -= getPetLevelThreshold(level);
+    level += 1;
+    leveledUp = true;
+  }
+
+  const nextUsed = used + 1;
+  return {
+    ok: true,
+    rewarded: true,
+    leveledUp,
+    nextLevel: level,
+    remainingToday: Math.max(0, DAILY_PET_PLAY_REWARD_LIMIT - nextUsed),
+    nextProgress: {
+      ...progress,
+      pets: (progress.pets ?? []).map((p) => (p.petId === target.petId ? { ...p, level, affection } : p)),
+      dailyBattleCounts: {
+        ...(progress.dailyBattleCounts ?? {}),
+        [key]: nextUsed,
+      },
+      updatedAt: now.toISOString(),
+    },
+  };
+}
+
 export function buyOrEquipPetCosmetic(
   progress: PlayerProgress,
   petId: string,

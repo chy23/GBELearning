@@ -71,12 +71,22 @@ export function EquipmentView({
   const [attackSeq, setAttackSeq] = useState(0);
   const [isAttacking, setIsAttacking] = useState(false);
   const attackTimerRef = useRef<number | null>(null);
+  const noticeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (attackTimerRef.current) window.clearTimeout(attackTimerRef.current);
+      if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
     };
   }, []);
+
+  function showToast(msg: string) {
+    setNotice(msg);
+    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+    if (msg) {
+      noticeTimerRef.current = window.setTimeout(() => setNotice(''), 2800);
+    }
+  }
 
   function triggerShowcaseAttack() {
     if (heroClass === 'mage') soundVfx.playLoot();
@@ -113,13 +123,13 @@ export function EquipmentView({
   async function handleSwitchClass(nextClass: HeroClass) {
     if (novice) {
       soundVfx.playWrong();
-      setNotice(`🌱 你目前還是「見習新手」（Lv.${progress.level} / 10）！需達 Lv.10 並至「技能」頁正式轉職選擇職業後，才可穿戴各職業裝扮與武器。`);
+      showToast(`🌱 你目前還是「見習新手」（Lv.${progress.level} / 10）！需達 Lv.10 並至「技能」頁正式轉職選擇職業後，才可穿戴各職業裝扮與武器。`);
       return;
     }
     if (nextClass === heroClass) return;
     if (progress.classLocked) {
       soundVfx.playWrong();
-      setNotice('🔒 你已完成 Lv.10 正式轉職，轉職後無法再變換職業！');
+      showToast('🔒 你已完成 Lv.10 正式轉職，轉職後無法再變換職業！');
       return;
     }
     setBusy(true);
@@ -130,7 +140,7 @@ export function EquipmentView({
         (prev) => switchHeroClass(prev, nextClass),
         `class_switch_${nextClass}`,
       );
-      setNotice(`已切換冒險職業為【${HERO_CLASSES[nextClass].name}】，並自動換上對應武器！`);
+      showToast(`已切換冒險職業為【${HERO_CLASSES[nextClass].name}】，並自動換上對應武器！`);
     } finally {
       setBusy(false);
     }
@@ -143,12 +153,12 @@ export function EquipmentView({
       const res = equipGearItem(progress, item.id);
       if (!res.ok || !res.nextProgress) {
         soundVfx.playWrong();
-        setNotice(res.error ?? '穿戴失敗');
+        showToast(res.error ?? '穿戴失敗');
         return;
       }
       soundVfx.playEquip();
       await appStore.updateProgress(() => res.nextProgress!, `equip_${item.id}`);
-      setNotice(`已穿戴【${item.name}】，戰鬥力即時同步至雲端！`);
+      showToast(`已穿戴【${item.name}】，戰鬥力即時同步至雲端！`);
     } finally {
       setBusy(false);
     }
@@ -161,12 +171,12 @@ export function EquipmentView({
       const res = enhanceGearItem(progress, item.id);
       if (!res.ok || !res.nextProgress) {
         soundVfx.playWrong();
-        setNotice(res.error ?? '強化失敗');
+        showToast(res.error ?? '強化失敗');
         return;
       }
       soundVfx.playLoot();
       await appStore.updateProgress(() => res.nextProgress!, `enhance_${item.id}_lv${res.nextLevel}`);
-      setNotice(`🔨 強化成功！【${item.name}】已升至 +${res.nextLevel}（100% 不爆裝，屬性永久提升）！`);
+      showToast(`🔨 強化成功！【${item.name}】已升至 +${res.nextLevel}（100% 不爆裝，屬性永久提升）！`);
     } finally {
       setBusy(false);
     }
@@ -178,7 +188,7 @@ export function EquipmentView({
       (prev) => setTransmogSkin(prev, slot, skinId),
       `transmog_${slot}_${skinId ?? 'default'}`,
     );
-    setNotice(skinId ? '🎭 外觀幻化已套用！維持最強數值並顯示你最愛的外觀！' : '🎭 已恢復顯示原裝備外觀！');
+    showToast(skinId ? '🎭 外觀幻化已套用！維持最強數值並顯示你最愛的外觀！' : '🎭 已恢復顯示原裝備外觀！');
   }
 
   return (
@@ -234,8 +244,14 @@ export function EquipmentView({
       </div>
 
       {notice && (
-        <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-200 px-4 py-2.5 text-sm font-bold text-emerald-800">
-          {notice}
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,36rem)]"
+        >
+          <div className="rounded-2xl bg-emerald-600/95 backdrop-blur-xs border-2 border-emerald-300 px-4 py-2.5 text-sm font-extrabold text-white shadow-xl text-center">
+            {notice}
+          </div>
         </div>
       )}
 
