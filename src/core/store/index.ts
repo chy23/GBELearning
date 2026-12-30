@@ -2,7 +2,9 @@ import { eventBus } from '../event-bus';
 import { repository } from '../repository';
 import type { PlayerProgress, SyncStatus, UserProfile } from '../types';
 
-const CHANNEL_SUFFIX = import.meta.env.VITE_APP_CHANNEL === 'beta' ? '_beta' : '';
+import { getChannelStorageSuffix } from '../channelStorage';
+
+const CHANNEL_SUFFIX = getChannelStorageSuffix();
 export const TEACHER_PREVIEW_STORAGE_KEY = `gbe_teacher_preview_v1${CHANNEL_SUFFIX}`;
 
 export interface SessionState {

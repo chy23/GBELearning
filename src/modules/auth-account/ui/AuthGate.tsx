@@ -176,37 +176,67 @@ export function AuthGate({ portal }: AuthGateProps) {
     );
   }
 
+  const isBeta = import.meta.env.VITE_APP_CHANNEL === 'beta';
+  const classLabel =
+    typeof window !== 'undefined'
+      ? (window.__GBE_CLASS_CONFIG__?.name || window.__GBE_CLASS_CONFIG__?.slug || '').trim()
+      : '';
+
   return (
     <div
-      className={`min-h-screen flex items-center justify-center p-4 ${
+      className={`min-h-screen flex flex-col ${
         isTeacherPortal ? 'bg-[#F0FDFA]' : 'student-bg'
       }`}
     >
-      <div
-        className={`w-full max-w-md p-8 ${
-          isTeacherPortal
-            ? 'bg-white rounded-2xl border border-teal-200 shadow-xs'
-            : 'clay-card'
-        }`}
-      >
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-2.5">
-            <div
-              className={`w-11 h-11 rounded-2xl text-white flex items-center justify-center ${
-                isTeacherPortal
-                  ? 'bg-teal-600'
-                  : 'bg-gradient-to-br from-blue-600 to-indigo-600 border-b-4 border-blue-800 shadow-sm'
-              }`}
-            >
-              {isTeacherPortal ? <GraduationCap className="w-6 h-6" /> : <Sparkles className="w-6 h-6" />}
+      {isBeta && (
+        <div className="bg-gradient-to-r from-amber-500 to-orange-500 text-white text-center px-3 py-1.5 text-xs font-extrabold tracking-wide shadow-xs">
+          🧪 BETA 測試版（{isTeacherPortal ? '教師後台入口' : '學生冒險入口'}・資料與正式版完全隔離）
+        </div>
+      )}
+      <div className="flex-1 flex items-center justify-center p-4">
+        <div
+          className={`w-full max-w-md p-8 ${
+            isTeacherPortal
+              ? 'bg-white rounded-2xl border border-teal-200 shadow-xs'
+              : 'clay-card'
+          }`}
+        >
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center gap-2.5">
+              <div
+                className={`w-11 h-11 rounded-2xl text-white flex items-center justify-center ${
+                  isTeacherPortal
+                    ? 'bg-teal-600'
+                    : 'bg-gradient-to-br from-blue-600 to-indigo-600 border-b-4 border-blue-800 shadow-sm'
+                }`}
+              >
+                {isTeacherPortal ? <GraduationCap className="w-6 h-6" /> : <Sparkles className="w-6 h-6" />}
+              </div>
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <h1 className="font-display text-xl font-extrabold text-slate-900 tracking-tight">GBELearning</h1>
+                  {classLabel && (
+                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-600 text-white tracking-wider">
+                      🏫 {classLabel}
+                    </span>
+                  )}
+                  {isBeta && (
+                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-orange-500 text-white tracking-wider">
+                      BETA
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500">
+                  {isTeacherPortal
+                    ? isBeta
+                      ? 'Beta 測試版・教師專屬管理後台'
+                      : '教師專屬管理後台'
+                    : isBeta
+                      ? 'Beta 測試版・遊戲式學習冒險島'
+                      : '遊戲式學習冒險島'}
+                </p>
+              </div>
             </div>
-            <div>
-              <h1 className="font-display text-xl font-extrabold text-slate-900 tracking-tight">GBELearning</h1>
-              <p className="text-xs text-slate-500">
-                {isTeacherPortal ? '教師專屬管理後台' : '遊戲式學習冒險島'}
-              </p>
-            </div>
-          </div>
 
           <span
             className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full ${
@@ -356,6 +386,7 @@ export function AuthGate({ portal }: AuthGateProps) {
             )}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

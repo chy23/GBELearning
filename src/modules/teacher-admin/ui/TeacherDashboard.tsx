@@ -1076,9 +1076,9 @@ export function TeacherDashboard({
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="flex-1 min-w-64">
               <label className="block text-xs font-bold text-slate-600 mb-1">
-                遊戲網站公開網址（自動套用於小通知單 QR Code、前往學生網站與模擬學生畫面）
+                小通知單 QR Code 網址（預設自動偵測目前網頁路徑；僅供印製通知單與開啟學生端，不會自動新增新網址）
               </label>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <input
                   type="url"
                   value={siteUrl}
@@ -1087,8 +1087,20 @@ export function TeacherDashboard({
                     setSiteUrlSavedMsg('');
                   }}
                   placeholder="https://twedu-ai.com/GBELearning/"
-                  className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-mono"
+                  className="flex-1 min-w-56 px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-mono"
                 />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const detected = new URL('./', window.location.href).toString();
+                    setSiteUrl(detected);
+                    setSiteUrlSavedMsg('');
+                  }}
+                  className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
+                  title="自動填入目前網站的正確學生端網址"
+                >
+                  自動偵測
+                </button>
                 <button
                   type="button"
                   disabled={savingSiteUrl}

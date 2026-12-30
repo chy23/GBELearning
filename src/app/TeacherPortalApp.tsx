@@ -21,6 +21,10 @@ export function TeacherPortalApp() {
   }
 
   const isBeta = import.meta.env.VITE_APP_CHANNEL === 'beta';
+  const classLabel =
+    typeof window !== 'undefined'
+      ? (window.__GBE_CLASS_CONFIG__?.name || window.__GBE_CLASS_CONFIG__?.slug || '').trim()
+      : '';
   const latestRelease = CHANGELOG_ENTRIES[0];
 
   return (
@@ -44,6 +48,11 @@ export function TeacherPortalApp() {
                 <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-teal-100 text-teal-800">
                   {CURRENT_APP_VERSION}
                 </span>
+                {classLabel && (
+                  <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-600 text-white">
+                    🏫 {classLabel}
+                  </span>
+                )}
                 {isBeta && (
                   <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-orange-500 text-white">
                     BETA
