@@ -92,6 +92,25 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.24.0-beta.3',
+    date: '2026-12-30',
+    headline: '【Beta 測試版】新增「夢想打工島」4 款職場主角精繪立繪，並優化雲端同步按鈕下載／上傳標示！',
+    items: [
+      {
+        category: '美術',
+        title: '新增「夢想打工島」實習生新手與三大職場職人專屬精繪立繪（僅限 Beta 版）',
+        details:
+          '生成並去背登錄實習生新手（hero_novice_base）、會計精算師（hero_mage_base）、外送閃電俠（hero_archer_base）、市集談判王（hero_rogue_base）4 張 384×384 透明立繪（剩餘 1 張店長立繪待免費額度重置後補齊）。',
+      },
+      {
+        category: '優化',
+        title: '教師後台名單同步與密碼同步按鈕加上「下載雲端資料／上傳雲端資料」明確標示',
+        details:
+          '將按鈕文案更新為「從試算表同步名單（下載雲端資料）」與「同步更新密碼至試算表（上傳雲端資料）」並同步推送至正式版與 Beta 版，避免操作方向混淆。',
+      },
+    ],
+  },
+  {
     version: 'v1.24.0-beta.2',
     date: '2026-12-30',
     headline: '【Beta 測試版】補齊「夢想打工島」團戰觀光大樓舞台、連鎖危機大魔王與 4 件職場戰術道具精繪！',
