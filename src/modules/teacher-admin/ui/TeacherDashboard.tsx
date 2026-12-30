@@ -742,50 +742,67 @@ export function TeacherDashboard({
   }
 
   async function handleSmartSyncStudentsToSheet() {
-    const valid = draftStudents.filter((s) => s.username.trim() && s.password.trim());
-    if (valid.length === 0) {
-      setCreateMessage(
-        '⚠️ 名單中沒有填寫密碼的學生（密碼欄留空代表維持原密碼）。請先輸入密碼，或按「一鍵產生 1～25 號帳密」／「全部隨機產生 6 位小寫英數密碼」後再同步！',
-      );
+    const rowsWithUser = draftStudents.filter((s) => s.username.trim());
+    if (rowsWithUser.length === 0) {
+      setCreateMessage('⚠️ 名單中沒有可同步的學生帳號。請先產生或新增學生名單！');
       return;
     }
     setCreating(true);
     setUpdatingPwds(true);
     setCreateMessage('');
     try {
-      // 1. 先嘗試建立所有尚未存在於試算表的學生帳號
-      const createRes = await repository.batchCreateStudents(valid, token);
-      if (!createRes.ok) {
-        setCreateMessage(`⚠️ 同步失敗：${createRes.error ?? '請確認 GAS 連線設定'}`);
-        return;
-      }
-
-      // 2. 針對「已存在於試算表」且本次有填寫密碼的學生，自動更新其登入密碼
-      const skippedSet = new Set(createRes.skippedUsernames ?? []);
-      const existingToUpdate = valid.filter((r) => skippedSet.has(r.username.trim()));
-      let updatedCount = 0;
-      if (existingToUpdate.length > 0) {
-        const pwdRes = await repository.updateStudentPasswords(
-          existingToUpdate.map((r) => ({ username: r.username, password: r.password })),
-          token,
-        );
-        if (pwdRes.ok) {
-          updatedCount = pwdRes.updatedCount;
+      // 1. 有填寫密碼的列先嘗試建立尚未存在於試算表的新學生帳號
+      const withPwd = rowsWithUser.filter((s) => s.password.trim());
+      let createdCount = 0;
+      const createdSet = new Set<string>();
+      if (withPwd.length > 0) {
+        const createRes = await repository.batchCreateStudents(withPwd, token);
+        if (!createRes.ok) {
+          setCreateMessage(`⚠️ 同步失敗：${createRes.error ?? '請確認 GAS 連線設定'}`);
+          return;
+        }
+        createdCount = createRes.createdCount;
+        const skippedSet = new Set((createRes.skippedUsernames ?? []).map((u) => u.trim().toLowerCase()));
+        for (const r of withPwd) {
+          const uname = r.username.trim().toLowerCase();
+          if (!skippedSet.has(uname)) createdSet.add(uname);
         }
       }
 
+      // 2. 針對所有「已存在於試算表」的學生，同步更新姓名暱稱、座號與有填寫的新密碼（密碼留空者維持原密碼）
+      const existingToUpdate = rowsWithUser.filter(
+        (r) => !createdSet.has(r.username.trim().toLowerCase()),
+      );
+      let updatedCount = 0;
+      if (existingToUpdate.length > 0) {
+        const updRes = await repository.updateStudentPasswords(
+          existingToUpdate.map((r) => ({
+            username: r.username.trim(),
+            password: r.password.trim() || undefined,
+            displayName: r.displayName.trim() || undefined,
+            seatNo: r.seatNo.trim() || undefined,
+          })),
+          token,
+        );
+        if (!updRes.ok) {
+          setCreateMessage(`⚠️ 更新既有學生姓名／密碼失敗：${updRes.error ?? '請確認 GAS 核心已同步最新'}`);
+          return;
+        }
+        updatedCount = updRes.updatedCount;
+      }
+
       void loadSummary();
-      const vaultSynced = unlockedVaultKey ? await syncVaultWithRows(valid) : false;
+      const vaultSynced = unlockedVaultKey && withPwd.length > 0 ? await syncVaultWithRows(withPwd) : false;
 
       if (repository.mode === 'google_sheets') {
         setCreateMessage(
-          `✅ 智慧同步完成（上傳雲端資料）！新建 ${createRes.createdCount} 位學生帳號、更新 ${updatedCount} 位既有學生密碼！${
+          `✅ 智慧同步完成（上傳雲端資料）！新建 ${createdCount} 位學生、更新 ${updatedCount} 位既有學生的姓名／座號／密碼！${
             vaultSynced ? '（已同步加密存入教師密碼保險箱）' : ''
-          }（別忘了按「匯出個人小通知單」印發帳密）`,
+          }`,
         );
       } else {
         setCreateMessage(
-          `⚠️ 目前為【本機測試模式】：已暫存新建 ${createRes.createdCount} 位、更新 ${updatedCount} 位（尚未寫入 Google 試算表，請先在上方貼上 GAS 網址）。`,
+          `⚠️ 目前為【本機測試模式】：已暫存新建 ${createdCount} 位、更新 ${updatedCount} 位（尚未寫入 Google 試算表，請先在上方貼上 GAS 網址）。`,
         );
       }
     } finally {
