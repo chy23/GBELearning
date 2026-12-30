@@ -7,7 +7,7 @@ import {
   repository,
   saveLocalPublicSiteUrl,
 } from '@core/repository';
-import type { ClassSummaryRow, ClassWrongStatRow, StudentCreateInput } from '@core/repository';
+import type { ActiveSessionRow, ClassSummaryRow, ClassWrongStatRow, StudentCreateInput } from '@core/repository';
 import { TEACHER_PREVIEW_STORAGE_KEY } from '@core/store';
 import { MathRichText } from '@core/zhuyin/MathRichText';
 import type { Question, Subject } from '@core/types';
@@ -142,6 +142,8 @@ export function TeacherDashboard({
   const [storySaveMsg, setStorySaveMsg] = useState('');
   const [scopeConfig, setScopeConfig] = useState<QuestionScopeConfig>(() => loadLocalQuestionScope());
   const [summaryRows, setSummaryRows] = useState<ClassSummaryRow[]>([]);
+  const [activeSessions, setActiveSessions] = useState<ActiveSessionRow[]>([]);
+  const [kickingUserId, setKickingUserId] = useState<string | null>(null);
   const [wrongStats, setWrongStats] = useState<ClassWrongStatRow[]>([]);
   const [wrongSubjectFilter, setWrongSubjectFilter] = useState<'all' | Subject>('all');
   const [loadingSummary, setLoadingSummary] = useState(false);
@@ -488,17 +490,35 @@ export function TeacherDashboard({
   async function loadSummary() {
     setLoadingSummary(true);
     try {
-      const [rows, wrongRows] = await Promise.all([
+      const [rows, wrongRows, sessRes] = await Promise.all([
         repository.fetchClassSummary(token),
         repository.fetchClassWrongStats(token),
+        repository.fetchActiveSessions(token),
       ]);
       setSummaryRows(rows);
       setWrongStats(wrongRows);
+      if (sessRes.ok) setActiveSessions(sessRes.sessions ?? []);
       if (cloudQuestions.mandarin.length === 0 && cloudQuestions.math.length === 0 && cloudQuestions.social.length === 0) {
         void refreshCloudQuestionCounts();
       }
     } finally {
       setLoadingSummary(false);
+    }
+  }
+
+  async function handleKickStudent(targetUserId: string, displayName: string) {
+    setKickingUserId(targetUserId);
+    try {
+      const res = await repository.kickStudentSession(targetUserId, token);
+      if (res.ok) {
+        setOverviewMessage(`✅ 已強制登出／解鎖【${displayName}】的工作階段，該生現在可於新裝置重新登入。`);
+        const sessRes = await repository.fetchActiveSessions(token);
+        if (sessRes.ok) setActiveSessions(sessRes.sessions ?? []);
+      } else {
+        setOverviewMessage(`⚠️ 強制登出失敗：${res.error ?? '請稍後再試'}`);
+      }
+    } finally {
+      setKickingUserId(null);
     }
   }
 
@@ -1216,6 +1236,80 @@ export function TeacherDashboard({
 
       {tab === 'overview' && (
         <>
+        {/* 線上裝置防重複登入與異地 IP 異常監控卡片 */}
+        <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-extrabold text-slate-800 flex items-center gap-2">
+                🛡️ 線上裝置＆異地 IP 防代打監控（單一登入鎖定）
+                <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                  目前在線：{activeSessions.filter((s) => s.isOnline).length} / 30 人
+                </span>
+                {activeSessions.some((s) => s.alertNote) && (
+                  <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700">
+                    🚨 異常警示：{activeSessions.filter((s) => s.alertNote).length} 筆
+                  </span>
+                )}
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                同帳號 15 分鐘內禁止於第二台裝置重複登入；若偵測到不同 IP 登入或重複登入攔截會顯示警示。若學生誤關視窗卡住，可點右側「強制登出／解鎖」。
+              </p>
+            </div>
+          </div>
+
+          {activeSessions.length === 0 ? (
+            <p className="text-xs text-slate-400 py-2">尚無學生登入紀錄（學生登入後會即時顯示 IP、裝置與異常狀態）。</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-slate-50 text-slate-600">
+                    <th className="text-left p-2">學生</th>
+                    <th className="text-left p-2">狀態</th>
+                    <th className="text-left p-2">目前 IP</th>
+                    <th className="text-left p-2">裝置指紋</th>
+                    <th className="text-left p-2">IP／重複登入警示</th>
+                    <th className="text-right p-2">操作</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {activeSessions.map((s) => (
+                    <tr key={s.userId} className={s.alertNote ? 'bg-rose-50/50' : ''}>
+                      <td className="p-2 font-extrabold text-slate-800">{s.displayName}</td>
+                      <td className="p-2">
+                        {s.isOnline ? (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+                            ● 在線中
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-semibold">
+                            已離線
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-2 font-mono text-slate-700">{s.ipAddress}</td>
+                      <td className="p-2 font-mono text-slate-500">{s.deviceId.slice(0, 8)}</td>
+                      <td className="p-2 font-bold text-rose-700">{s.alertNote || '正常'}</td>
+                      <td className="p-2 text-right">
+                        {s.isOnline && (
+                          <button
+                            type="button"
+                            disabled={kickingUserId === s.userId}
+                            onClick={() => void handleKickStudent(s.userId, s.displayName)}
+                            className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold cursor-pointer"
+                          >
+                            {kickingUserId === s.userId ? '解鎖中…' : '強制登出／解鎖'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
         <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>

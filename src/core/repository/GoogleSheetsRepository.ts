@@ -9,6 +9,7 @@ import type {
   TradeRequestMode,
 } from '@modules/coop-squad/logic/squadEngine';
 import type {
+  ActiveSessionRow,
   AuthCredentials,
   AuthResult,
   BatchCreateResult,
@@ -20,6 +21,11 @@ import type {
   StudentCreateInput,
   StudentSnapshotResult,
 } from './types';
+
+import {
+  fetchClientIpBestEffort,
+  getOrCreateDeviceId,
+} from '@modules/auth-account/logic/clientIdentity';
 
 const PENDING_PROGRESS_KEY = 'gbe_pending_progress_v1';
 const PENDING_LOGS_KEY = 'gbe_pending_logs_v1';
@@ -41,24 +47,46 @@ export class GoogleSheetsRepository implements IRepository {
     this.apiUrl = apiUrl;
   }
 
-  private async post<T>(action: string, payload: Record<string, unknown>): Promise<T> {
-    const response = await fetch(this.apiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action, ...payload }),
-    });
-    if (!response.ok) {
-      throw new Error(`GAS API HTTP ${response.status}`);
+  private async post<T>(action: string, payload: Record<string, unknown>, maxRetries = 2): Promise<T> {
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        const response = await fetch(this.apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action, ...payload }),
+        });
+        if (!response.ok) {
+          if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
+            await new Promise((r) => setTimeout(r, 350 * (attempt + 1) + Math.random() * 400));
+            continue;
+          }
+          throw new Error(`GAS API HTTP ${response.status}`);
+        }
+        return (await response.json()) as T;
+      } catch (err) {
+        lastError = err;
+        if (attempt < maxRetries) {
+          await new Promise((r) => setTimeout(r, 350 * (attempt + 1) + Math.random() * 400));
+          continue;
+        }
+      }
     }
-    return (await response.json()) as T;
+    throw lastError instanceof Error ? lastError : new Error('GAS API 連線逾時，請稍後再試');
   }
 
   async login(credentials: AuthCredentials): Promise<AuthResult> {
     eventBus.emit('sync:status_changed', { status: 'syncing', message: '正在載入雲端存檔…' });
     try {
+      const [clientIp, deviceId] = await Promise.all([
+        fetchClientIpBestEffort(),
+        Promise.resolve(getOrCreateDeviceId()),
+      ]);
       const res = await this.post<AuthResult>('login', {
         username: credentials.username.trim(),
         password: credentials.password,
+        clientIp,
+        deviceId,
       });
       if (res.ok && res.progress && res.user) {
         res.progress = migrateProgress({ ...res.progress, userId: res.user.userId });
@@ -67,6 +95,33 @@ export class GoogleSheetsRepository implements IRepository {
       return res;
     } catch (err) {
       eventBus.emit('sync:status_changed', { status: 'error', message: '無法連線至 Google 試算表' });
+      return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async logout(token: string): Promise<{ ok: boolean }> {
+    try {
+      return await this.post<{ ok: boolean }>('logout', { token }, 0);
+    } catch {
+      return { ok: false };
+    }
+  }
+
+  async fetchActiveSessions(token: string): Promise<{ ok: boolean; sessions: ActiveSessionRow[]; error?: string }> {
+    try {
+      return await this.post<{ ok: boolean; sessions: ActiveSessionRow[]; error?: string }>(
+        'fetchActiveSessions',
+        { token },
+      );
+    } catch (err) {
+      return { ok: false, sessions: [], error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async kickStudentSession(targetUserId: string, token: string): Promise<{ ok: boolean; error?: string }> {
+    try {
+      return await this.post<{ ok: boolean; error?: string }>('kickStudentSession', { targetUserId, token });
+    } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
     }
   }

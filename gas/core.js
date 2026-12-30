@@ -180,6 +180,22 @@ const SHEET_DEFS = {
       '成交者姓名 (completed_by_name)',
     ],
   },
+  ACTIVE_SESSIONS: {
+    name: '線上工作階段與IP異常 (ActiveSessions)',
+    legacy: 'ActiveSessions',
+    headers: [
+      '使用者編號 (user_id)',
+      '工作階段編號 (session_id)',
+      '身分角色 (role)',
+      '姓名暱稱 (display_name)',
+      '登入IP (ip_address)',
+      '裝置指紋 (device_id)',
+      '最後活躍時間 (last_seen_at)',
+      '登入時間 (login_at)',
+      'IP/裝置異常警示 (alert_note)',
+      '先前IP (previous_ip)',
+    ],
+  },
 };
 
 function setupSheets() {
@@ -195,6 +211,7 @@ function setupSheets() {
   ensureSheet_(ss, SHEET_DEFS.SQUADS);
   ensureSheet_(ss, SHEET_DEFS.SQUAD_CONTRIBS);
   ensureSheet_(ss, SHEET_DEFS.TRADE_OFFERS);
+  ensureSheet_(ss, SHEET_DEFS.ACTIVE_SESSIONS);
 
   const usersSheet = getSheet_(ss, SHEET_DEFS.USERS);
   if (usersSheet.getLastRow() === 1) {
@@ -222,6 +239,12 @@ function handlePost(body) {
   switch (action) {
     case 'login':
       return jsonResponse_(handleLogin_(body));
+    case 'logout':
+      return jsonResponse_(handleLogout_(body));
+    case 'fetchActiveSessions':
+      return jsonResponse_(handleFetchActiveSessions_(body));
+    case 'kickStudentSession':
+      return jsonResponse_(handleKickStudentSession_(body));
     case 'register':
       return jsonResponse_(handleRegister_(body));
     case 'loadProgress':
@@ -335,6 +358,15 @@ function handleFetchStudentSnapshot_(body) {
 function handleGetAppSettings_(body) {
   const session = verifyToken_(body.token);
   if (!session) return { ok: false, settings: {}, error: '登入憑證無效' };
+  const isTeacher = session.role === 'teacher';
+  const cache = CacheService.getScriptCache();
+  if (!isTeacher) {
+    const cached = cache.get('app_settings_public_v1');
+    if (cached) {
+      const parsed = safeParseJson_(cached, null);
+      if (parsed) return { ok: true, settings: parsed };
+    }
+  }
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = getSheet_(ss, SHEET_DEFS.APP_CONFIG);
   const rows = sheet.getDataRange().getValues();
@@ -343,8 +375,11 @@ function handleGetAppSettings_(body) {
     const k = String(rows[i][0] || '').trim();
     if (!k || k.indexOf('_internal_') === 0) continue;
     // 教師專屬密文設定（例如密碼保險箱）嚴禁回傳給學生端
-    if (k.indexOf('teacher_') === 0 && session.role !== 'teacher') continue;
+    if (k.indexOf('teacher_') === 0 && !isTeacher) continue;
     settings[k] = String(rows[i][1] || '');
+  }
+  if (!isTeacher) {
+    try { cache.put('app_settings_public_v1', JSON.stringify(settings), 60); } catch (e) {}
   }
   return { ok: true, settings: settings };
 }
@@ -379,48 +414,230 @@ function handleSaveAppSettings_(body) {
         sheet.appendRow([k, v, now]);
       }
     }
+    try { CacheService.getScriptCache().remove('app_settings_public_v1'); } catch (e) {}
     return { ok: true };
   });
 }
 
-/* ==================== 帳號與登入 ==================== */
+/* ==================== 帳號與登入（防重複登入＋異地 IP 偵測） ==================== */
+
+const ACTIVE_SESSION_TIMEOUT_MS_ = 15 * 60 * 1000; // 15 分鐘無活動視同離線
 
 function handleLogin_(body) {
   const username = String(body.username || '').trim();
   const password = String(body.password || '');
+  const clientIp = String(body.clientIp || 'unknown').trim().slice(0, 64);
+  const deviceId = String(body.deviceId || 'unknown').trim().slice(0, 64);
   if (!username || !password) {
     return { ok: false, error: '請輸入帳號與密碼' };
   }
 
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = getSheet_(ss, SHEET_DEFS.USERS);
-  const rows = sheet.getDataRange().getValues();
-  const targetHash = hashPassword_(password);
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = getSheet_(ss, SHEET_DEFS.USERS);
+    const rows = sheet.getDataRange().getValues();
+    const targetHash = hashPassword_(password);
 
-  for (let i = 1; i < rows.length; i++) {
-    const row = rows[i];
-    const storedUsername = String(row[2]).trim();
-    const storedPass = String(row[3]).trim();
-    const passwordMatch = storedPass === targetHash || storedPass === password;
-    if (storedUsername === username && passwordMatch) {
-      const now = new Date().toISOString();
-      sheet.getRange(i + 1, 8).setValue(now);
+    for (let i = 1; i < rows.length; i++) {
+      const row = rows[i];
+      const storedUsername = String(row[2]).trim();
+      const storedPass = String(row[3]).trim();
+      const passwordMatch = storedPass === targetHash || storedPass === password;
+      if (storedUsername === username && passwordMatch) {
+        const now = new Date().toISOString();
+        const nowMs = Date.now();
+        const user = {
+          userId: String(row[0]),
+          role: String(row[1]) === 'teacher' ? 'teacher' : 'student',
+          username: storedUsername,
+          displayName: String(row[4]),
+          seatNo: String(row[5] || ''),
+          lastLogin: now,
+        };
 
-      const user = {
-        userId: String(row[0]),
-        role: String(row[1]) === 'teacher' ? 'teacher' : 'student',
-        username: storedUsername,
-        displayName: String(row[4]),
-        seatNo: String(row[5] || ''),
-        lastLogin: now,
-      };
-      const progress = loadProgressRow_(ss, user.userId) || createDefaultProgress_(user.userId);
-      const token = makeSessionToken_(user.userId, user.role);
-      return { ok: true, token: token, user: user, progress: progress };
+        const sessSheet = ensureSheet_(ss, SHEET_DEFS.ACTIVE_SESSIONS);
+        const sessRows = sessSheet.getDataRange().getValues();
+        let sessRowIdx = -1;
+        let existing = null;
+        for (let j = 1; j < sessRows.length; j++) {
+          if (String(sessRows[j][0]) === user.userId) {
+            sessRowIdx = j + 1;
+            existing = {
+              sessionId: String(sessRows[j][1] || ''),
+              ipAddress: String(sessRows[j][4] || 'unknown'),
+              deviceId: String(sessRows[j][5] || 'unknown'),
+              lastSeenAt: String(sessRows[j][6] || ''),
+              alertNote: String(sessRows[j][8] || ''),
+              previousIp: String(sessRows[j][9] || ''),
+            };
+            break;
+          }
+        }
+
+        // 學生端防重複登入檢查：15 分鐘內已有其他裝置在線 → 立即阻擋並記錄異常警示
+        let alertNote = '';
+        let previousIp = existing ? existing.ipAddress : '';
+        if (user.role === 'student' && existing && existing.sessionId) {
+          const lastSeenMs = Date.parse(existing.lastSeenAt);
+          const isStillActive = !isNaN(lastSeenMs) && nowMs - lastSeenMs < ACTIVE_SESSION_TIMEOUT_MS_;
+          const isDiffDevice =
+            deviceId !== 'unknown' && existing.deviceId !== 'unknown' && deviceId !== existing.deviceId;
+          const isDiffIp =
+            clientIp !== 'unknown' && existing.ipAddress !== 'unknown' && clientIp !== existing.ipAddress;
+
+          if (isStillActive && (isDiffDevice || isDiffIp)) {
+            const blockAlert =
+              '🚫 重複登入攔截(' +
+              now.slice(11, 19) +
+              ')：嘗試由 IP ' +
+              clientIp +
+              ' 登入，原裝置仍在線(IP ' +
+              existing.ipAddress +
+              ')';
+            sessSheet.getRange(sessRowIdx, 9).setValue(sanitizeCell_(blockAlert));
+            return {
+              ok: false,
+              code: 'DUPLICATE_LOGIN',
+              error:
+                '此帳號目前已在另一台裝置登入中，系統已禁止重複登入（避免同學代打）！請先於原裝置登出，或等待 15 分鐘後再試；如需立即解鎖請聯繫老師。',
+            };
+          }
+        }
+
+        // 偵測不同 IP 登入（即使原裝置已登出或逾時，仍標記警示供老師留意是否異地／代打）
+        if (
+          user.role === 'student' &&
+          previousIp &&
+          previousIp !== 'unknown' &&
+          clientIp !== 'unknown' &&
+          previousIp !== clientIp
+        ) {
+          alertNote =
+            '🚨 不同 IP 登入偵測(' + now.slice(5, 16).replace('T', ' ') + ')：' + previousIp + ' → ' + clientIp;
+        } else if (
+          user.role === 'student' &&
+          existing &&
+          existing.deviceId &&
+          existing.deviceId !== 'unknown' &&
+          deviceId !== 'unknown' &&
+          existing.deviceId !== deviceId
+        ) {
+          alertNote = '⚠️ 更換裝置登入(' + now.slice(5, 16).replace('T', ' ') + ')：IP ' + clientIp;
+        }
+
+        const sid = Utilities.getUuid().slice(0, 12);
+        const sessVal = [
+          user.userId,
+          sid,
+          user.role,
+          sanitizeCell_(user.displayName),
+          sanitizeCell_(clientIp),
+          sanitizeCell_(deviceId),
+          now,
+          now,
+          sanitizeCell_(alertNote),
+          sanitizeCell_(previousIp || clientIp),
+        ];
+        if (sessRowIdx > 0) {
+          sessSheet.getRange(sessRowIdx, 1, 1, sessVal.length).setValues([sessVal]);
+        } else {
+          sessSheet.appendRow(sessVal);
+        }
+        try {
+          CacheService.getScriptCache().put('sess_' + user.userId, sid, 900);
+        } catch (e) {}
+
+        sheet.getRange(i + 1, 8).setValue(now);
+        const progress = loadProgressRow_(ss, user.userId) || createDefaultProgress_(user.userId);
+        const token = makeSessionToken_(user.userId, user.role, sid);
+        return {
+          ok: true,
+          token: token,
+          user: user,
+          progress: progress,
+          ipAlert: alertNote || undefined,
+        };
+      }
     }
-  }
 
-  return { ok: false, error: '帳號或密碼錯誤，請再確認一次' };
+    return { ok: false, error: '帳號或密碼錯誤，請再確認一次' };
+  });
+}
+
+function handleLogout_(body) {
+  const session = verifyToken_(body.token);
+  if (!session) return { ok: true };
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sessSheet = ensureSheet_(ss, SHEET_DEFS.ACTIVE_SESSIONS);
+    const rows = sessSheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === session.userId) {
+        sessSheet.getRange(i + 1, 2).setValue('');
+        break;
+      }
+    }
+    try {
+      CacheService.getScriptCache().put('sess_' + session.userId, '__LOGGED_OUT__', 900);
+    } catch (e) {}
+    return { ok: true };
+  });
+}
+
+function handleFetchActiveSessions_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, error: '僅限教師檢視線上裝置與 IP 監控' };
+  }
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const rows = ensureSheet_(ss, SHEET_DEFS.ACTIVE_SESSIONS).getDataRange().getValues().slice(1);
+  const nowMs = Date.now();
+  const sessions = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r[0] || String(r[2]) === 'teacher') continue;
+    const sid = String(r[1] || '');
+    const lastSeenAt = String(r[6] || '');
+    const lastMs = Date.parse(lastSeenAt);
+    const isOnline = Boolean(sid) && !isNaN(lastMs) && nowMs - lastMs < ACTIVE_SESSION_TIMEOUT_MS_;
+    sessions.push({
+      userId: String(r[0]),
+      displayName: String(r[3] || r[0]),
+      ipAddress: String(r[4] || 'unknown'),
+      deviceId: String(r[5] || 'unknown'),
+      lastSeenAt: lastSeenAt,
+      loginAt: String(r[7] || ''),
+      alertNote: String(r[8] || ''),
+      previousIp: String(r[9] || ''),
+      isOnline: isOnline,
+    });
+  }
+  return { ok: true, sessions: sessions };
+}
+
+function handleKickStudentSession_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, error: '僅限教師強制登出學生帳號' };
+  }
+  const targetUserId = String(body.targetUserId || '').trim();
+  if (!targetUserId) return { ok: false, error: '缺少目標學生編號' };
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sessSheet = ensureSheet_(ss, SHEET_DEFS.ACTIVE_SESSIONS);
+    const rows = sessSheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === targetUserId) {
+        sessSheet.getRange(i + 1, 2).setValue('');
+        sessSheet.getRange(i + 1, 9).setValue('教師已手動解鎖／強制登出 (' + new Date().toISOString().slice(11, 19) + ')');
+        break;
+      }
+    }
+    try {
+      CacheService.getScriptCache().put('sess_' + targetUserId, '__KICKED__', 900);
+    } catch (e) {}
+    return { ok: true };
+  });
 }
 
 function handleRegister_(body) {
@@ -517,6 +734,16 @@ function handleFetchQuestions_(body) {
   const def = map[body.subject];
   if (!def) return { ok: false, error: '無效的領域：' + body.subject };
 
+  const cacheKey = 'q_cache_v1_' + body.subject;
+  const cache = CacheService.getScriptCache();
+  try {
+    const cached = cache.get(cacheKey);
+    if (cached) {
+      const parsed = safeParseJson_(cached, null);
+      if (Array.isArray(parsed)) return { ok: true, questions: parsed };
+    }
+  } catch (e) {}
+
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = getSheet_(ss, def);
   const rows = sheet.getDataRange().getValues();
@@ -544,6 +771,10 @@ function handleFetchQuestions_(body) {
       packName: r[16] ? String(r[16]).trim() || undefined : undefined,
     });
   }
+  try {
+    const serialized = JSON.stringify(questions);
+    if (serialized.length < 95000) cache.put(cacheKey, serialized, 120);
+  } catch (e) {}
   return { ok: true, questions: questions };
 }
 
@@ -1004,7 +1235,7 @@ function createDefaultProgress_(userId) {
 
 function withLock_(fn) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(15000);
+  lock.waitLock(22000);
   try {
     return fn();
   } finally {
@@ -1080,9 +1311,10 @@ function signTokenPayload_(payload) {
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 小時有效
 
-function makeSessionToken_(userId, role) {
+function makeSessionToken_(userId, role, sid) {
   const exp = Date.now() + SESSION_TTL_MS;
-  const payload = userId + '|' + role + '|' + exp;
+  const sessionId = sid || Utilities.getUuid().slice(0, 12);
+  const payload = userId + '|' + role + '|' + exp + '|' + sessionId;
   const sig = signTokenPayload_(payload);
   return Utilities.base64EncodeWebSafe(payload + '|' + sig);
 }
@@ -1092,13 +1324,28 @@ function verifyToken_(token) {
   try {
     const decoded = Utilities.newBlob(Utilities.base64DecodeWebSafe(String(token))).getDataAsString();
     const parts = decoded.split('|');
-    if (parts.length !== 4) return null;
+    if (parts.length !== 4 && parts.length !== 5) return null;
+    const userId = parts[0];
+    const role = parts[1];
     const exp = Number(parts[2]);
     if (!exp || Date.now() > exp) return null;
-    const payload = parts[0] + '|' + parts[1] + '|' + parts[2];
+
+    if (parts.length === 5) {
+      const sid = parts[3];
+      const payload = userId + '|' + role + '|' + exp + '|' + sid;
+      const expectedSig = signTokenPayload_(payload);
+      if (parts[4] !== expectedSig) return null;
+      if (role === 'student') {
+        const cachedSid = CacheService.getScriptCache().get('sess_' + userId);
+        if (cachedSid && cachedSid !== sid) return null;
+      }
+      return { userId: userId, role: role, sid: sid };
+    }
+
+    const payload = userId + '|' + role + '|' + exp;
     const expectedSig = signTokenPayload_(payload);
     if (parts[3] !== expectedSig) return null;
-    return { userId: parts[0], role: parts[1] };
+    return { userId: userId, role: role };
   } catch (e) {
     return null;
   }
@@ -1122,6 +1369,14 @@ function handleFetchClassTruthTree_(body) {
   if (!session) {
     return { ok: false, error: '登入憑證無效' };
   }
+  const cache = CacheService.getScriptCache();
+  try {
+    const cached = cache.get('class_truth_tree_v1');
+    if (cached) {
+      const parsed = safeParseJson_(cached, null);
+      if (parsed) return { ok: true, truthTree: parsed };
+    }
+  } catch (e) {}
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = getSheet_(ss, SHEET_DEFS.PROGRESS);
   const rows = sheet.getDataRange().getValues();
@@ -1161,15 +1416,19 @@ function handleFetchClassTruthTree_(body) {
           ? '中盤：知識之樹枝葉綻放'
           : '序章：啟程之森嫩芽初現';
 
+  const truthTreeObj = {
+    activeGuardians: activeGuardians,
+    totalFloorsCleared: totalFloorsCleared,
+    targetClassFloors: targetClassFloors,
+    percent: percent,
+    stageLabel: stageLabel,
+  };
+  try {
+    cache.put('class_truth_tree_v1', JSON.stringify(truthTreeObj), 30);
+  } catch (e) {}
   return {
     ok: true,
-    truthTree: {
-      activeGuardians: activeGuardians,
-      totalFloorsCleared: totalFloorsCleared,
-      targetClassFloors: targetClassFloors,
-      percent: percent,
-      stageLabel: stageLabel,
-    },
+    truthTree: truthTreeObj,
   };
 }
 

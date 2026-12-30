@@ -19,6 +19,7 @@ import type {
 } from '@modules/coop-squad/logic/squadEngine';
 import { pickRandomTacticalItem } from '@modules/coop-squad/logic/tacticalCatalog';
 import type {
+  ActiveSessionRow,
   AuthCredentials,
   AuthResult,
   BatchCreateResult,
@@ -657,6 +658,18 @@ export class LocalMockRepository implements IRepository {
     offers[idx] = { ...offer, status: 'cancelled' };
     localStorage.setItem(TRADE_OFFERS_KEY, JSON.stringify(offers));
     return { ok: true, progress: nextProg };
+  }
+
+  async logout(): Promise<{ ok: boolean }> {
+    return { ok: true };
+  }
+
+  async fetchActiveSessions(): Promise<{ ok: boolean; sessions: ActiveSessionRow[]; error?: string }> {
+    return { ok: true, sessions: [] };
+  }
+
+  async kickStudentSession(): Promise<{ ok: boolean; error?: string }> {
+    return { ok: true };
   }
 
   async flushPendingQueue(): Promise<void> {

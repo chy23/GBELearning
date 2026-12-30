@@ -19,10 +19,24 @@ export interface RegisterPayload extends AuthCredentials {
 
 export interface AuthResult {
   ok: boolean;
+  code?: string;
   error?: string;
+  ipAlert?: string;
   token?: string;
   user?: UserProfile;
   progress?: PlayerProgress;
+}
+
+export interface ActiveSessionRow {
+  userId: string;
+  displayName: string;
+  ipAddress: string;
+  deviceId: string;
+  lastSeenAt: string;
+  loginAt: string;
+  alertNote: string;
+  previousIp: string;
+  isOnline: boolean;
 }
 
 export interface ClassSummaryRow {
@@ -78,6 +92,9 @@ export interface ClassWrongStatRow {
 export interface IRepository {
   readonly mode: 'google_sheets' | 'local_mock';
   login(credentials: AuthCredentials): Promise<AuthResult>;
+  logout(token: string): Promise<{ ok: boolean }>;
+  fetchActiveSessions(token: string): Promise<{ ok: boolean; sessions: ActiveSessionRow[]; error?: string }>;
+  kickStudentSession(targetUserId: string, token: string): Promise<{ ok: boolean; error?: string }>;
   register(payload: RegisterPayload): Promise<AuthResult>;
   loadProgress(userId: string, token: string): Promise<PlayerProgress>;
   saveProgress(progress: PlayerProgress, token: string): Promise<{ ok: boolean; error?: string }>;

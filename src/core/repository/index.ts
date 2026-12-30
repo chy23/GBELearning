@@ -3,6 +3,7 @@ import { LocalMockRepository } from './LocalMockRepository';
 import type { IRepository } from './types';
 
 export type {
+  ActiveSessionRow,
   AuthCredentials,
   AuthResult,
   BatchCreateResult,

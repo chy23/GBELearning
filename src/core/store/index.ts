@@ -96,6 +96,11 @@ class AppStore {
   }
 
   logout(): void {
+    const prevToken = this.state.token;
+    const wasPreview = this.state.isTeacherPreview;
+    if (prevToken && !wasPreview) {
+      void repository.logout(prevToken);
+    }
     try {
       sessionStorage.removeItem('gbe_teacher_slip_draft_v1');
     } catch {

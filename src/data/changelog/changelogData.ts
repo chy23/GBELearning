@@ -92,6 +92,25 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.22.2',
+    date: '2026-12-30',
+    headline: '強化 30 人同時在線承載快取、新增單一帳號防重複登入鎖定與異地 IP 防代打偵測！',
+    items: [
+      {
+        category: '功能',
+        title: '新增「單一帳號防重複登入」與「異地／不同 IP 登入偵測」防代打機制',
+        details:
+          'GAS 新增中英雙語工作表「線上工作階段與IP異常 (ActiveSessions)」與 5 段式簽章 Session Token；學生同帳號 15 分鐘內禁止於第二台裝置或不同 IP 重複登入（直接攔截並記錄警示），不同 IP 登入亦自動標記異常供教師於「全班進度總覽」檢視，並提供一鍵「強制登出／解鎖」按鈕。',
+      },
+      {
+        category: '優化',
+        title: '針對 30 人同時在線導入 GAS CacheService 多層快取與前端指數退避重試',
+        details:
+          '題庫讀取（120 秒）、系統設定（60 秒）、全班真理之樹（30 秒）與 Session 驗證改以 CacheService 記憶體快取加速，大幅降低 Google Sheets 讀取尖峰並通過 30 併發實測壓力測試；前端 API 同步導入 429/5xx 自動退避重試，確保 30 位學生同時作答順暢不掉單。',
+      },
+    ],
+  },
+  {
     version: 'v1.22.1',
     date: '2026-12-30',
     headline: '緊急修復學生端登入後空白畫面，並新增教師專屬 AES-256 加密密碼保險箱！',
