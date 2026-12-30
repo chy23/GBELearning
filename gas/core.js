@@ -1219,6 +1219,7 @@ function loadProgressRow_(ss, userId) {
         classLocked: Boolean(skillsObj.classLocked),
         skillLevels: skillsObj.skillLevels || {},
         spentSkillPoints: Number(skillsObj.spentSkillPoints || 0),
+        growth: skillsObj.growth || undefined,
       };
     }
   }
@@ -1234,6 +1235,7 @@ function saveProgressRow_(ss, progress) {
     classLocked: Boolean(progress.classLocked),
     skillLevels: progress.skillLevels || {},
     spentSkillPoints: Number(progress.spentSkillPoints || 0),
+    growth: progress.growth || undefined,
   };
   const rowData = [
     rowKey,

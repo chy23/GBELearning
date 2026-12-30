@@ -4,6 +4,7 @@ import { appStore } from '@core/store';
 import { getRarityLabel, getTotalBadges } from '@data/catalogs/equipmentCatalog';
 import { MOUNT_BY_ID, MOUNT_CATALOG } from '@data/catalogs/mountCatalog';
 import { soundVfx } from '@modules/sound-vfx';
+import { getMountPatrolBonusPct } from '@modules/growth-synergy';
 import { equipMount, getEquippedMount, unlockMount } from '../logic/mountEngine';
 import { MountPreview } from './MountPreview';
 import { ArrowLeft, Award, Check, Coins, Compass, Sparkles } from 'lucide-react';
@@ -98,7 +99,10 @@ export function MountStableView({ progress, onBack }: MountStableViewProps) {
               </h3>
               <p className="text-xs text-slate-600 mt-0.5">
                 攻 +{MOUNT_BY_ID[equipped.mountId].atk}・防 +{MOUNT_BY_ID[equipped.mountId].def}・幸 +
-                {MOUNT_BY_ID[equipped.mountId].luck}・血 +{MOUNT_BY_ID[equipped.mountId].hp}
+                {MOUNT_BY_ID[equipped.mountId].luck}・血 +{MOUNT_BY_ID[equipped.mountId].hp}・
+                <span className="font-extrabold text-indigo-700">
+                  ⚡ 防線巡邏收益 +{Math.round(getMountPatrolBonusPct(equipped.mountId) * 100)}%
+                </span>
               </p>
             </div>
           </div>
@@ -150,6 +154,9 @@ export function MountStableView({ progress, onBack }: MountStableViewProps) {
                   <span className="px-2 py-0.5 rounded-lg bg-sky-50 text-sky-700">防 +{mnt.def}</span>
                   <span className="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700">幸 +{mnt.luck}</span>
                   <span className="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800">血 +{mnt.hp}</span>
+                  <span className="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700">
+                    ⚡ 巡邏收益 +{Math.round(getMountPatrolBonusPct(mnt.id) * 100)}%
+                  </span>
                 </div>
               </div>
 

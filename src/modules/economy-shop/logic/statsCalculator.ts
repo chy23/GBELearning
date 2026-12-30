@@ -10,6 +10,7 @@ import type { GearItem, ItemRarity } from '@data/catalogs/equipmentCatalog';
 import { getActivePetBonus } from '@modules/pet/logic/petEngine';
 import { getEquippedMountBonus } from '@modules/mount/logic/mountEngine';
 import { getIslandBonus } from '@modules/island/logic/islandEngine';
+import { getEnhanceMultiplier, getGearEnhanceLevel } from '@modules/growth-synergy/logic/growthEngine';
 
 export const DEMON_REALM_REQUIRED_CLEAR_FLOOR = 15;
 
@@ -109,12 +110,13 @@ export function computeCombatStats(progress: PlayerProgress): CombatStats {
     const gear = EQUIPMENT_BY_ID[entry.id];
     if (!gear) continue;
     if (!canEquipGearForClass(gear, progress.heroClass ?? 'swordsman', !novice)) continue;
+    const enhMult = getEnhanceMultiplier(getGearEnhanceLevel(progress, gear.id));
     mods.push({
       source: `${entry.slot}:${gear.id}`,
-      atk: gear.atk,
-      def: gear.def,
-      luck: gear.luck,
-      hp: gear.hp,
+      atk: Math.round(gear.atk * enhMult),
+      def: Math.round(gear.def * enhMult),
+      luck: Math.round(gear.luck * enhMult),
+      hp: Math.round(gear.hp * enhMult),
     });
   }
 

@@ -68,4 +68,6 @@ export interface BattleRewards {
     itemId: string;
     itemName: string;
   };
+  /** 本場獲得之寵物專屬飼料「智慧果實」數量 */
+  fruitsEarned?: number;
 }

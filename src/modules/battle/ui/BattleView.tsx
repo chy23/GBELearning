@@ -21,6 +21,13 @@ import { getStoryWorldRuntime } from '@modules/story-theme';
 import { getUnlockedBattleSkills } from '@modules/skills';
 import type { SkillComputedStats } from '@modules/skills';
 import {
+  evaluateActiveSynergies,
+  getEquippedPassives,
+  getPetEvolutionStage,
+  getPetRoleInfo,
+  getSubjectWeaponBonusMult,
+} from '@modules/growth-synergy';
+import {
   consumeTacticalItem,
   getTacticalItemCounts,
   TACTICAL_ITEMS,
@@ -117,10 +124,19 @@ export function BattleView({
   const [wisdomPotionActive, setWisdomPotionActive] = useState(false);
   const [guardianLeafActive, setGuardianLeafActive] = useState(false);
   const [hourglassActive, setHourglassActive] = useState(false);
+  const [firstWrongShieldUsed, setFirstWrongShieldUsed] = useState(false);
+  const [lastWrongDamageTaken, setLastWrongDamageTaken] = useState(0);
+  const [petFlameTriggered, setPetFlameTriggered] = useState(false);
+  const [petWisdomCooldown, setPetWisdomCooldown] = useState(0);
   const [raidSyncNote, setRaidSyncNote] = useState<string>('');
   const raidTotalDamageRef = useRef(0);
   const tacticalCounts = getTacticalItemCounts(progress.inventoryIds);
   const battleSkills = getUnlockedBattleSkills(progress);
+  const equippedPassives = getEquippedPassives(progress);
+  const activeSynergies = evaluateActiveSynergies(progress);
+  const activePetObj = petEnabled ? getActivePet(progress) : null;
+  const petStage = activePetObj ? getPetEvolutionStage(activePetObj.level) : null;
+  const petRoleInfo = activePetObj ? getPetRoleInfo(activePetObj.speciesId) : null;
   const activeWorld = getStoryWorldRuntime();
   const [leafyLine, setLeafyLine] = useState<LeafyDialogueLine>(() => ({
     id: `intro-${subject}`,
@@ -197,7 +213,7 @@ export function BattleView({
 
     const todayKey = `${new Date().toISOString().slice(0, 10)}_${subject}`;
     const todayCount = progress.dailyBattleCounts[todayKey] ?? 0;
-    const rewards = calculateBattleRewards(battle, todayCount, progress.inventoryIds, progress.heroClass);
+    const rewards = calculateBattleRewards(battle, todayCount, progress.inventoryIds, progress.heroClass, progress);
     if (battle.status === 'victory' && rewards.lootDrop) {
       window.setTimeout(() => soundVfx.playLoot(), 450);
     }
@@ -308,13 +324,14 @@ export function BattleView({
     questionStartRef.current = Date.now();
 
     if (next.lastOutcome?.isCorrect) {
-      // 答對一題：所有技能冷卻 -1
+      // 答對一題：所有技能冷卻 -1、寵物主動技冷卻 -1
       const nextCooldowns: Record<string, number> = {};
       for (const [sid, cd] of Object.entries(skillCooldowns)) {
         if (cd > 1) nextCooldowns[sid] = cd - 1;
       }
+      if (petWisdomCooldown > 0) setPetWisdomCooldown((c) => Math.max(0, c - 1));
 
-      // 若有使用「智慧藥水」或蓄力攻擊／複合技能，立即結算強化倍率、回血、護盾與額外星光
+      // 若有使用「智慧藥水」、蓄力技能、裝備被動、套裝共鳴或寵物戰鬥技，立即結算強化
       const primed = primedSkillId ? battleSkills.find((s) => s.skill.id === primedSkillId) : null;
       const potionMult = wisdomPotionActive ? 2 : 1;
       if (wisdomPotionActive) {
@@ -323,33 +340,23 @@ export function BattleView({
       if (hourglassActive) {
         setHourglassActive(false);
       }
-      if ((primed || potionMult > 1) && next.lastOutcome) {
-        const baseDmg = next.lastOutcome.damageDealt;
+
+      const bannerParts: string[] = [];
+      let totalBoostedDmg = next.lastOutcome.damageDealt;
+      let totalHealAmt = 0;
+      let triggeredCrit = next.lastOutcome.isCrit;
+
+      if (primed || potionMult > 1) {
         const skillMult = primed ? primed.damageMultiplier : 1;
-        const critBoost = primed?.skill.guaranteedCrit && !next.lastOutcome.isCrit ? 1.25 : 1;
-        const boostedDmg = Math.max(
-          baseDmg + 5,
-          Math.round(baseDmg * skillMult * potionMult * critBoost),
+        const critBoost = primed?.skill.guaranteedCrit && !triggeredCrit ? 1.25 : 1;
+        totalBoostedDmg = Math.max(
+          totalBoostedDmg + 5,
+          Math.round(totalBoostedDmg * skillMult * potionMult * critBoost),
         );
-        const extraDmg = boostedDmg - baseDmg;
-        const nextMonsterHp = Math.max(0, next.monsterHp - extraDmg);
-        const healAmt = primed && primed.healPct > 0 ? Math.round(next.heroMaxHp * primed.healPct) : 0;
-        const nextHeroHp = Math.min(next.heroMaxHp, next.heroHp + healAmt);
-        const nextStatus =
-          nextMonsterHp <= 0 && next.answeredCount >= next.minQuestionsRequired ? 'victory' : next.status;
-
-        next = {
-          ...next,
-          monsterHp: nextMonsterHp,
-          heroHp: nextHeroHp,
-          status: nextStatus,
-          lastOutcome: {
-            ...next.lastOutcome,
-            damageDealt: boostedDmg,
-            isCrit: next.lastOutcome.isCrit || Boolean(primed?.skill.guaranteedCrit) || potionMult > 1,
-          },
-        };
-
+        triggeredCrit = triggeredCrit || Boolean(primed?.skill.guaranteedCrit) || potionMult > 1;
+        if (primed && primed.healPct > 0) {
+          totalHealAmt += Math.round(next.heroMaxHp * primed.healPct);
+        }
         if (primed && primed.shieldPct > 0) {
           setActiveShield({ pct: primed.shieldPct, turns: 2 });
         }
@@ -364,12 +371,78 @@ export function BattleView({
           setPrimedSkillId(null);
         }
         const prefix = primed ? `${primed.skill.emoji} 施放【${primed.skill.name}】` : '🧪 智慧藥水爆發！';
-        setSkillBanner(
-          `${prefix}${potionMult > 1 && primed ? '＋智慧藥水×2' : ''}打出 ${boostedDmg} 傷害${healAmt > 0 ? `＋回血 ${healAmt}` : ''}${primed && primed.bonusCoins > 0 ? `＋星光 ${primed.bonusCoins}` : ''}！`,
+        bannerParts.push(
+          `${prefix}${potionMult > 1 && primed ? '＋智慧藥水×2' : ''}（${totalBoostedDmg} 傷害${totalHealAmt > 0 ? `＋回血 ${totalHealAmt}` : ''}${primed && primed.bonusCoins > 0 ? `＋星光 ${primed.bonusCoins}` : ''}）`,
         );
-      } else {
-        setSkillBanner('');
       }
+
+      // 裝備被動＆套裝共鳴加成（領域克制 +15%、3 連擊星光閃電 +50%、傳說首擊 1.5×、共鳴連擊 +10%）
+      const subjectMult = currentQuestion ? getSubjectWeaponBonusMult(progress, currentQuestion.subject) : 1;
+      const synergyComboBonus = activeSynergies.reduce((sum, s) => sum + s.comboDmgBonusPct, 0);
+      const synergyFirstHitBonus = activeSynergies.reduce((sum, s) => sum + s.firstHitBonusPct, 0);
+      const firstHitMult =
+        next.answeredCount === 1 ? equippedPassives.firstHitCritMult * (1 + synergyFirstHitBonus) : 1;
+      const comboLightningBonus =
+        next.combo > 0 && next.combo % 3 === 0 ? equippedPassives.combo3LightningPct : 0;
+      const synergyComboMult = next.combo >= 3 ? 1 + synergyComboBonus : 1;
+
+      const passiveMult = subjectMult * firstHitMult * (1 + comboLightningBonus) * synergyComboMult;
+      if (passiveMult > 1.01) {
+        totalBoostedDmg = Math.round(totalBoostedDmg * passiveMult);
+        if (firstHitMult > 1.05) {
+          triggeredCrit = true;
+          bannerParts.push('⚔️ 破霧重擊首擊爆發！');
+        }
+        if (comboLightningBonus > 0) {
+          triggeredCrit = true;
+          bannerParts.push('⚡ 3 連擊星光閃電追加 +50% 傷害！');
+        }
+        if (subjectMult > 1.01) {
+          bannerParts.push('✒️ 語文武器克制 +15%！');
+        }
+        if (synergyComboMult > 1.01) {
+          bannerParts.push('✨ 套裝共鳴連擊增傷！');
+        }
+      }
+
+      // 寵物戰鬥被動技：治癒型（3 連對回血）、攻擊型（隨機烈焰噴吐固定傷害）
+      if (petEnabled && activePetObj && petRoleInfo && petStage) {
+        if (petRoleInfo.role === 'healing' && next.combo > 0 && next.combo % 3 === 0) {
+          const petHeal = Math.round(15 * petStage.skillBoostMult);
+          totalHealAmt += petHeal;
+          bannerParts.push(`💚 寵物發動【${petRoleInfo.skillName}】回復 ${petHeal} HP！`);
+        } else if (
+          petRoleInfo.role === 'attack' &&
+          !petFlameTriggered &&
+          next.answeredCount >= 2 &&
+          Math.random() < 0.45
+        ) {
+          const flameDmg = Math.round((50 + Math.floor(Math.random() * 51)) * petStage.skillBoostMult);
+          totalBoostedDmg += flameDmg;
+          setPetFlameTriggered(true);
+          bannerParts.push(`🔥 寵物發動【${petRoleInfo.skillName}】追加 ${flameDmg} 點固定傷害！`);
+        }
+      }
+
+      const extraDmg = Math.max(0, totalBoostedDmg - next.lastOutcome.damageDealt);
+      if (extraDmg > 0 || totalHealAmt > 0 || triggeredCrit !== next.lastOutcome.isCrit) {
+        const nextMonsterHp = Math.max(0, next.monsterHp - extraDmg);
+        const nextHeroHp = Math.min(next.heroMaxHp, next.heroHp + totalHealAmt);
+        const nextStatus =
+          nextMonsterHp <= 0 && next.answeredCount >= next.minQuestionsRequired ? 'victory' : next.status;
+        next = {
+          ...next,
+          monsterHp: nextMonsterHp,
+          heroHp: nextHeroHp,
+          status: nextStatus,
+          lastOutcome: {
+            ...next.lastOutcome,
+            damageDealt: totalBoostedDmg,
+            isCrit: triggeredCrit,
+          },
+        };
+      }
+      setSkillBanner(bannerParts.join(' '));
 
       if (raidContext && next.lastOutcome) {
         raidTotalDamageRef.current += next.lastOutcome.damageDealt;
@@ -395,7 +468,9 @@ export function BattleView({
         setCue({ id: Date.now(), type: 'hero_attack', damage: next.lastOutcome?.damageDealt ?? 0 });
       }
     } else {
-      // 優先檢查「守護葉片」：完全抵擋一次答錯扣血！
+      if (petWisdomCooldown > 0) setPetWisdomCooldown((c) => Math.max(0, c - 1));
+
+      // 優先檢查「守護葉片」→ 次檢查「韌性披風首次免傷」→ 再檢查「聖光護盾」
       if (guardianLeafActive && next.lastOutcome && next.lastOutcome.damageTaken > 0) {
         const savedHp = next.lastOutcome.damageTaken;
         const nextHeroHp = Math.min(next.heroMaxHp, next.heroHp + savedHp);
@@ -406,10 +481,28 @@ export function BattleView({
           lastOutcome: { ...next.lastOutcome, damageTaken: 0 },
         };
         setGuardianLeafActive(false);
+        setLastWrongDamageTaken(0);
         setSkillBanner(`🍃 守護葉片發光！完全抵擋了本次 ${savedHp} 點迷霧反噬傷害！`);
+      } else if (
+        equippedPassives.firstWrongShield &&
+        !firstWrongShieldUsed &&
+        next.lastOutcome &&
+        next.lastOutcome.damageTaken > 0
+      ) {
+        const savedHp = next.lastOutcome.damageTaken;
+        const nextHeroHp = Math.min(next.heroMaxHp, next.heroHp + savedHp);
+        next = {
+          ...next,
+          heroHp: nextHeroHp,
+          status: nextHeroHp > 0 && next.status === 'defeat' ? 'showing_explanation' : next.status,
+          lastOutcome: { ...next.lastOutcome, damageTaken: 0 },
+        };
+        setFirstWrongShieldUsed(true);
+        setLastWrongDamageTaken(0);
+        setSkillBanner(`🛡️ 披風擋下了迷霧！本關首次答錯自動免傷（抵擋 ${savedHp} 點傷害）！`);
       } else if (activeShield && activeShield.turns > 0 && next.lastOutcome && next.lastOutcome.damageTaken > 0) {
         // 答錯時若有護盾，減免本次迷霧反噬傷害
-        const reduced = Math.max(1, Math.round(next.lastOutcome.damageTaken * (1 - activeShield.pct)));
+        const reduced = Math.max(5, Math.round(next.lastOutcome.damageTaken * (1 - activeShield.pct)));
         const savedHp = next.lastOutcome.damageTaken - reduced;
         const nextHeroHp = Math.min(next.heroMaxHp, next.heroHp + savedHp);
         next = {
@@ -419,7 +512,10 @@ export function BattleView({
           lastOutcome: { ...next.lastOutcome, damageTaken: reduced },
         };
         setActiveShield(activeShield.turns > 1 ? { ...activeShield, turns: activeShield.turns - 1 } : null);
+        setLastWrongDamageTaken(reduced);
         setSkillBanner(`🛡️ 聖光護盾抵擋了 ${savedHp} 點迷霧反噬傷害！`);
+      } else {
+        setLastWrongDamageTaken(next.lastOutcome?.damageTaken ?? 0);
       }
 
       setBattle(next);
@@ -485,9 +581,41 @@ export function BattleView({
     setLeafyLine(getNpcLine('magnifier_used'));
   }
 
+  function handleUsePetWisdomSkill() {
+    if (
+      !currentQuestion ||
+      currentQuestion.type !== 'choice' ||
+      eliminatedOpt ||
+      petWisdomCooldown > 0 ||
+      !petRoleInfo ||
+      petRoleInfo.role !== 'wisdom'
+    ) {
+      return;
+    }
+    const wrongOptions = currentQuestion.options.filter((opt) => opt !== currentQuestion.answer);
+    if (wrongOptions.length === 0) return;
+    const picked = wrongOptions[Math.floor(Math.random() * wrongOptions.length)];
+    setEliminatedOpt(picked);
+    setPetWisdomCooldown(5);
+    soundVfx.playPetHappy();
+    setSkillBanner(`🦉 寵物發動【${petRoleInfo.skillName}】！幫你刪除一個錯誤選項（冷卻 5 題）！`);
+    setLeafyLine(getNpcLine('magnifier_used'));
+  }
+
   function handleNextAfterExplanation() {
     if (!battle) return;
-    setBattle(acknowledgeExplanation(battle));
+    let nextState = acknowledgeExplanation(battle);
+    if (equippedPassives.reviewHealHalf && lastWrongDamageTaken > 0) {
+      const healAmt = Math.max(5, Math.round(lastWrongDamageTaken * 0.5));
+      nextState = {
+        ...nextState,
+        heroHp: Math.min(nextState.heroMaxHp, nextState.heroHp + healAmt),
+      };
+      setSkillBanner(`✨ 智慧護符發光！完成弱點解析回復 50% 血量（+${healAmt} HP）！`);
+      soundVfx.playPetHappy();
+    }
+    setLastWrongDamageTaken(0);
+    setBattle(nextState);
     questionStartRef.current = Date.now();
   }
 
@@ -739,7 +867,17 @@ export function BattleView({
 
           {currentQuestion.type === 'choice' && (
             <div className="space-y-3">
-              <div className="flex justify-end">
+              <div className="flex flex-wrap justify-end gap-2">
+                {petEnabled && activePetObj && petRoleInfo?.role === 'wisdom' && activePetObj.level >= 5 && (
+                  <button
+                    type="button"
+                    disabled={petWisdomCooldown > 0 || eliminatedOpt !== null}
+                    onClick={handleUsePetWisdomSkill}
+                    className="clay-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-violet-100 border-2 border-violet-300 border-b-violet-500 text-violet-900 text-xs font-extrabold disabled:opacity-45 disabled:cursor-not-allowed"
+                  >
+                    🦉 {petRoleInfo.skillName}（{petWisdomCooldown > 0 ? `冷卻 ${petWisdomCooldown} 題` : '寵物免費刪 1 錯選項'}）
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={magnifierLeft <= 0 || eliminatedOpt !== null}
@@ -911,6 +1049,18 @@ export function BattleView({
               </div>
             </div>
           )}
+
+          {savedRewards.fruitsEarned && savedRewards.fruitsEarned > 0 ? (
+            <div className="rounded-2xl bg-gradient-to-r from-lime-50 to-emerald-50 border-2 border-emerald-300 p-4 max-w-md mx-auto">
+              <div className="text-xs font-extrabold text-emerald-700">🍎 知識餵養獎勵！</div>
+              <div className="text-base font-extrabold text-slate-800 mt-1">
+                獲得寵物專屬飼料【智慧果實】× {savedRewards.fruitsEarned}
+              </div>
+              <div className="text-xs text-slate-600 mt-0.5">
+                快去「寵物小屋」餵食智慧果實，陪伴你的寵物進化至成長體與覺醒體吧！
+              </div>
+            </div>
+          ) : null}
 
           {savedRewards.tacticalDrop && (
             <div className="rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 border-2 border-emerald-300 p-4 max-w-md mx-auto">

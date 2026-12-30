@@ -6,6 +6,8 @@ export type HeroClass = 'swordsman' | 'mage' | 'archer' | 'rogue';
 
 export type QuestionType = 'true_false' | 'choice' | 'short_answer';
 
+import type { GrowthSystemState } from '@modules/growth-synergy/logic/growthEngine';
+
 export type UserRole = 'student' | 'teacher';
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'offline_queued' | 'error';
@@ -91,6 +93,8 @@ export interface PlayerProgress {
   skillLevels?: Record<string, number>;
   /** 已花費之升級技能點數（每升 1 級獲得 2 點技能點） */
   spentSkillPoints?: number;
+  /** 裝備無爆裝強化 (+0~+10)、外觀幻化、智慧果實與寵物心情紀錄 */
+  growth?: GrowthSystemState;
   level: number;
   exp: number;
   coins: number;

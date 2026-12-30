@@ -7,6 +7,11 @@ import { getIllustratedHeroCssFilter } from '../logic/heroColorFilter';
 interface AvatarPreviewProps {
   avatar: AvatarConfig;
   equipment?: EquipmentSlots;
+  transmog?: {
+    weaponSkinId?: string | null;
+    armorSkinId?: string | null;
+    outfitSkinId?: string | null;
+  };
   heroClass?: HeroClass;
   isNovice?: boolean;
   className?: string;
@@ -15,14 +20,26 @@ interface AvatarPreviewProps {
 export function AvatarPreview({
   avatar,
   equipment,
+  transmog,
   heroClass,
   isNovice = false,
   className = 'w-44 h-48',
 }: AvatarPreviewProps) {
+  const visualEquipment = useMemo<EquipmentSlots | undefined>(() => {
+    if (!equipment && !transmog) return equipment;
+    return {
+      weaponId: transmog?.weaponSkinId || equipment?.weaponId || null,
+      armorId: transmog?.armorSkinId || equipment?.armorId || null,
+      accessoryId: equipment?.accessoryId || null,
+    };
+  }, [equipment, transmog]);
+
+  const visualOutfitId = transmog?.outfitSkinId || avatar.outfitId;
+
   const illustratedUrl = useMemo(() => {
     if (avatar.renderMode === 'custom_svg') return null;
-    return getHeroSpriteUrl(equipment, avatar.outfitId, heroClass, isNovice);
-  }, [avatar.renderMode, avatar.outfitId, equipment, heroClass, isNovice]);
+    return getHeroSpriteUrl(visualEquipment, visualOutfitId, heroClass, isNovice);
+  }, [avatar.renderMode, visualOutfitId, visualEquipment, heroClass, isNovice]);
 
   const cssFilter = useMemo(
     () => (illustratedUrl ? getIllustratedHeroCssFilter(avatar) : undefined),
@@ -30,8 +47,11 @@ export function AvatarPreview({
   );
 
   const dataUrl = useMemo(
-    () => (illustratedUrl ? illustratedUrl : buildAvatarDataUrl(avatar, equipment)),
-    [illustratedUrl, avatar, equipment],
+    () =>
+      illustratedUrl
+        ? illustratedUrl
+        : buildAvatarDataUrl({ ...avatar, outfitId: visualOutfitId }, visualEquipment),
+    [illustratedUrl, avatar, visualOutfitId, visualEquipment],
   );
 
   return (

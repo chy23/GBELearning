@@ -9,6 +9,13 @@ import {
   PET_SPECIES_BY_ID,
 } from '@data/catalogs/petCatalog';
 import { soundVfx } from '@modules/sound-vfx';
+import {
+  feedPetWithWisdomFruit,
+  getGrowthState,
+  getPetEvolutionStage,
+  getPetMood,
+  getPetRoleInfo,
+} from '@modules/growth-synergy';
 import { getAssetUrl } from '@data/assets/assetManifest';
 import {
   adoptPet,
@@ -45,6 +52,31 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
   const activePet = getActivePet(progress);
   const ownedSet = new Set(progress.inventoryIds ?? []);
   const totalBadges = getTotalBadges(progress.badges);
+  const growth = getGrowthState(progress);
+  const petMood = getPetMood(progress);
+
+  async function handleFeedWisdomFruit() {
+    if (!activePet) return;
+    setBusy(true);
+    setNotice('');
+    try {
+      const res = feedPetWithWisdomFruit(progress, activePet.petId);
+      if (!res.ok || !res.nextProgress) {
+        soundVfx.playWrong();
+        setNotice(res.error ?? '餵食智慧果實失敗');
+        return;
+      }
+      soundVfx.playPetHappy();
+      await appStore.updateProgress(() => res.nextProgress!, `pet_feed_wisdom_fruit`);
+      setNotice(
+        res.leveledUp
+          ? `🍎 ${activePet.nickname} 吃下智慧果實後進化升至 Lv.${res.nextLevel}！技能與戰力大提升！`
+          : `🍎 ${activePet.nickname} 開心吃下智慧果實，親密度大幅提升 +65！`,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleAdopt(speciesId: string, currency: 'coins' | 'badges') {
     setBusy(true);
@@ -209,10 +241,18 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
                 const bonus = getPetBonus(activePet);
                 const threshold = getPetLevelThreshold(activePet.level);
                 const pct = Math.min(100, Math.round((activePet.affection / threshold) * 100));
+                const stage = getPetEvolutionStage(activePet.level);
+                const roleInfo = getPetRoleInfo(activePet.speciesId);
                 return (
                   <div className="clay-card p-6 grid md:grid-cols-2 gap-6 items-center">
                     <div className="flex items-center gap-5">
-                      <div className="w-32 h-32 rounded-3xl bg-gradient-to-br from-blue-50 to-pink-50 border-2 border-blue-200 flex items-center justify-center shrink-0">
+                      <div
+                        className={`w-32 h-32 rounded-3xl bg-gradient-to-br from-blue-50 to-pink-50 border-2 flex items-center justify-center shrink-0 ${
+                          stage.stage === 'awakened'
+                            ? 'border-amber-400 ring-4 ring-amber-300/50 shadow-[0_0_20px_rgba(251,191,36,0.45)]'
+                            : 'border-blue-200'
+                        }`}
+                      >
                         <PetPreview
                           speciesId={activePet.speciesId}
                           outfitId={activePet.outfitId}
@@ -222,13 +262,34 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
                         />
                       </div>
                       <div className="space-y-2 flex-1">
-                        <span className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-700">
-                          <Sparkles className="w-3 h-3" /> 出戰中・Lv.{activePet.level}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-700">
+                            <Sparkles className="w-3 h-3" /> 出戰中・Lv.{activePet.level}
+                          </span>
+                          <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                            {stage.label}
+                          </span>
+                          <span
+                            title={petMood.desc}
+                            className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full ${
+                              petMood.mood === 'energetic'
+                                ? 'bg-rose-100 text-rose-700'
+                                : petMood.mood === 'sleepy'
+                                  ? 'bg-slate-200 text-slate-600'
+                                  : 'bg-emerald-100 text-emerald-700'
+                            }`}
+                          >
+                            {petMood.label}
+                          </span>
+                        </div>
                         <h3 className="font-display text-2xl font-extrabold text-slate-900">
                           {activePet.nickname}
                         </h3>
-                        <p className="text-xs text-slate-500">{species?.skillName}：{species?.skillDesc}</p>
+                        <p className="text-xs text-slate-600">
+                          <span className="font-extrabold text-indigo-700">[{roleInfo.roleLabel}] {roleInfo.skillName}：</span>
+                          {roleInfo.skillDesc}
+                        </p>
+                        <p className="text-[11px] text-slate-500">{stage.passiveDesc}・{species?.skillDesc}</p>
                         <div>
                           <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
                             <span className="inline-flex items-center gap-1">
@@ -254,11 +315,36 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
                       </div>
                     </div>
 
-                    {/* 餵食區 */}
+                    {/* 餵食區：知識餵養「智慧果實」＋金幣點心 */}
                     <div className="bg-blue-50/70 rounded-2xl border-2 border-blue-100 p-4 space-y-3">
-                      <h4 className="font-extrabold text-slate-800 text-sm flex items-center gap-1.5">
-                        <Utensils className="w-4 h-4 text-amber-600" /> 餵食點心提升親密度
-                      </h4>
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="font-extrabold text-slate-800 text-sm flex items-center gap-1.5">
+                          <Utensils className="w-4 h-4 text-amber-600" /> 知識餵養與點心進化
+                        </h4>
+                        <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                          🍎 智慧果實 × {growth.wisdomFruits}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={busy || growth.wisdomFruits <= 0}
+                        onClick={() => void handleFeedWisdomFruit()}
+                        className="clay-btn w-full text-left p-3 rounded-xl bg-gradient-to-r from-emerald-50 to-lime-50 border-2 border-emerald-300 border-b-emerald-500 disabled:opacity-50"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-extrabold text-xs text-emerald-950">
+                            🍎 餵食【智慧果實】（+65 親密度・不消耗金幣）
+                          </span>
+                          <span className="text-xs font-display font-extrabold text-emerald-700 shrink-0">
+                            剩 {growth.wisdomFruits} 顆
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-emerald-800/80 mt-0.5">
+                          每答對 10 題或完成 3 題「弱點解析」自動獲得 1 顆，升至 Lv.5 進化成長體、Lv.10 覺醒體！
+                        </p>
+                      </button>
+
                       <div className="grid sm:grid-cols-2 gap-2.5">
                         {PET_FOODS.map((food) => (
                           <button
