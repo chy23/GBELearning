@@ -118,6 +118,32 @@ class AppStore {
     }
     await repository.saveProgress(next, this.state.token);
   }
+
+  /**
+   * 在不登出的狀態下，重新從雲端（或本機資料庫）抓取最新學生進度。
+   */
+  async refreshProgress(): Promise<boolean> {
+    if (!this.state.user || !this.state.token) return false;
+    if (this.state.isTeacherPreview) {
+      this.patch({ syncStatus: 'synced', syncMessage: '教師模擬檢視模式（不寫入雲端）' });
+      return true;
+    }
+    this.patch({ syncStatus: 'syncing', syncMessage: '正在重新整理雲端資料…' });
+    try {
+      await repository.flushPendingQueue();
+      const latest = await repository.loadProgress(this.state.user.userId, this.state.token);
+      this.patch({
+        progress: latest,
+        syncStatus: 'synced',
+        syncMessage: '已重新整理最新資料',
+      });
+      eventBus.emit('progress:updated', { progress: latest, reason: 'manual_refresh' });
+      return true;
+    } catch {
+      this.patch({ syncStatus: 'error', syncMessage: '重新整理失敗，請檢查網路連線' });
+      return false;
+    }
+  }
 }
 
 export const appStore = new AppStore();

@@ -1,11 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { migrateProgress } from '@core/types';
 import type { BattleMode, PlayerProgress, UserProfile } from '@core/types';
 import { repository } from '@core/repository';
 import type { ClassTruthTreeStatus } from '@core/repository';
 import { useAppStore } from '@core/store/useAppStore';
 import { appStore, TEACHER_PREVIEW_STORAGE_KEY } from '@core/store';
-import { AuthGate, IdentityConfirmModal } from '@modules/auth-account';
+import {
+  AuthGate,
+  IdentityConfirmModal,
+  IDLE_TIMEOUT_MS,
+  IDLE_WARNING_MS,
+  setLogoutNotice,
+  startOrResumeEyeCareSession,
+  tickEyeCareSession,
+} from '@modules/auth-account';
 import { AvatarPreview, AvatarStudio, EquipmentView } from '@modules/avatar';
 import { BattleView, getChallengeStageInfo, MAX_SUBJECT_FLOOR } from '@modules/battle';
 import {
@@ -123,6 +131,118 @@ export function App() {
   const [lobbyLeafy, setLobbyLeafy] = useState<LeafyDialogueLine>(() => getNpcLine('first_meet'));
   const [classTree, setClassTree] = useState<ClassTruthTreeStatus | null>(null);
   const [moduleToggles, setModuleToggles] = useState<ModuleToggleMap>(() => loadLocalModuleToggles());
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshToast, setRefreshToast] = useState('');
+  const [idleWarnSeconds, setIdleWarnSeconds] = useState<number | null>(null);
+  const [showEyeCare30Modal, setShowEyeCare30Modal] = useState(false);
+  const lastActivityRef = useRef<number>(Date.now());
+
+  const handleManualRefresh = useCallback(async () => {
+    if (!token || refreshing) return;
+    soundVfx.playClick();
+    setRefreshing(true);
+    setRefreshToast('');
+    try {
+      const [ok, status, settings] = await Promise.all([
+        appStore.refreshProgress(),
+        repository.fetchClassTruthTree(token),
+        repository.getAppSettings(token),
+      ]);
+      if (status) setClassTree(status);
+      if (settings.module_toggles_json) {
+        const parsed = parseModuleToggles(settings.module_toggles_json);
+        setModuleToggles(parsed);
+        saveLocalModuleToggles(parsed);
+      }
+      setRefreshToast(ok ? '✅ 已重新整理最新進度與班級資料！' : '⚠️ 重新整理失敗，請稍後再試');
+      window.setTimeout(() => setRefreshToast(''), 3000);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [token, refreshing]);
+
+  // 待機 15 分鐘自動登出機制（教師模擬檢視模式除外）
+  useEffect(() => {
+    if (!user || isTeacherPreview) {
+      setIdleWarnSeconds(null);
+      return;
+    }
+    lastActivityRef.current = Date.now();
+    let lastTouchWrite = 0;
+    const markActive = () => {
+      const now = Date.now();
+      if (now - lastTouchWrite < 1500) return;
+      lastTouchWrite = now;
+      lastActivityRef.current = now;
+      setIdleWarnSeconds(null);
+    };
+
+    const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'];
+    events.forEach((ev) => window.addEventListener(ev, markActive, { passive: true }));
+
+    const timer = window.setInterval(() => {
+      const idleMs = Date.now() - lastActivityRef.current;
+      if (idleMs >= IDLE_TIMEOUT_MS) {
+        soundVfx.stopBgm();
+        setLogoutNotice({ reason: 'idle', username: user.username, at: Date.now() });
+        setIdleWarnSeconds(null);
+        setScreen({ view: 'lobby' });
+        appStore.logout();
+      } else if (idleMs >= IDLE_WARNING_MS) {
+        setIdleWarnSeconds(Math.max(1, Math.ceil((IDLE_TIMEOUT_MS - idleMs) / 1000)));
+      } else {
+        setIdleWarnSeconds(null);
+      }
+    }, 1000);
+
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, markActive));
+      window.clearInterval(timer);
+    };
+  }, [user, isTeacherPreview]);
+
+  // 護眼機制：連續使用 30 分鐘提醒休息；連續遊玩 60 分鐘強制登出休息 10 分鐘
+  useEffect(() => {
+    if (!user || isTeacherPreview || user.role !== 'student') {
+      setShowEyeCare30Modal(false);
+      return;
+    }
+
+    const initCheck = startOrResumeEyeCareSession(user.username);
+    if (initCheck.blocked) {
+      soundVfx.stopBgm();
+      setLogoutNotice({
+        reason: 'eye_care',
+        username: user.username,
+        lockUntil: initCheck.lockUntil,
+        at: Date.now(),
+      });
+      setScreen({ view: 'lobby' });
+      appStore.logout();
+      return;
+    }
+
+    const eyeTimer = window.setInterval(() => {
+      const tick = tickEyeCareSession(user.username);
+      if (tick.action === 'remind_30') {
+        soundVfx.playPetHappy();
+        setShowEyeCare30Modal(true);
+      } else if (tick.action === 'force_rest_60') {
+        soundVfx.stopBgm();
+        setShowEyeCare30Modal(false);
+        setLogoutNotice({
+          reason: 'eye_care',
+          username: user.username,
+          lockUntil: tick.lockUntil ?? Date.now() + 10 * 60 * 1000,
+          at: Date.now(),
+        });
+        setScreen({ view: 'lobby' });
+        appStore.logout();
+      }
+    }, 5000);
+
+    return () => window.clearInterval(eyeTimer);
+  }, [user, isTeacherPreview]);
 
   useEffect(() => {
     if (!token) return;
@@ -497,6 +617,17 @@ export function App() {
 
             <button
               type="button"
+              disabled={refreshing}
+              onClick={() => void handleManualRefresh()}
+              title="不登出重新從雲端抓取最新資料"
+              className="min-h-[40px] inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-extrabold transition cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">{refreshing ? '同步中…' : '重新整理'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 setScreen({ view: 'lobby' });
                 appStore.logout();
@@ -508,6 +639,65 @@ export function App() {
           </div>
         </div>
       </header>
+
+      {/* 手動重新整理提示條 */}
+      {refreshToast && (
+        <div className="max-w-6xl mx-auto px-4 pt-3 print:hidden">
+          <div className="rounded-2xl bg-sky-50 border-2 border-sky-200 px-4 py-2 text-xs sm:text-sm font-extrabold text-sky-800 shadow-xs">
+            {refreshToast}
+          </div>
+        </div>
+      )}
+
+      {/* 待機即將自動登出預警（滿 14 分鐘時顯示） */}
+      {idleWarnSeconds !== null && (
+        <div className="max-w-6xl mx-auto px-4 pt-3 print:hidden">
+          <div className="rounded-2xl bg-amber-50 border-2 border-amber-300 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-amber-900 flex flex-wrap items-center justify-between gap-2 shadow-xs">
+            <span>⏱️ 你已經待機超過 14 分鐘囉！將於 {idleWarnSeconds} 秒後自動安全登出，點擊畫面即可繼續冒險。</span>
+            <button
+              type="button"
+              onClick={() => {
+                lastActivityRef.current = Date.now();
+                setIdleWarnSeconds(null);
+              }}
+              className="px-3 py-1 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-900 text-xs font-extrabold cursor-pointer"
+            >
+              我還在！繼續冒險
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 連續遊玩 30 分鐘護眼提醒彈窗 */}
+      {showEyeCare30Modal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="clay-card max-w-md w-full p-6 text-center space-y-4">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-3xl">
+              👀
+            </div>
+            <h3 className="font-display text-xl font-extrabold text-slate-900">
+              護眼休息小提醒（已連續冒險 30 分鐘）
+            </h3>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              葉芽提醒你：已經專心挑戰 30 分鐘囉！記得先<strong>眺望遠方 20 秒</strong>、眨眨眼睛、伸展一下肩膀並喝口水喔！
+              <br />
+              <span className="text-xs text-emerald-700 font-bold">
+                （小提示：連續遊玩滿 60 分鐘時，系統會自動登出並安排 10 分鐘護眼休息時間。）
+              </span>
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                soundVfx.playClick();
+                setShowEyeCare30Modal(false);
+              }}
+              className="clay-btn w-full py-3 rounded-xl bg-emerald-500 border-emerald-700 text-white text-sm font-extrabold cursor-pointer"
+            >
+              我知道了，稍微休息後繼續冒險！
+            </button>
+          </div>
+        </div>
+      )}
 
       {screen.view === 'battle' && (
         <BattleView

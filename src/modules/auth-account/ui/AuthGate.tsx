@@ -2,7 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { CUSTOM_GAS_URL_KEY, getConfiguredGasUrl, repository } from '@core/repository';
 import { appStore } from '@core/store';
 import { parseQuickLoginFromSearch } from '../logic/quickLoginLink';
-import { LogIn, GraduationCap, Sparkles, Cloud, HardDrive, Loader2, Settings } from 'lucide-react';
+import {
+  clearLogoutNotice,
+  formatCountdown,
+  getEyeCareLockRemainingMs,
+  getLogoutNotice,
+  startOrResumeEyeCareSession,
+} from '../logic/sessionGuard';
+import { LogIn, GraduationCap, Sparkles, Cloud, HardDrive, Loader2, Settings, EyeOff, Clock } from 'lucide-react';
 
 interface AuthGateProps {
   portal: 'student' | 'teacher';
@@ -17,7 +24,45 @@ export function AuthGate({ portal }: AuthGateProps) {
   const [autoLoggingIn, setAutoLoggingIn] = useState(false);
   const [showGasConfig, setShowGasConfig] = useState(false);
   const [gasUrlDraft, setGasUrlDraft] = useState(() => getConfiguredGasUrl());
+  const [idleNotice, setIdleNotice] = useState(false);
+  const [eyeCareLockUntil, setEyeCareLockUntil] = useState<number>(0);
+  const [eyeCareNow, setEyeCareNow] = useState<number>(() => Date.now());
+  const [eyeCareRestDoneMsg, setEyeCareRestDoneMsg] = useState('');
   const attemptedQuickLogin = useRef(false);
+
+  // 啟動時檢查是否有「待機 15 分鐘登出」或「60 分鐘護眼強制休息 10 分鐘」通知
+  useEffect(() => {
+    if (isTeacherPortal) return;
+    const notice = getLogoutNotice();
+    if (!notice) return;
+    if (notice.reason === 'idle') {
+      setIdleNotice(true);
+      clearLogoutNotice();
+    } else if (notice.reason === 'eye_care') {
+      const lockUntil = notice.lockUntil ?? 0;
+      if (lockUntil > Date.now()) {
+        setEyeCareLockUntil(lockUntil);
+        if (notice.username) setUsername(notice.username);
+      } else {
+        clearLogoutNotice();
+      }
+    }
+  }, [isTeacherPortal]);
+
+  // 護眼休息 10 分鐘即時每秒倒數
+  useEffect(() => {
+    if (eyeCareLockUntil <= 0) return;
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      setEyeCareNow(now);
+      if (now >= eyeCareLockUntil) {
+        setEyeCareLockUntil(0);
+        clearLogoutNotice();
+        setEyeCareRestDoneMsg('✅ 10 分鐘護眼休息已完成！現在可以重新登入繼續冒險囉！');
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [eyeCareLockUntil]);
 
   // 僅在學生端偵測個人小通知單快速登入連結 (?ql=...)
   useEffect(() => {
@@ -40,8 +85,22 @@ export function AuthGate({ portal }: AuthGateProps) {
     setAutoLoggingIn(true);
     void (async () => {
       try {
+        const lockRemain = getEyeCareLockRemainingMs(creds.username);
+        if (lockRemain > 0) {
+          setUsername(creds.username);
+          setEyeCareLockUntil(Date.now() + lockRemain);
+          setEyeCareNow(Date.now());
+          return;
+        }
         const result = await repository.login(creds);
         if (result.ok && result.user && result.token && result.progress) {
+          const guard = startOrResumeEyeCareSession(result.user.username);
+          if (guard.blocked) {
+            setUsername(result.user.username);
+            setEyeCareLockUntil(guard.lockUntil);
+            setEyeCareNow(Date.now());
+            return;
+          }
           appStore.setSession(result.user, result.token, result.progress, {
             needsIdentityConfirm: true,
           });
@@ -58,6 +117,19 @@ export function AuthGate({ portal }: AuthGateProps) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    setEyeCareRestDoneMsg('');
+
+    // 學生端登入前先檢查是否正處於每小時 10 分鐘護眼強制休息期間
+    if (!isTeacherPortal) {
+      const remainMs = getEyeCareLockRemainingMs(username);
+      if (remainMs > 0) {
+        const now = Date.now();
+        setEyeCareNow(now);
+        setEyeCareLockUntil(now + remainMs);
+        return;
+      }
+    }
+
     setSubmitting(true);
 
     try {
@@ -73,6 +145,17 @@ export function AuthGate({ portal }: AuthGateProps) {
         return;
       }
 
+      if (!isTeacherPortal && result.user.role === 'student') {
+        const guard = startOrResumeEyeCareSession(result.user.username);
+        if (guard.blocked) {
+          const now = Date.now();
+          setEyeCareNow(now);
+          setEyeCareLockUntil(guard.lockUntil);
+          return;
+        }
+      }
+
+      clearLogoutNotice();
       appStore.setSession(result.user, result.token, result.progress, {
         needsIdentityConfirm: false,
       });
@@ -143,6 +226,36 @@ export function AuthGate({ portal }: AuthGateProps) {
             )}
           </span>
         </div>
+
+        {!isTeacherPortal && eyeCareLockUntil > eyeCareNow && (
+          <div className="mb-5 rounded-2xl bg-emerald-50 border-2 border-emerald-300 p-4 text-center space-y-2 shadow-xs">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-extrabold">
+              <EyeOff className="w-3.5 h-3.5" /> 每小時 10 分鐘護眼時間
+            </div>
+            <p className="text-sm font-extrabold text-emerald-950">
+              現在為每小時 10 分鐘的護眼時間，請讓眼睛好好休息！
+            </p>
+            <p className="text-xs text-emerald-800 leading-relaxed">
+              你已連續遊玩滿 60 分鐘，請起來走動、看看遠方綠色植物、喝口水，倒數結束後即可重新登入。
+            </p>
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border-2 border-emerald-300 font-mono text-2xl font-black text-emerald-700 tracking-wider">
+              <Clock className="w-5 h-5 text-emerald-600" />
+              {formatCountdown(eyeCareLockUntil - eyeCareNow)}
+            </div>
+          </div>
+        )}
+
+        {!isTeacherPortal && eyeCareRestDoneMsg && (
+          <div className="mb-4 text-sm font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2.5">
+            {eyeCareRestDoneMsg}
+          </div>
+        )}
+
+        {!isTeacherPortal && idleNotice && (
+          <div className="mb-4 text-sm font-bold text-amber-900 bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2.5">
+            ⏱️ 因待機超過 15 分鐘，系統已自動安全登出，請重新登入繼續冒險！
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
