@@ -205,6 +205,33 @@ export interface IRepository {
     packName: string,
     token: string,
   ): Promise<{ ok: boolean; deletedCount: number; error?: string }>;
+  getQuestionBankStatus?(token: string): Promise<{
+    ok: boolean;
+    isExternal?: boolean;
+    bankId?: string;
+    bankName?: string;
+    counts?: Record<Subject, number>;
+    error?: string;
+  }>;
+  setQuestionBankSpreadsheet?(
+    sheetUrlOrId: string,
+    token: string,
+  ): Promise<{
+    ok: boolean;
+    isExternal?: boolean;
+    bankId?: string;
+    bankName?: string;
+    counts?: Record<Subject, number>;
+    error?: string;
+  }>;
+  migrateLocalQuestionsToExternal?(token: string): Promise<{
+    ok: boolean;
+    bankName?: string;
+    copiedCounts?: Record<Subject, number>;
+    totalCopied?: number;
+    counts?: Record<Subject, number>;
+    error?: string;
+  }>;
   getAppSettings(token: string): Promise<Record<string, string>>;
   saveAppSettings(settings: Record<string, string>, token: string): Promise<{ ok: boolean; error?: string }>;
   fetchClassTruthTree(token: string): Promise<ClassTruthTreeStatus | null>;

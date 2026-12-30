@@ -159,6 +159,14 @@ export function TeacherDashboard({
   const [creating, setCreating] = useState(false);
   const [refreshingGas, setRefreshingGas] = useState(false);
   const [gasRefreshMsg, setGasRefreshMsg] = useState('');
+  const [extBankInput, setExtBankInput] = useState('');
+  const [extBankStatus, setExtBankStatus] = useState<{
+    isExternal: boolean;
+    bankId: string;
+    bankName: string;
+  } | null>(null);
+  const [extBankBusy, setExtBankBusy] = useState(false);
+  const [extBankMsg, setExtBankMsg] = useState('');
   const [updatingPwds, setUpdatingPwds] = useState(false);
   const [pendingDeleteUsernames, setPendingDeleteUsernames] = useState<string[]>([]);
   const [uniformPasswordDraft, setUniformPasswordDraft] = useState('');
@@ -213,6 +221,18 @@ export function TeacherDashboard({
   useEffect(() => {
     if (tab === 'questions') {
       void refreshCloudQuestionCounts();
+      if (repository.mode === 'google_sheets' && repository.getQuestionBankStatus) {
+        void repository.getQuestionBankStatus(token).then((res) => {
+          if (res.ok) {
+            setExtBankStatus({
+              isExternal: Boolean(res.isExternal),
+              bankId: res.bankId ?? '',
+              bankName: res.bankName ?? '',
+            });
+            if (res.bankId) setExtBankInput(res.bankId);
+          }
+        });
+      }
     }
   }, [tab]);
 
@@ -1682,6 +1702,129 @@ export function TeacherDashboard({
               </button>
             )}
           </div>
+
+          {/* 📚 方案 A：外部共用題庫試算表設定（跨班／換學年免重建題庫） */}
+          {repository.mode === 'google_sheets' && repository.setQuestionBankSpreadsheet && (
+            <div className="rounded-2xl border-2 border-indigo-200 bg-gradient-to-r from-indigo-50/80 via-white to-sky-50/70 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-extrabold text-indigo-950 flex items-center gap-1.5">
+                    🌐 外部共用題庫試算表（換班級／新學年免重建題庫）
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        extBankStatus?.isExternal
+                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                          : 'bg-slate-100 text-slate-600 border border-slate-200'
+                      }`}
+                    >
+                      {extBankStatus?.isExternal
+                        ? `已連線外部題庫：${extBankStatus.bankName}`
+                        : '目前使用本班試算表'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 mt-0.5">
+                    建立一份獨立的 Google 試算表放共用題庫（<strong>完全不用部署 GAS</strong>），在此貼上網址即可讓多班級共用同一份題庫；學生端無法看到題庫網址，安全且享 5 分鐘分段快取！
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={extBankInput}
+                  onChange={(e) => setExtBankInput(e.target.value)}
+                  placeholder="貼上共用題庫 Google 試算表網址（https://docs.google.com/spreadsheets/d/...）或試算表 ID"
+                  className="flex-1 px-3 py-2 rounded-xl border border-indigo-200 bg-white text-xs font-mono"
+                />
+                <button
+                  type="button"
+                  disabled={extBankBusy || !extBankInput.trim()}
+                  onClick={async () => {
+                    setExtBankBusy(true);
+                    setExtBankMsg('');
+                    try {
+                      const res = await repository.setQuestionBankSpreadsheet!(extBankInput.trim(), token);
+                      if (res.ok) {
+                        setExtBankStatus({
+                          isExternal: Boolean(res.isExternal),
+                          bankId: res.bankId ?? '',
+                          bankName: res.bankName ?? '',
+                        });
+                        setExtBankMsg(
+                          `✅ 已切換至外部共用題庫【${res.bankName}】（國語 ${res.counts?.mandarin ?? 0}・數學 ${res.counts?.math ?? 0}・社會 ${res.counts?.social ?? 0} 題）！`,
+                        );
+                        void refreshCloudQuestionCounts();
+                      } else {
+                        setExtBankMsg(`⚠️ ${res.error ?? '連線外部題庫失敗'}`);
+                      }
+                    } finally {
+                      setExtBankBusy(false);
+                    }
+                  }}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-extrabold shrink-0 cursor-pointer"
+                >
+                  {extBankBusy ? '連線中…' : '🔗 套用共用題庫'}
+                </button>
+                {extBankStatus?.isExternal && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={extBankBusy}
+                      onClick={async () => {
+                        if (!window.confirm('確定要將「本班試算表」的既有題庫複製到外部共用題庫（已存在的題號會自動去重略過）嗎？')) return;
+                        setExtBankBusy(true);
+                        setExtBankMsg('');
+                        try {
+                          const res = await repository.migrateLocalQuestionsToExternal!(token);
+                          if (res.ok) {
+                            setExtBankMsg(
+                              `📤 搬移完成！共複製 ${res.totalCopied ?? 0} 題至【${res.bankName}】（國 ${res.copiedCounts?.mandarin ?? 0}・數 ${res.copiedCounts?.math ?? 0}・社 ${res.copiedCounts?.social ?? 0}）！`,
+                            );
+                            void refreshCloudQuestionCounts();
+                          } else {
+                            setExtBankMsg(`⚠️ ${res.error ?? '搬移失敗'}`);
+                          }
+                        } finally {
+                          setExtBankBusy(false);
+                        }
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-extrabold shrink-0 cursor-pointer"
+                    >
+                      📤 一鍵複製本表題庫過去
+                    </button>
+                    <button
+                      type="button"
+                      disabled={extBankBusy}
+                      onClick={async () => {
+                        setExtBankBusy(true);
+                        setExtBankMsg('');
+                        try {
+                          const res = await repository.setQuestionBankSpreadsheet!('', token);
+                          if (res.ok) {
+                            setExtBankStatus({ isExternal: false, bankId: '', bankName: res.bankName ?? '' });
+                            setExtBankInput('');
+                            setExtBankMsg('↩️ 已切回使用本班試算表內的題庫。');
+                            void refreshCloudQuestionCounts();
+                          }
+                        } finally {
+                          setExtBankBusy(false);
+                        }
+                      }}
+                      className="px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold shrink-0 cursor-pointer"
+                    >
+                      ↩️ 切回本表
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {extBankMsg && (
+                <div className="rounded-xl bg-white border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-900">
+                  {extBankMsg}
+                </div>
+              )}
+            </div>
+          )}
 
           <QuestionBankManagerPanel
             token={token}

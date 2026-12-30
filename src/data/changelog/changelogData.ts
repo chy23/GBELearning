@@ -92,6 +92,25 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.29.0-beta.1',
+    date: '2026-12-30',
+    headline: '【Beta 測試版】支援「🌐 外部共用題庫試算表（方案 A）」、超過 90 KB 自動分段快取與一鍵題庫搬移！',
+    items: [
+      {
+        category: '功能',
+        title: '教師後台「試算表題庫」新增「外部共用題庫試算表」直連與一鍵搬移（僅限 Beta 版）',
+        details:
+          '建立獨立 Google 試算表放共用題庫（免部署 GAS），於各班級後台貼上網址即可多班共用同一份題庫，換班或新學年免重建題庫；題庫 ID 存為 teacher_question_bank_sheet_id 嚴格對學生隱藏，並提供「一鍵複製本表題庫過去（自動去重）」工具。',
+      },
+      {
+        category: '優化',
+        title: 'GAS 題庫快取升級為「自動分段快取（Chunked Cache，5 分鐘）」',
+        details:
+          '突破單筆 100 KB 快取限制，即使未來題庫擴充至數千題與大量 SVG 配圖，全班 30 人同時抽題仍可 100% 命中快取、毫秒級回應。',
+      },
+    ],
+  },
+  {
     version: 'v1.28.0-beta.1',
     date: '2026-12-30',
     headline: '【Beta 測試版】大廳新增「🔥 全班世界魔王戰」開放戰報卡、一鍵最強配裝、查看隊友名片、7 大故事稱號在地化與一鍵刷新 GAS 核心！',

@@ -355,6 +355,51 @@ export class GoogleSheetsRepository implements IRepository {
     }
   }
 
+  async getQuestionBankStatus(token: string) {
+    try {
+      return await this.post<{
+        ok: boolean;
+        isExternal?: boolean;
+        bankId?: string;
+        bankName?: string;
+        counts?: Record<Subject, number>;
+        error?: string;
+      }>('getQuestionBankStatus', { token });
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async setQuestionBankSpreadsheet(sheetUrlOrId: string, token: string) {
+    try {
+      return await this.post<{
+        ok: boolean;
+        isExternal?: boolean;
+        bankId?: string;
+        bankName?: string;
+        counts?: Record<Subject, number>;
+        error?: string;
+      }>('setQuestionBankSpreadsheet', { sheetUrlOrId, token });
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async migrateLocalQuestionsToExternal(token: string) {
+    try {
+      return await this.post<{
+        ok: boolean;
+        bankName?: string;
+        copiedCounts?: Record<Subject, number>;
+        totalCopied?: number;
+        counts?: Record<Subject, number>;
+        error?: string;
+      }>('migrateLocalQuestionsToExternal', { token });
+    } catch (err) {
+      return { ok: false, totalCopied: 0, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
   async getAppSettings(token: string): Promise<Record<string, string>> {
     try {
       const res = await this.post<{ ok: boolean; settings?: Record<string, string> }>('getAppSettings', { token });
