@@ -12,7 +12,7 @@ describe('story-theme/logic/storyCatalog', () => {
   it('registers learning_realm as the sole default active story covering all 9 modules', () => {
     const pack = getStoryPackById('learning_realm');
     expect(pack.id).toBe('learning_realm');
-    expect(pack.name).toContain('學習秘境');
+    expect(pack.name).toContain('霧影秘境');
     expect(pack.switchedModules).toHaveLength(ALL_STORY_SWITCHED_MODULES.length);
     expect(pack.switchedModules).toHaveLength(9);
   });

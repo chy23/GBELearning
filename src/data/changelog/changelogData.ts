@@ -92,6 +92,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.20.1',
+    date: '2026-12-30',
+    headline: '故事（遊戲情境）模組正式更名為「霧影秘境：真理之樹」',
+    items: [
+      {
+        category: '優化',
+        title: '預設故事模組名稱更新為「霧影秘境：真理之樹」',
+        details:
+          '同步更新 story-theme 故事清單與學生端／教師端顯示名稱，底層故事識別碼（learning_realm）與紀錄槽維持不變，100% 向下相容既有存檔。',
+      },
+    ],
+  },
+  {
     version: 'v1.20.0',
     date: '2026-12-30',
     headline: '全新「故事（遊戲情境）模組」與「題庫管理模組（科目／出版社／年級／單元勾選範圍）」上線',

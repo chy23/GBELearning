@@ -48,14 +48,14 @@ export const STORY_PROFILE_KEY = 'active_story_profile_id';
 const LOCAL_STORY_CONFIG_KEY = 'gbe_story_config_v1';
 
 /**
- * 目前僅註冊預設故事模組「學習秘境・真理之樹」。
+ * 目前僅註冊預設故事模組「霧影秘境：真理之樹」。
  * 未來新增全新故事時，只需於此陣列擴充新的 StoryPackManifest，
  * 教師後台下拉選單與學生端表現層即會自動支援切換！
  */
 export const STORY_PACKS: StoryPackManifest[] = [
   {
     id: 'learning_realm',
-    name: '學習秘境・真理之樹',
+    name: '霧影秘境：真理之樹',
     subtitle: '遺忘之霧與知識之樹',
     description:
       '奇幻冒險世界觀：年輕見習者與嫩葉精靈「葉芽」並肩作戰，淨化盤據文字迷宮、計算峽谷與時空群島的迷糊魔物，讓真理之樹重現生機。',
