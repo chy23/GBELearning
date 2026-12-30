@@ -23,9 +23,53 @@ const CONFIG = {
   SAVE_SCHEMA_VERSION: 2,
 };
 
+function getChunkedCoreCache_(cache, baseKey) {
+  try {
+    const countRaw = cache.get(baseKey + '_n');
+    if (countRaw) {
+      const n = Number(countRaw);
+      if (n > 0 && n <= 20) {
+        const keys = [];
+        for (let i = 0; i < n; i++) keys.push(baseKey + '_' + i);
+        const map = cache.getAll(keys);
+        let joined = '';
+        for (let i = 0; i < n; i++) {
+          const part = map[keys[i]];
+          if (typeof part !== 'string') return null;
+          joined += part;
+        }
+        return joined;
+      }
+    }
+    return cache.get(baseKey);
+  } catch (e) {
+    return null;
+  }
+}
+
+function putChunkedCoreCache_(cache, baseKey, text, ttlSeconds) {
+  try {
+    const CHUNK_LEN = 30000; // 每段 ~30k 字元（即使全中文字也遠低於 GAS 100 KB 單鍵上限）
+    if (text.length <= CHUNK_LEN) {
+      cache.put(baseKey + '_n', '1', ttlSeconds);
+      cache.put(baseKey + '_0', text, ttlSeconds);
+      return;
+    }
+    const n = Math.ceil(text.length / CHUNK_LEN);
+    const batch = {};
+    batch[baseKey + '_n'] = String(n);
+    for (let i = 0; i < n; i++) {
+      batch[baseKey + '_' + i] = text.slice(i * CHUNK_LEN, (i + 1) * CHUNK_LEN);
+    }
+    cache.putAll(batch, ttlSeconds);
+  } catch (e) {
+    // 快取失敗時忽略，直接執行本次抓回的核心，不阻斷登入或操作
+  }
+}
+
 function loadRemoteCore_(forceRefresh) {
   const cache = CacheService.getScriptCache();
-  let code = forceRefresh ? null : cache.get(CONFIG.CACHE_KEY);
+  let code = forceRefresh ? null : getChunkedCoreCache_(cache, CONFIG.CACHE_KEY);
 
   if (!code) {
     const res = UrlFetchApp.fetch(CONFIG.REMOTE_CORE_URL + '?t=' + Date.now(), {
@@ -35,7 +79,7 @@ function loadRemoteCore_(forceRefresh) {
       throw new Error('無法從 GitHub 抓取最新 GAS 核心（HTTP ' + res.getResponseCode() + '）');
     }
     code = res.getContentText('UTF-8');
-    cache.put(CONFIG.CACHE_KEY, code, CONFIG.CACHE_SECONDS);
+    putChunkedCoreCache_(cache, CONFIG.CACHE_KEY, code, CONFIG.CACHE_SECONDS);
   }
 
   const factory = new Function(

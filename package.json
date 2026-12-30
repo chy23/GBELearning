@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:gas": "esbuild gas/core.src.js --minify-whitespace --minify-syntax --charset=utf8 --outfile=gas/core.js && node --check gas/core.js",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
