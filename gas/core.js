@@ -298,6 +298,8 @@ function handlePost(body) {
       return jsonResponse_(handleUpgradeBilingualHeaders_(body));
     case 'fetchStudentSnapshot':
       return jsonResponse_(handleFetchStudentSnapshot_(body));
+    case 'fetchPeerProfile':
+      return jsonResponse_(handleFetchPeerProfile_(body));
     case 'getAppSettings':
       return jsonResponse_(handleGetAppSettings_(body));
     case 'saveAppSettings':
@@ -359,6 +361,39 @@ function handleUpgradeBilingualHeaders_(body) {
     setupSheets();
     return { ok: true, message: '已將 6 個工作表與欄位標題全面更新為「中文 (English)」格式！' };
   });
+}
+
+function handleFetchPeerProfile_(body) {
+  const session = verifyToken_(body.token);
+  if (!session) return { ok: false, error: '登入憑證無效，請重新登入' };
+  const targetUserId = String(body.targetUserId || '').trim();
+  if (!targetUserId) return { ok: false, error: '請指定隊友編號' };
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const usersSheet = getSheet_(ss, SHEET_DEFS.USERS);
+  const rows = usersSheet.getDataRange().getValues();
+  let foundUser = null;
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === targetUserId && String(rows[i][1]) === 'student') {
+      foundUser = {
+        userId: targetUserId,
+        role: 'student',
+        username: String(rows[i][2] || ''),
+        displayName: String(rows[i][4] || rows[i][2] || ''),
+        seatNo: String(rows[i][5] || ''),
+      };
+      break;
+    }
+  }
+  if (!foundUser) return { ok: false, error: '找不到此同學的角色名片' };
+
+  const rawProg = loadProgressRow_(ss, targetUserId) || createDefaultProgress_(targetUserId);
+  // 僅回傳公開遊戲名片欄位，剝離個人錯題本與每日明細以保護隱私
+  const publicProg = Object.assign({}, rawProg, {
+    wrongBook: {},
+    dailyBattleCounts: {},
+  });
+  return { ok: true, user: foundUser, progress: publicProg };
 }
 
 function handleFetchStudentSnapshot_(body) {

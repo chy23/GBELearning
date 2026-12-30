@@ -3,6 +3,7 @@ import type { UserProfile } from '@core/types';
 import { repository } from '@core/repository';
 import type { HonorBoardData } from '@core/repository';
 import { soundVfx } from '@modules/sound-vfx';
+import { PeerProfileModal } from '@modules/character-profile';
 import {
   ArrowLeft,
   Award,
@@ -25,6 +26,7 @@ export function HonorBoardView({ user, token, onBack }: HonorBoardViewProps) {
   const [tab, setTab] = useState<'weekly' | 'dual' | 'squads'>('weekly');
   const [board, setBoard] = useState<HonorBoardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [inspectPeerId, setInspectPeerId] = useState<string | null>(null);
 
   const loadBoard = useCallback(async () => {
     setLoading(true);
@@ -140,8 +142,18 @@ export function HonorBoardView({ user, token, onBack }: HonorBoardViewProps) {
                           </span>
                           <div>
                             <div className="font-extrabold text-slate-900 text-sm">
-                              {row.seatNo ? `${row.seatNo}號 ` : ''}
-                              {row.displayName}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  soundVfx.playClick();
+                                  setInspectPeerId(row.userId);
+                                }}
+                                title="點擊查看同學冒險名片"
+                                className="hover:text-indigo-700 underline decoration-dotted underline-offset-2 cursor-pointer"
+                              >
+                                {row.seatNo ? `${row.seatNo}號 ` : ''}
+                                {row.displayName}
+                              </button>
                               {isMe && (
                                 <span className="ml-1.5 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px]">
                                   我
@@ -282,6 +294,14 @@ export function HonorBoardView({ user, token, onBack }: HonorBoardViewProps) {
             </section>
           )}
         </>
+      )}
+
+      {inspectPeerId && (
+        <PeerProfileModal
+          targetUserId={inspectPeerId}
+          token={token}
+          onClose={() => setInspectPeerId(null)}
+        />
       )}
     </div>
   );

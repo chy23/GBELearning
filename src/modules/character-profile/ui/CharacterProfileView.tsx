@@ -16,7 +16,7 @@ import { soundVfx } from '@modules/sound-vfx';
 import { getStoryWorldRuntime } from '@modules/story-theme';
 import {
   computeCharacterProfileSummary,
-  PROFILE_MOTTOS,
+  getProfileMottosForStory,
   setSelectedProfileMotto,
   setSelectedProfileTitle,
 } from '../logic/profileEngine';
@@ -47,12 +47,13 @@ export function CharacterProfileView({
   onBack,
 }: CharacterProfileViewProps) {
   const [toast, setToast] = useState('');
-  const summary = computeCharacterProfileSummary(progress);
+  const activeWorld = getStoryWorldRuntime();
+  const summary = computeCharacterProfileSummary(progress, activeWorld.id);
+  const storyMottos = getProfileMottosForStory(activeWorld.id);
   const growth = getGrowthState(progress);
   const activePet = getActivePet(progress);
   const equippedMount = getEquippedMount(progress);
   const synergies = evaluateActiveSynergies(progress);
-  const activeWorld = getStoryWorldRuntime();
 
   function flashToast(msg: string) {
     setToast(msg);
@@ -236,7 +237,7 @@ export function CharacterProfileView({
             <Sparkles className="w-4 h-4 text-pink-500" /> 選擇我的冒險座右銘
           </h3>
           <div className="flex flex-wrap gap-2">
-            {PROFILE_MOTTOS.map((m) => {
+            {storyMottos.map((m) => {
               const active = summary.activeMotto === m;
               return (
                 <button

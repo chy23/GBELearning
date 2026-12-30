@@ -92,6 +92,37 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.28.0-beta.1',
+    date: '2026-12-30',
+    headline: '【Beta 測試版】大廳新增「🔥 全班世界魔王戰」開放戰報卡、一鍵最強配裝、查看隊友名片、7 大故事稱號在地化與一鍵刷新 GAS 核心！',
+    items: [
+      {
+        category: '功能',
+        title: '全班世界魔王戰開放時自動於大廳呈現「🔥 限時世界王戰報卡」（僅限 Beta 版）',
+        details:
+          '每週六日 08:00～18:00（或教師後台特開測試場）開放期間，大廳會自動呈現與守望者小隊一致的醒目火紅世界王即時血條與參戰人數卡，點擊即可直達世界王戰場。',
+      },
+      {
+        category: '功能',
+        title: '裝備頁新增「✨ 一鍵穿戴最強裝備（保留外觀幻化）」按鈕（僅限 Beta 版）',
+        details:
+          '自動依新手／轉職職業規則與裝備強化倍率計算各部位最高戰力裝備並一鍵穿戴，同時完整保留原本的外觀幻化設定。',
+      },
+      {
+        category: '功能',
+        title: '小隊＆榮譽榜支援點擊同學姓名彈出「👀 冒險名片」＋7 大故事稱號／座右銘在地化（僅限 Beta 版）',
+        details:
+          '新增安全的公開名片介面 fetchPeerProfile（自動剝離錯題本等私密資料），點擊隊友或榜上同學即可查看其造型、稱號、座右銘、裝備與寵物；角色稱號與座右銘全面隨 7 大故事情境自動在地化。',
+      },
+      {
+        category: '優化',
+        title: '教師後台新增「🔄 立即刷新 GAS 核心」一鍵按鈕（免等 10 分鐘快取）',
+        details:
+          '呼叫 gas/Code.gs 既有 refreshRemote 指令，老師更新後可一鍵強制 Google 試算表立刻載入最新版 gas/core.js。',
+      },
+    ],
+  },
+  {
     version: 'v1.27.0-beta.1',
     date: '2026-12-30',
     headline: '【Beta 測試版】全新建立「🪪 角色基本資料與冒險履歷」獨立模組，並全面改用台北時間（+08:00）紀錄試算表時間！',

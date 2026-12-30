@@ -181,6 +181,14 @@ export class LocalMockRepository implements IRepository {
     return { ok: true, user: profile, progress };
   }
 
+  async fetchPeerProfile(targetUserId: string): Promise<StudentSnapshotResult> {
+    return this.fetchStudentSnapshot(targetUserId);
+  }
+
+  async refreshGasCore(): Promise<{ ok: boolean; message?: string; error?: string }> {
+    return { ok: true, message: '本機測試模式無需刷新 GAS 核心' };
+  }
+
   async batchCreateStudents(students: StudentCreateInput[]): Promise<BatchCreateResult> {
     const users = this.getUsers();
     const existingSet = new Set(users.map((u) => u.username));

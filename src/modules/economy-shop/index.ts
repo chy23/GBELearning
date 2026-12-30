@@ -5,6 +5,7 @@ export {
   canEquipGearForClass,
   computeCombatStats,
   DEMON_REALM_REQUIRED_CLEAR_FLOOR,
+  equipBestGearSet,
   equipGearItem,
   exchangeGearWithBadges,
   getOwnedInventorySet,

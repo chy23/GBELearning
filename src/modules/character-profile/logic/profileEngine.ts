@@ -35,6 +35,52 @@ export const PROFILE_MOTTOS = [
   '真理之樹因我們的努力而閃耀！',
 ] as const;
 
+const STORY_MOTTOS: Record<string, readonly string[]> = {
+  job_life_island: [
+    '今日班表準時打卡，奧客通通交給我！',
+    '看完 SOP 失誤筆記，下次直接加薪！',
+    '存夠創業基金，夢想觀光大樓蓋起來！',
+    '阿凱店長罩著，每天業績創新高！',
+    '細心結帳不找錯錢，五星好評拿滿滿！',
+    '全班合資衝營收，我就是王牌店長！',
+  ],
+  rhythm_planet: [
+    '每答對一題都是 Perfect 完美節拍！',
+    '驅散走音雜訊，點亮巨蛋應援海！',
+    '彩排回放練熟了，下次穩炸全場！',
+    '跟著嘟嘟製作人，衝向傳奇巨星！',
+  ],
+  knowledge_monopoly: [
+    '擲出神骰收購地產，穩當知識首富！',
+    '避開財務地雷，下次收租加倍！',
+    '金幣先生神助攻，絕地大翻盤！',
+    '全班合力蓋起環球奇蹟地標！',
+  ],
+  cyber_debugger: [
+    '精準輸入修復指令，病毒 Bug 全清空！',
+    '看完除錯日誌，防毒效率翻倍！',
+    'Bit 小幫手上線，方舟 100% 順暢運作！',
+    '擊破藍屏魔王，登上工程師名人堂！',
+  ],
+  galactic_chef: [
+    '抓到黃金比例，端出閃亮滿漢全席！',
+    '翻完主廚秘傳筆記，下一鍋香到爆！',
+    '阿勺師認證，打倒黑暗料理團！',
+    '全班一起籌備宇宙級星際美食祭！',
+  ],
+  mystery_detective: [
+    '真相只有一個！鐵證反駁怪盜粗心！',
+    '案情重演筆記看穿破綻，一擊揭穿！',
+    '夏洛克柯基出動，拼出秘密藏寶圖！',
+    '細心觀察每個線索，成為傳奇名偵探！',
+  ],
+};
+
+export function getProfileMottosForStory(storyId?: string): readonly string[] {
+  if (storyId && STORY_MOTTOS[storyId]) return STORY_MOTTOS[storyId];
+  return PROFILE_MOTTOS;
+}
+
 export interface ProfileTitleOption {
   id: string;
   label: string;
@@ -78,7 +124,7 @@ export interface CharacterProfileSummary {
   };
 }
 
-export function getUnlockedTitles(progress: PlayerProgress): ProfileTitleOption[] {
+export function getUnlockedTitles(progress: PlayerProgress, storyId?: string): ProfileTitleOption[] {
   const growth = getGrowthState(progress);
   const ownedSet = getOwnedInventorySet(progress);
   const floors = progress.floors ?? { mandarin: 1, math: 1, social: 1, demon: 1 };
@@ -91,45 +137,52 @@ export function getUnlockedTitles(progress: PlayerProgress): ProfileTitleOption[
   const synergies = evaluateActiveSynergies(progress);
   const hasForest = synergies.some((s) => s.id === 'syn_forest');
 
+  const isJob = storyId === 'job_life_island';
+  const isRhythm = storyId === 'rhythm_planet';
+  const isMono = storyId === 'knowledge_monopoly';
+  const isCyber = storyId === 'cyber_debugger';
+  const isChef = storyId === 'galactic_chef';
+  const isDet = storyId === 'mystery_detective';
+
   return [
     {
       id: 'novice_sprout',
-      label: '見習新芽',
-      emoji: '🌱',
+      label: isJob ? '超商新兵' : isRhythm ? '地下練習生' : isMono ? '創業小資族' : isCyber ? '見習除錯員' : isChef ? '街角小當家' : isDet ? '見習小偵探' : '見習新芽',
+      emoji: isJob ? '🏪' : isRhythm ? '🎤' : isMono ? '🎲' : isCyber ? '💻' : isChef ? '🍳' : isDet ? '🔍' : '🌱',
       condition: '初始解鎖',
       unlocked: true,
     },
     {
       id: 'mist_traveler',
-      label: '破霧旅人',
+      label: isJob ? '正職達人' : isRhythm ? '潛力新星' : isMono ? '地產新貴' : isCyber ? '防火牆工程師' : isChef ? '副主廚' : isDet ? '銀牌警探' : '破霧旅人',
       emoji: '🧭',
       condition: '角色達 Lv.5',
       unlocked: progress.level >= 5,
     },
     {
       id: 'class_graduate',
-      label: '正式職業者',
+      label: isJob ? '王牌區店長' : isRhythm ? '主打偶像' : isMono ? '商業大亨' : isCyber ? '核心架構師' : isChef ? '摘星主廚' : isDet ? '首席推理師' : '正式職業者',
       emoji: '⚔️',
       condition: '達 Lv.10 並完成正式選擇職業',
       unlocked: !isNovicePlayer(progress),
     },
     {
       id: 'green_traveler',
-      label: '綠意旅人',
+      label: isJob ? '五星好評王' : '綠意旅人',
       emoji: '🌿',
       condition: '觸發【森林共鳴】套裝效果',
       unlocked: hasForest,
     },
     {
       id: 'weakness_buster',
-      label: '弱點克星',
+      label: isJob ? 'SOP 零失誤王' : isCyber ? '除錯達人' : '弱點克星',
       emoji: '📖',
       condition: '累計完成 10 題錯題訂正',
       unlocked: growth.wrongMasteredTotal >= 10,
     },
     {
       id: 'floor_challenger',
-      label: '百戰勇者',
+      label: isJob ? '夢想創辦人' : isRhythm ? '傳奇巨星' : isMono ? '知識首富' : isCyber ? '方舟守護神' : isChef ? '傳奇星際食神' : isDet ? '傳奇名偵探' : '百戰勇者',
       emoji: '🏰',
       condition: '各領域累計通關 15 層',
       unlocked: totalCleared >= 15,
@@ -175,19 +228,23 @@ export function setSelectedProfileMotto(progress: PlayerProgress, motto: string)
   };
 }
 
-export function computeCharacterProfileSummary(progress: PlayerProgress): CharacterProfileSummary {
+export function computeCharacterProfileSummary(
+  progress: PlayerProgress,
+  storyId?: string,
+): CharacterProfileSummary {
   const novice = isNovicePlayer(progress);
   const level = Math.max(1, progress.level || 1);
   const heroClass = progress.heroClass ?? 'swordsman';
   const classInfo = HERO_CLASSES[heroClass];
   const growth = getGrowthState(progress);
-  const titles = getUnlockedTitles(progress);
+  const titles = getUnlockedTitles(progress, storyId);
   const unlockedOnes = titles.filter((t) => t.unlocked);
   const activeTitle =
     growth.selectedTitle && unlockedOnes.some((t) => t.label === growth.selectedTitle)
       ? growth.selectedTitle
-      : (unlockedOnes[unlockedOnes.length - 1]?.label ?? '見習新芽');
-  const activeMotto = growth.selectedMotto || PROFILE_MOTTOS[0];
+      : (unlockedOnes[unlockedOnes.length - 1]?.label ?? titles[0]?.label ?? '見習新芽');
+  const storyMottos = getProfileMottosForStory(storyId);
+  const activeMotto = growth.selectedMotto || storyMottos[0];
 
   // 能力值來源拆解
   const baseRow: StatSourceRow = {

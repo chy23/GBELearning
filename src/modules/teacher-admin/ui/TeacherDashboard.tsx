@@ -157,6 +157,8 @@ export function TeacherDashboard({
   const [savingSiteUrl, setSavingSiteUrl] = useState(false);
   const [siteUrlSavedMsg, setSiteUrlSavedMsg] = useState('');
   const [creating, setCreating] = useState(false);
+  const [refreshingGas, setRefreshingGas] = useState(false);
+  const [gasRefreshMsg, setGasRefreshMsg] = useState('');
   const [updatingPwds, setUpdatingPwds] = useState(false);
   const [pendingDeleteUsernames, setPendingDeleteUsernames] = useState<string[]>([]);
   const [uniformPasswordDraft, setUniformPasswordDraft] = useState('');
@@ -1021,11 +1023,40 @@ export function TeacherDashboard({
               }
               window.location.reload();
             }}
-            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shrink-0"
+            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shrink-0 cursor-pointer"
           >
             套用 GAS 網址並重新連線
           </button>
+          {repository.mode === 'google_sheets' && repository.refreshGasCore && (
+            <button
+              type="button"
+              disabled={refreshingGas}
+              onClick={async () => {
+                setRefreshingGas(true);
+                setGasRefreshMsg('');
+                try {
+                  const res = await repository.refreshGasCore!(token);
+                  setGasRefreshMsg(
+                    res.ok
+                      ? `✅ ${res.message ?? '已強制從 GitHub 刷新最新 GAS 雲端核心！'}`
+                      : `⚠️ 刷新失敗：${res.error ?? '請稍後再試'}`,
+                  );
+                } finally {
+                  setRefreshingGas(false);
+                }
+              }}
+              className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-bold shrink-0 cursor-pointer"
+              title="不必等待 10 分鐘快取，立刻強制讓 Google 試算表載入最新版 gas/core.js"
+            >
+              {refreshingGas ? '刷新核心中…' : '🔄 立即刷新 GAS 核心'}
+            </button>
+          )}
         </div>
+        {gasRefreshMsg && (
+          <div className="rounded-xl bg-teal-50 border border-teal-200 px-3 py-1.5 text-xs font-bold text-teal-800">
+            {gasRefreshMsg}
+          </div>
+        )}
 
         <p className="text-[11px] text-slate-600 leading-relaxed">
           💡 若要讓全班 25 位學生的電腦／平板打開網址就自動連到你的試算表，請至 GitHub 儲存庫的{' '}

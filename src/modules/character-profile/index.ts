@@ -11,3 +11,4 @@ export type {
   StatSourceRow,
 } from './logic/profileEngine';
 export { CharacterProfileView } from './ui/CharacterProfileView';
+export { PeerProfileModal } from './ui/PeerProfileModal';

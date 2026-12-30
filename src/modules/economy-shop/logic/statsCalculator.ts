@@ -375,3 +375,60 @@ export function rollBattleLoot(
     bonusCoins: isDuplicate ? Math.max(30, Math.round(fallbackVal * 0.35)) : 0,
   };
 }
+
+/**
+ * 一鍵穿戴各部位戰鬥力最高的已擁有裝備（自動遵守新手／職業穿戴規則，並完全保留外觀幻化設定）
+ */
+export function equipBestGearSet(progress: PlayerProgress): {
+  changedCount: number;
+  nextProgress: PlayerProgress;
+} {
+  const novice = isNovicePlayer(progress);
+  const heroClass = progress.heroClass ?? 'swordsman';
+  const ownedSet = getOwnedInventorySet(progress);
+
+  function scoreItem(item: GearItem): number {
+    const mult = getEnhanceMultiplier(getGearEnhanceLevel(progress, item.id));
+    return Math.round(
+      item.atk * mult * 4 + item.def * mult * 3 + item.luck * mult * 2 + item.hp * mult * 0.6,
+    );
+  }
+
+  function pickBest(slot: GearItem['slot'], fallbackId: string | null): string | null {
+    const candidates = EQUIPMENT_CATALOG.filter(
+      (g) => g.slot === slot && ownedSet.has(g.id) && canEquipGearForClass(g, heroClass, !novice),
+    );
+    if (candidates.length === 0) return fallbackId;
+    candidates.sort((a, b) => scoreItem(b) - scoreItem(a));
+    return candidates[0].id;
+  }
+
+  const bestWeapon = pickBest('weapon', progress.equipment?.weaponId ?? null);
+  const bestArmor = pickBest('armor', progress.equipment?.armorId ?? null);
+  const bestOutfit = pickBest('outfit', progress.avatar?.outfitId ?? null) ?? progress.avatar.outfitId;
+  const bestAccessory = pickBest('accessory', progress.equipment?.accessoryId ?? null);
+
+  let changedCount = 0;
+  if (bestWeapon !== (progress.equipment?.weaponId ?? null)) changedCount += 1;
+  if (bestArmor !== (progress.equipment?.armorId ?? null)) changedCount += 1;
+  if (bestOutfit !== progress.avatar.outfitId) changedCount += 1;
+  if (bestAccessory !== (progress.equipment?.accessoryId ?? null)) changedCount += 1;
+
+  return {
+    changedCount,
+    nextProgress: {
+      ...progress,
+      equipment: {
+        ...progress.equipment,
+        weaponId: bestWeapon,
+        armorId: bestArmor,
+        accessoryId: bestAccessory,
+      },
+      avatar: {
+        ...progress.avatar,
+        outfitId: bestOutfit,
+      },
+      updatedAt: new Date().toISOString(),
+    },
+  };
+}
