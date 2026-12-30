@@ -123,6 +123,7 @@ export function TeacherDashboard({
   const [creating, setCreating] = useState(false);
   const [updatingPwds, setUpdatingPwds] = useState(false);
   const [uniformPasswordDraft, setUniformPasswordDraft] = useState('');
+  const [addStudentCount, setAddStudentCount] = useState<number>(5);
   const [createMessage, setCreateMessage] = useState('');
   const [showSlips, setShowSlips] = useState(false);
   const [questionSubject, setQuestionSubject] = useState<Subject>('mandarin');
@@ -421,12 +422,34 @@ export function TeacherDashboard({
     setCreateMessage('已產生 1～25 號學生名單與 6 位小寫英數混合密碼，可直接修改姓名或密碼後寫入 Google 試算表！');
   }
 
-  function handleAddRow() {
-    const nextNum = String(draftStudents.length + 1).padStart(2, '0');
-    setDraftStudents((prev) => [
-      ...prev,
-      { seatNo: nextNum, displayName: '', username: `s${nextNum}`, password: generateMixed6Password() },
-    ]);
+  function handleAddMultipleRows(rawCount: number) {
+    const count = Math.max(1, Math.min(60, Math.floor(Number(rawCount) || 1)));
+    setDraftStudents((prev) => {
+      const existingUsernames = new Set(prev.map((s) => s.username.trim().toLowerCase()));
+      let maxSeat = prev.reduce((acc, s) => {
+        const n = parseInt(String(s.seatNo ?? '').replace(/\D+/g, ''), 10);
+        return Number.isFinite(n) && n > acc ? n : acc;
+      }, prev.length);
+
+      const appended: StudentCreateInput[] = [];
+      for (let i = 0; i < count; i++) {
+        maxSeat += 1;
+        let numStr = String(maxSeat).padStart(2, '0');
+        while (existingUsernames.has(`s${numStr}`)) {
+          maxSeat += 1;
+          numStr = String(maxSeat).padStart(2, '0');
+        }
+        existingUsernames.add(`s${numStr}`);
+        appended.push({
+          seatNo: numStr,
+          displayName: `${numStr}號學生`,
+          username: `s${numStr}`,
+          password: generateMixed6Password(),
+        });
+      }
+      return [...prev, ...appended];
+    });
+    setCreateMessage(`✅ 已新增 ${count} 位學生（自動接續座號與 6 位英數密碼），核對後請按「建立並寫入試算表」！`);
   }
 
   function handleRandomizeAllPasswords() {
@@ -741,13 +764,27 @@ export function TeacherDashboard({
                 <Upload className="w-3.5 h-3.5" /> 匯入學生 CSV
                 <input type="file" accept=".csv,text/csv" onChange={handleUploadStudentsCsv} className="hidden" />
               </label>
-              <button
-                type="button"
-                onClick={handleAddRow}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold"
-              >
-                + 新增一位學生
-              </button>
+              <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white overflow-hidden">
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={addStudentCount}
+                  onChange={(e) => {
+                    const v = parseInt(e.target.value, 10);
+                    setAddStudentCount(Number.isNaN(v) ? 1 : Math.max(1, Math.min(60, v)));
+                  }}
+                  aria-label="欲新增學生人數"
+                  className="w-14 px-2 py-1.5 text-center text-xs font-extrabold text-slate-800 border-r border-slate-200 focus:outline-none focus:bg-teal-50"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleAddMultipleRows(addStudentCount)}
+                  className="inline-flex items-center gap-1 px-3 py-2 hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
+                >
+                  + 新增 {addStudentCount} 位學生
+                </button>
+              </div>
               <button
                 type="button"
                 disabled={creating}
