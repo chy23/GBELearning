@@ -354,6 +354,11 @@ export function App() {
 
   return (
     <div className={`min-h-screen student-bg ${screen.view !== 'battle' ? 'pb-24 lg:pb-0' : ''}`}>
+      {import.meta.env.VITE_APP_CHANNEL === 'beta' && (
+        <div className="bg-gradient-to-r from-amber-500 to-orange-500 text-white text-center px-3 py-1 text-[11px] font-extrabold tracking-wide print:hidden">
+          🧪 BETA 測試版（搶先體驗新故事與新功能・正式上課請使用正式版網址）
+        </div>
+      )}
       {isTeacherPreview && (
         <div className="sticky top-0 z-50 bg-indigo-700 text-white px-4 py-2.5 shadow-md print:hidden">
           <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold">

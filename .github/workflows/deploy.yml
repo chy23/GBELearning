@@ -1,8 +1,8 @@
-name: Deploy GBELearning to GitHub Pages
+name: Deploy GBELearning (Production + Beta) to GitHub Pages
 
 on:
   push:
-    branches: ['main']
+    branches: ['main', 'beta']
   workflow_dispatch:
 
 permissions:
@@ -18,23 +18,52 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout Production (main)
         uses: actions/checkout@v4
+        with:
+          ref: main
+          path: prod
+
+      - name: Checkout Beta (beta)
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: beta
+          path: beta
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: 'npm'
-      - name: Install dependencies
-        run: npm ci
-      - name: Build production bundle
-        run: npm run build
+
+      - name: Install & Build Production (main -> /)
+        working-directory: prod
+        run: npm ci && npm run build
         env:
           VITE_GAS_API_URL: ${{ vars.VITE_GAS_API_URL }}
+          VITE_APP_CHANNEL: prod
+
+      - name: Install & Build Beta (beta -> /beta/)
+        if: hashFiles('beta/package.json') != ''
+        working-directory: beta
+        run: npm ci && npm run build
+        env:
+          VITE_GAS_API_URL: ${{ vars.VITE_GAS_API_URL }}
+          VITE_APP_CHANNEL: beta
+
+      - name: Assemble Combined Pages Output
+        run: |
+          mkdir -p site-out
+          cp -r prod/dist/. site-out/
+          if [ -d beta/dist ]; then
+            mkdir -p site-out/beta
+            cp -r beta/dist/. site-out/beta/
+          fi
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./dist
+          path: ./site-out
 
   deploy:
     environment:
