@@ -92,6 +92,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.18.2',
+    date: '2026-12-30',
+    headline: '背包賣出史詩級以上裝備新增二次防呆提醒（提示未來組隊可交換）',
+    items: [
+      {
+        category: '優化',
+        title: '賣出史詩級以上裝備時跳出提醒彈窗，提供「放回背包」與「確定賣出」雙重防呆',
+        details:
+          '於 BackpackView 批量賣出流程攔截史詩／傳說／神話／永恆級裝備，彈出提醒「未來可能開放組隊系統，開放後裝備可以交換，你確定要賣出嗎？」並列出裝備清單；點選「放回背包」將自動移出賣出清單不賣出，點選「確定賣出」才執行賣出。',
+      },
+    ],
+  },
+  {
     version: 'v1.18.1',
     date: '2026-12-30',
     headline: '關卡開放全職業隨機掉寶、精良級裝備不限職業穿戴，背包新增跨職業賣出與未來組隊交換標示',

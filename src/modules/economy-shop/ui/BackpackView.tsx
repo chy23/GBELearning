@@ -16,6 +16,7 @@ import {
 import type { BackpackCategory, ResolvedBackpackItem } from '../logic/backpackEngine';
 import { soundVfx } from '@modules/sound-vfx';
 import {
+  AlertTriangle,
   ArrowLeft,
   Backpack,
   Coins,
@@ -44,6 +45,8 @@ const RARITY_BADGE: Record<ItemRarity, string> = {
   eternal: 'bg-slate-900 text-amber-300 border-amber-400',
 };
 
+const HIGH_RARITY_PROTECTED = new Set<ItemRarity>(['epic', 'legendary', 'mythic', 'eternal']);
+
 type FilterTab = 'all' | 'equipment' | 'pet' | 'island';
 
 interface BackpackRow {
@@ -56,6 +59,7 @@ interface BackpackRow {
 export function BackpackView({ progress, onBack, onOpenShop }: BackpackViewProps) {
   const [filter, setFilter] = useState<FilterTab>('all');
   const [sellCart, setSellCart] = useState<Record<string, number>>({});
+  const [showHighRaritySellConfirm, setShowHighRaritySellConfirm] = useState(false);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -131,12 +135,53 @@ export function BackpackView({ progress, onBack, onOpenShop }: BackpackViewProps
     setSellCart((prev) => ({ ...prev, [itemId]: maxSellable }));
   }
 
-  async function handleConfirmBulkSell() {
+  // 篩出待賣出清單中的「史詩級以上（史詩／傳說／神話／永恆）」裝備，供賣出前防呆提醒
+  const protectedEpicPlusInCart = useMemo(() => {
+    return rows
+      .filter((row) => {
+        const qty = Math.min(sellCart[row.meta.id] ?? 0, row.maxSellable);
+        if (qty <= 0) return false;
+        const gear = row.meta.category === 'equipment' ? EQUIPMENT_BY_ID[row.meta.id] : undefined;
+        return Boolean(gear && HIGH_RARITY_PROTECTED.has(gear.rarity));
+      })
+      .map((row) => ({
+        id: row.meta.id,
+        name: row.meta.name,
+        rarityLabel: row.meta.rarityLabel ?? '史詩',
+        qty: Math.min(sellCart[row.meta.id] ?? 0, row.maxSellable),
+      }));
+  }, [rows, sellCart]);
+
+  function handleRequestBulkSell() {
+    if (sellSummary.totalItems === 0) return;
+    if (protectedEpicPlusInCart.length > 0) {
+      soundVfx.playClick();
+      setShowHighRaritySellConfirm(true);
+      return;
+    }
+    void executeBulkSell();
+  }
+
+  function handleReturnProtectedToBackpack() {
+    soundVfx.playClick();
+    setShowHighRaritySellConfirm(false);
+    setSellCart((prev) => {
+      const next = { ...prev };
+      for (const item of protectedEpicPlusInCart) {
+        delete next[item.id];
+      }
+      return next;
+    });
+    setNotice('🎒 已將史詩級以上裝備放回背包，未進行賣出！');
+  }
+
+  async function executeBulkSell() {
     const entries = Object.entries(sellCart)
       .filter(([, qty]) => qty > 0)
       .map(([itemId, quantity]) => ({ itemId, quantity }));
     if (entries.length === 0) return;
 
+    setShowHighRaritySellConfirm(false);
     setBusy(true);
     setNotice('');
     try {
@@ -483,10 +528,56 @@ export function BackpackView({ progress, onBack, onOpenShop }: BackpackViewProps
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void handleConfirmBulkSell()}
+                onClick={handleRequestBulkSell}
                 className="clay-btn px-5 py-2 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs sm:text-sm font-extrabold"
               >
                 {busy ? '處理中…' : `確認批量賣出 (+${sellSummary.totalEarned})`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 賣出史詩級以上裝備二次確認彈窗（提醒未來開放組隊可交換） */}
+      {showHighRaritySellConfirm && (
+        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="clay-card max-w-md w-full p-6 space-y-4 text-center">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center">
+              <AlertTriangle className="w-8 h-8" />
+            </div>
+            <h3 className="font-display text-xl font-extrabold text-slate-900">
+              珍稀裝備賣出提醒
+            </h3>
+            <p className="text-sm text-slate-700 leading-relaxed font-semibold">
+              未來可能開放組隊系統，開放後裝備可以交換，你確定要賣出嗎？
+            </p>
+            <div className="rounded-2xl bg-purple-50 border border-purple-200 p-3 text-left space-y-1.5 max-h-40 overflow-y-auto">
+              <div className="text-[11px] font-extrabold text-purple-800">即將賣出的史詩級以上裝備：</div>
+              {protectedEpicPlusInCart.map((item) => (
+                <div key={item.id} className="flex items-center justify-between text-xs font-bold text-slate-800">
+                  <span>
+                    【{item.rarityLabel}】{item.name}
+                  </span>
+                  <span className="text-purple-700">× {item.qty}</span>
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleReturnProtectedToBackpack}
+                className="clay-btn py-2.5 rounded-xl bg-blue-600 border-blue-800 text-white text-sm font-extrabold cursor-pointer"
+              >
+                放回背包
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void executeBulkSell()}
+                className="clay-btn py-2.5 rounded-xl bg-rose-500 border-rose-700 text-white text-sm font-extrabold cursor-pointer"
+              >
+                確定賣出
               </button>
             </div>
           </div>
