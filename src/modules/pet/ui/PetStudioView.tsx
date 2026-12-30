@@ -218,6 +218,7 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
                           outfitId={activePet.outfitId}
                           accessoryId={activePet.accessoryId}
                           className="w-28 h-28"
+                          animate
                         />
                       </div>
                       <div className="space-y-2 flex-1">
@@ -313,6 +314,7 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
                           outfitId={pet.outfitId}
                           accessoryId={pet.accessoryId}
                           className="w-16 h-16 shrink-0"
+                          animate
                         />
                         <div>
                           <div className="font-extrabold text-slate-800 text-sm">
@@ -368,7 +370,7 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
                     )}
                   </div>
                   <div className="flex items-center gap-3">
-                    <PetPreview speciesId={sp.id} className="w-20 h-20 shrink-0" />
+                    <PetPreview speciesId={sp.id} className="w-20 h-20 shrink-0" animate />
                     <div>
                       <h3 className="font-display text-lg font-extrabold text-slate-900">{sp.name}</h3>
                       <p className="text-[11px] font-bold text-indigo-700">{sp.skillName}</p>

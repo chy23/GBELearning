@@ -1,24 +1,64 @@
 import { getAssetUrl } from '@data/assets/assetManifest';
-import { PET_COSMETIC_BY_ID, PET_SPECIES_BY_ID } from '@data/catalogs/petCatalog';
+import { isFlyingPet, PET_COSMETIC_BY_ID, PET_SPECIES_BY_ID } from '@data/catalogs/petCatalog';
 
 interface PetPreviewProps {
   speciesId: string;
   outfitId?: string | null;
   accessoryId?: string | null;
   className?: string;
+  /** 啟用依物種分流的行動動畫（飛翔、奔跑、彈跳、搖擺、爬行） */
+  animate?: boolean;
 }
 
-export function PetPreview({ speciesId, outfitId, accessoryId, className = 'w-24 h-24' }: PetPreviewProps) {
+function getPetLocomotionClass(speciesId: string): { body: string; shadow: string } {
+  if (isFlyingPet(speciesId)) {
+    return { body: 'anim-fly', shadow: 'anim-shadow-fly' };
+  }
+  if (speciesId === 'pet_slime' || speciesId === 'pet_rabbit' || speciesId === 'pet_hamster') {
+    return { body: 'anim-hop', shadow: 'anim-shadow-step' };
+  }
+  if (speciesId === 'pet_penguin' || speciesId === 'pet_otter') {
+    return { body: 'anim-waddle', shadow: 'anim-shadow-step' };
+  }
+  if (speciesId === 'pet_hedgehog') {
+    return { body: 'anim-crawl', shadow: 'anim-shadow-step' };
+  }
+  return { body: 'anim-gallop', shadow: 'anim-shadow-step' };
+}
+
+export function PetPreview({
+  speciesId,
+  outfitId,
+  accessoryId,
+  className = 'w-24 h-24',
+  animate = false,
+}: PetPreviewProps) {
   const species = PET_SPECIES_BY_ID[speciesId] ?? PET_SPECIES_BY_ID.pet_shiba;
   const customUrl = getAssetUrl('pets', speciesId);
   if (customUrl) {
+    if (!animate) {
+      return (
+        <img
+          src={customUrl}
+          alt={species.name}
+          className={`${className} object-contain select-none`}
+          draggable={false}
+        />
+      );
+    }
+    const motion = getPetLocomotionClass(speciesId);
     return (
-      <img
-        src={customUrl}
-        alt={species.name}
-        className={`${className} object-contain select-none`}
-        draggable={false}
-      />
+      <div className={`${className} relative flex flex-col items-center justify-center select-none`}>
+        <img
+          src={customUrl}
+          alt={species.name}
+          className={`w-full h-full object-contain relative z-10 ${motion.body}`}
+          draggable={false}
+        />
+        <div
+          className={`w-[58%] h-2 rounded-full bg-slate-900/25 blur-[2px] -mt-2 ${motion.shadow}`}
+        />
+      </div>
     );
   }
   const outfit = outfitId ? PET_COSMETIC_BY_ID[outfitId] : null;

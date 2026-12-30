@@ -1,22 +1,56 @@
 import { getAssetUrl } from '@data/assets/assetManifest';
-import { MOUNT_BY_ID } from '@data/catalogs/mountCatalog';
+import { isFlyingMount, MOUNT_BY_ID } from '@data/catalogs/mountCatalog';
 
 interface MountPreviewProps {
   mountId: string;
   className?: string;
+  /** 啟用依坐騎特性分流的行動動畫（飛翔、疾走、滑行、搖擺、慢爬） */
+  animate?: boolean;
 }
 
-export function MountPreview({ mountId, className = 'w-28 h-24' }: MountPreviewProps) {
+function getMountLocomotionClass(mountId: string): { body: string; shadow: string } {
+  if (isFlyingMount(mountId)) {
+    return { body: 'anim-fly', shadow: 'anim-shadow-fly' };
+  }
+  if (mountId === 'mnt_turtle') {
+    return { body: 'anim-crawl', shadow: 'anim-shadow-step' };
+  }
+  if (mountId === 'mnt_duck') {
+    return { body: 'anim-waddle', shadow: 'anim-shadow-step' };
+  }
+  if (mountId === 'mnt_scooter') {
+    return { body: 'anim-glide', shadow: 'anim-shadow-step' };
+  }
+  return { body: 'anim-gallop', shadow: 'anim-shadow-step' };
+}
+
+export function MountPreview({ mountId, className = 'w-28 h-24', animate = false }: MountPreviewProps) {
   const spec = MOUNT_BY_ID[mountId] ?? MOUNT_BY_ID.mnt_corgi;
   const customUrl = getAssetUrl('mounts', mountId);
   if (customUrl) {
+    if (!animate) {
+      return (
+        <img
+          src={customUrl}
+          alt={spec.name}
+          className={`${className} object-contain select-none`}
+          draggable={false}
+        />
+      );
+    }
+    const motion = getMountLocomotionClass(mountId);
     return (
-      <img
-        src={customUrl}
-        alt={spec.name}
-        className={`${className} object-contain select-none`}
-        draggable={false}
-      />
+      <div className={`${className} relative flex flex-col items-center justify-center select-none`}>
+        <img
+          src={customUrl}
+          alt={spec.name}
+          className={`w-full h-full object-contain relative z-10 ${motion.body}`}
+          draggable={false}
+        />
+        <div
+          className={`w-[62%] h-2.5 rounded-full bg-slate-900/25 blur-[2px] -mt-2 ${motion.shadow}`}
+        />
+      </div>
     );
   }
   const p = spec.primaryColor;

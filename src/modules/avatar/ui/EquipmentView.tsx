@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { HeroClass, PlayerProgress } from '@core/types';
 import { appStore } from '@core/store';
 import {
@@ -25,10 +25,13 @@ import {
   Heart,
   Lock,
   Palette,
+  Rotate3d,
   Shield,
   ShoppingBag,
   Sparkles,
   Swords,
+  Wind,
+  Footprints,
 } from 'lucide-react';
 
 interface EquipmentViewProps {
@@ -49,6 +52,27 @@ export function EquipmentView({
   const [activeSlot, setActiveSlot] = useState<GearSlot>('weapon');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [previewPose, setPreviewPose] = useState<'walk' | 'run' | 'spin360'>('walk');
+  const [attackSeq, setAttackSeq] = useState(0);
+  const [isAttacking, setIsAttacking] = useState(false);
+  const attackTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (attackTimerRef.current) window.clearTimeout(attackTimerRef.current);
+    };
+  }, []);
+
+  function triggerShowcaseAttack() {
+    if (heroClass === 'mage') soundVfx.playLoot();
+    else soundVfx.playCrit();
+    setAttackSeq((n) => n + 1);
+    setIsAttacking(true);
+    if (attackTimerRef.current) window.clearTimeout(attackTimerRef.current);
+    attackTimerRef.current = window.setTimeout(() => {
+      setIsAttacking(false);
+    }, 720);
+  }
 
   const heroClass = progress.heroClass ?? 'swordsman';
   const ownedSet = getOwnedInventorySet(progress);
@@ -155,16 +179,137 @@ export function EquipmentView({
       )}
 
       <div className="grid lg:grid-cols-12 gap-6">
-        {/* 左側：主角穿戴預覽＋即時戰鬥力 */}
+        {/* 左側：主角穿戴預覽＋互動動作展示台（行走／跑步／360° 旋轉／職業出招）＋即時戰鬥力 */}
         <div className="lg:col-span-4 space-y-4">
-          <div className="clay-card bg-gradient-to-b from-blue-50 via-indigo-50/70 to-amber-50/60 p-6 flex flex-col items-center justify-center relative overflow-hidden">
-            <AvatarPreview
-              avatar={progress.avatar}
-              equipment={progress.equipment}
-              className="w-44 h-48 sm:w-52 sm:h-56 relative z-10"
-            />
+          <div className="clay-card bg-gradient-to-b from-blue-50 via-indigo-50/70 to-amber-50/60 p-5 flex flex-col items-center justify-center relative overflow-hidden">
+            {/* 跑步疾風速度線 */}
+            {previewPose === 'run' && !isAttacking && (
+              <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                <span className="hero-speed-line absolute top-14 right-4 w-16 h-0.5 rounded-full bg-sky-400/70" />
+                <span
+                  className="hero-speed-line absolute top-24 right-8 w-20 h-1 rounded-full bg-indigo-400/60"
+                  style={{ animationDelay: '0.18s' }}
+                />
+                <span
+                  className="hero-speed-line absolute top-36 right-6 w-14 h-0.5 rounded-full bg-amber-400/70"
+                  style={{ animationDelay: '0.32s' }}
+                />
+              </div>
+            )}
+
+            {/* 360° 旋轉光環底座指示 */}
+            {previewPose === 'spin360' && !isAttacking && (
+              <div className="pointer-events-none absolute bottom-20 w-44 h-10 rounded-full border-2 border-dashed border-indigo-400/70 bg-indigo-200/20 animate-pulse" />
+            )}
+
+            {/* 職業專屬出招光效 */}
+            {isAttacking && (
+              <div
+                key={attackSeq}
+                className="hero-slash-arc pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
+              >
+                {heroClass === 'mage' ? (
+                  <div className="w-40 h-40 rounded-full border-4 border-indigo-400/90 bg-radial from-sky-300/45 via-purple-400/25 to-transparent shadow-[0_0_28px_rgba(99,102,241,0.75)]" />
+                ) : heroClass === 'archer' ? (
+                  <div className="flex flex-col gap-2 translate-x-10">
+                    <span className="w-24 h-1.5 rounded-full bg-gradient-to-r from-emerald-300 to-teal-500 shadow-[0_0_12px_#34d399]" />
+                    <span className="w-28 h-2 rounded-full bg-gradient-to-r from-amber-300 to-emerald-500 shadow-[0_0_14px_#fbbf24]" />
+                    <span className="w-24 h-1.5 rounded-full bg-gradient-to-r from-emerald-300 to-teal-500 shadow-[0_0_12px_#34d399]" />
+                  </div>
+                ) : heroClass === 'rogue' ? (
+                  <div className="relative w-40 h-40">
+                    <span className="absolute inset-x-0 top-1/2 h-2 -rotate-30 rounded-full bg-gradient-to-r from-transparent via-fuchsia-500 to-purple-300 shadow-[0_0_16px_#d946ef]" />
+                    <span className="absolute inset-x-0 top-1/2 h-2 rotate-25 rounded-full bg-gradient-to-r from-transparent via-violet-500 to-amber-200 shadow-[0_0_16px_#8b5cf6]" />
+                  </div>
+                ) : (
+                  <div className="w-36 h-36 rounded-full border-r-[10px] border-t-[6px] border-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.85)] translate-x-8" />
+                )}
+              </div>
+            )}
+
+            {/* 主角立體舞台 */}
+            <div className="hero-stage-3d relative z-10 flex flex-col items-center justify-center py-2">
+              <div
+                key={isAttacking ? `atk-${attackSeq}` : previewPose}
+                className={
+                  isAttacking
+                    ? 'hero-anim-attack'
+                    : previewPose === 'spin360'
+                      ? 'hero-anim-spin360'
+                      : previewPose === 'run'
+                        ? 'hero-anim-run'
+                        : 'hero-anim-walk'
+                }
+              >
+                <AvatarPreview
+                  avatar={progress.avatar}
+                  equipment={progress.equipment}
+                  heroClass={heroClass}
+                  className="w-44 h-48 sm:w-52 sm:h-56"
+                />
+              </div>
+              <div
+                className={`w-28 h-3.5 rounded-full bg-slate-900/25 blur-[2.5px] -mt-2 ${
+                  previewPose === 'run' ? 'anim-shadow-fly' : 'anim-shadow-step'
+                }`}
+              />
+            </div>
+
             <div className="mt-2 px-3.5 py-1 rounded-full bg-slate-900 text-amber-300 font-display text-xs font-extrabold inline-flex items-center gap-1">
               <Sparkles className="w-3.5 h-3.5" /> 戰鬥力 CP {stats.combatPower}
+            </div>
+
+            {/* 專屬動作控制列：行走／跑步／360° 旋轉／施展出招 */}
+            <div className="mt-3.5 w-full grid grid-cols-2 gap-1.5 relative z-10">
+              <button
+                type="button"
+                onClick={() => {
+                  soundVfx.playClick();
+                  setPreviewPose('walk');
+                }}
+                className={`inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
+                  previewPose === 'walk' && !isAttacking
+                    ? 'bg-blue-600 text-white border-blue-700 shadow-xs'
+                    : 'bg-white/90 text-slate-700 border-slate-200 hover:bg-blue-50'
+                }`}
+              >
+                <Footprints className="w-3.5 h-3.5" /> 行走
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundVfx.playClick();
+                  setPreviewPose('run');
+                }}
+                className={`inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
+                  previewPose === 'run' && !isAttacking
+                    ? 'bg-sky-600 text-white border-sky-700 shadow-xs'
+                    : 'bg-white/90 text-slate-700 border-slate-200 hover:bg-sky-50'
+                }`}
+              >
+                <Wind className="w-3.5 h-3.5" /> 跑步
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundVfx.playClick();
+                  setPreviewPose((p) => (p === 'spin360' ? 'walk' : 'spin360'));
+                }}
+                className={`inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
+                  previewPose === 'spin360' && !isAttacking
+                    ? 'bg-indigo-600 text-white border-indigo-700 shadow-xs'
+                    : 'bg-white/90 text-slate-700 border-slate-200 hover:bg-indigo-50'
+                }`}
+              >
+                <Rotate3d className="w-3.5 h-3.5" /> 360° 旋轉
+              </button>
+              <button
+                type="button"
+                onClick={triggerShowcaseAttack}
+                className="inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl text-[11px] font-extrabold border border-amber-500 bg-amber-400 hover:bg-amber-300 text-slate-900 shadow-xs transition cursor-pointer"
+              >
+                <Swords className="w-3.5 h-3.5" /> 施展出招
+              </button>
             </div>
           </div>
 

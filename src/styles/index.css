@@ -344,6 +344,243 @@ textarea {
   animation: islandFurnitureBounce 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
+/* 寵物與坐騎專頁：依物種分流之行動動畫（飛、跑、跳、搖擺、爬、滑行） */
+@keyframes creatureFly {
+  0%, 100% {
+    transform: translate3d(-4px, -2px, 0) rotate(-3deg) scale(1);
+  }
+  25% {
+    transform: translate3d(2px, -11px, 0) rotate(2deg) scale(1.03, 0.98);
+  }
+  50% {
+    transform: translate3d(5px, -5px, 0) rotate(4deg) scale(1);
+  }
+  75% {
+    transform: translate3d(-1px, -12px, 0) rotate(-2deg) scale(1.03, 0.98);
+  }
+}
+
+@keyframes creatureGallop {
+  0%, 100% {
+    transform: translate3d(-4px, 0, 0) rotate(-2.5deg) scale(1.04, 0.96);
+  }
+  35% {
+    transform: translate3d(3px, -7px, 0) rotate(4deg) scale(0.97, 1.04);
+  }
+  65% {
+    transform: translate3d(5px, -1px, 0) rotate(1deg) scale(1.03, 0.97);
+  }
+}
+
+@keyframes creatureHop {
+  0%, 100% {
+    transform: translate3d(0, 1px, 0) scale(1.1, 0.88);
+  }
+  22% {
+    transform: translate3d(2px, -11px, 0) rotate(3deg) scale(0.93, 1.08);
+  }
+  52% {
+    transform: translate3d(0, 1px, 0) scale(1.08, 0.9);
+  }
+  76% {
+    transform: translate3d(-2px, -8px, 0) rotate(-3deg) scale(0.95, 1.06);
+  }
+}
+
+@keyframes creatureWaddle {
+  0%, 100% {
+    transform: translate3d(-3px, 0, 0) rotate(-6deg);
+  }
+  25% {
+    transform: translate3d(0, -4px, 0) rotate(0deg) scale(1.02, 0.98);
+  }
+  50% {
+    transform: translate3d(3px, 0, 0) rotate(6deg);
+  }
+  75% {
+    transform: translate3d(0, -4px, 0) rotate(0deg) scale(1.02, 0.98);
+  }
+}
+
+@keyframes creatureCrawl {
+  0%, 100% {
+    transform: translate3d(-5px, 0, 0) rotate(-1.5deg) scale(1.03, 0.97);
+  }
+  50% {
+    transform: translate3d(5px, -2px, 0) rotate(2deg) scale(0.98, 1.02);
+  }
+}
+
+@keyframes creatureGlide {
+  0%, 100% {
+    transform: translate3d(-6px, 0, 0) rotate(-4deg);
+  }
+  50% {
+    transform: translate3d(6px, -4px, 0) rotate(2.5deg);
+  }
+}
+
+@keyframes shadowPulseFly {
+  0%, 100% {
+    transform: scale(0.9);
+    opacity: 0.28;
+  }
+  50% {
+    transform: scale(0.65);
+    opacity: 0.16;
+  }
+}
+
+@keyframes shadowPulseStep {
+  0%, 100% {
+    transform: scale(1.05);
+    opacity: 0.34;
+  }
+  50% {
+    transform: scale(0.84);
+    opacity: 0.22;
+  }
+}
+
+.anim-fly {
+  animation: creatureFly 2.1s ease-in-out infinite;
+}
+.anim-gallop {
+  animation: creatureGallop 0.85s ease-in-out infinite;
+}
+.anim-hop {
+  animation: creatureHop 1.25s ease-in-out infinite;
+}
+.anim-waddle {
+  animation: creatureWaddle 1.05s ease-in-out infinite;
+}
+.anim-crawl {
+  animation: creatureCrawl 2.2s ease-in-out infinite;
+}
+.anim-glide {
+  animation: creatureGlide 1.5s ease-in-out infinite;
+}
+.anim-shadow-fly {
+  animation: shadowPulseFly 2.1s ease-in-out infinite;
+}
+.anim-shadow-step {
+  animation: shadowPulseStep 0.85s ease-in-out infinite;
+}
+
+/* 裝備頁主角互動展示動畫（行走／跑步／360° 旋轉／出招） */
+.hero-stage-3d {
+  perspective: 900px;
+}
+
+@keyframes heroWalk {
+  0%, 100% {
+    transform: translate3d(-3px, 0, 0) rotate(-2deg) scale(1.02, 0.98);
+  }
+  25% {
+    transform: translate3d(0, -5px, 0) rotate(1.5deg) scale(0.98, 1.03);
+  }
+  50% {
+    transform: translate3d(3px, 0, 0) rotate(2deg) scale(1.02, 0.98);
+  }
+  75% {
+    transform: translate3d(0, -5px, 0) rotate(-1.5deg) scale(0.98, 1.03);
+  }
+}
+
+@keyframes heroRun {
+  0%, 100% {
+    transform: translate3d(-5px, 1px, 0) rotate(6deg) scale(1.06, 0.94);
+  }
+  45% {
+    transform: translate3d(6px, -11px, 0) rotate(10deg) scale(0.95, 1.06);
+  }
+}
+
+@keyframes heroSpin360 {
+  0% {
+    transform: rotateY(0deg) translateY(0px);
+  }
+  25% {
+    transform: rotateY(90deg) translateY(-4px);
+  }
+  50% {
+    transform: rotateY(180deg) translateY(0px);
+  }
+  75% {
+    transform: rotateY(270deg) translateY(-4px);
+  }
+  100% {
+    transform: rotateY(360deg) translateY(0px);
+  }
+}
+
+@keyframes heroAttackStrike {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  22% {
+    transform: translate3d(-18px, 3px, 0) scale(0.92, 1.06) rotate(-12deg);
+  }
+  48% {
+    transform: translate3d(28px, -10px, 0) scale(1.16, 0.92) rotate(14deg);
+  }
+  72% {
+    transform: translate3d(14px, -4px, 0) scale(1.05, 0.98) rotate(6deg);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes speedLineFlow {
+  0% {
+    transform: translateX(30px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateX(-85px);
+    opacity: 0;
+  }
+}
+
+@keyframes slashArcPop {
+  0% {
+    transform: scale(0.4) rotate(-35deg);
+    opacity: 0;
+  }
+  35% {
+    transform: scale(1.15) rotate(8deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.45) rotate(26deg);
+    opacity: 0;
+  }
+}
+
+.hero-anim-walk {
+  animation: heroWalk 1.15s ease-in-out infinite;
+}
+.hero-anim-run {
+  animation: heroRun 0.52s ease-in-out infinite;
+}
+.hero-anim-spin360 {
+  transform-style: preserve-3d;
+  animation: heroSpin360 3.2s linear infinite;
+}
+.hero-anim-attack {
+  animation: heroAttackStrike 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.hero-speed-line {
+  animation: speedLineFlow 0.55s linear infinite;
+}
+.hero-slash-arc {
+  animation: slashArcPop 0.62s ease-out forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .clay-card,
   .clay-btn,
@@ -353,7 +590,21 @@ textarea {
   .island-particle,
   .island-firefly,
   .island-pop-float,
-  .island-furniture-bounce {
+  .island-furniture-bounce,
+  .anim-fly,
+  .anim-gallop,
+  .anim-hop,
+  .anim-waddle,
+  .anim-crawl,
+  .anim-glide,
+  .anim-shadow-fly,
+  .anim-shadow-step,
+  .hero-anim-walk,
+  .hero-anim-run,
+  .hero-anim-spin360,
+  .hero-anim-attack,
+  .hero-speed-line,
+  .hero-slash-arc {
     animation: none !important;
     transition: none !important;
   }

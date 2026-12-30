@@ -88,7 +88,7 @@ export function MountStableView({ progress, onBack }: MountStableViewProps) {
       {equipped && MOUNT_BY_ID[equipped.mountId] && (
         <div className="clay-card p-5 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-blue-50 via-white to-amber-50">
           <div className="flex items-center gap-4">
-            <MountPreview mountId={equipped.mountId} className="w-28 h-24 shrink-0" />
+            <MountPreview mountId={equipped.mountId} className="w-28 h-24 shrink-0" animate />
             <div>
               <span className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700">
                 <Sparkles className="w-3 h-3" /> 目前騎乘中・{MOUNT_BY_ID[equipped.mountId].speedTag}
@@ -138,8 +138,8 @@ export function MountStableView({ progress, onBack }: MountStableViewProps) {
                   )}
                 </div>
 
-                <div className="flex items-center justify-center py-1">
-                  <MountPreview mountId={mnt.id} className="w-36 h-28" />
+                <div className="flex items-center justify-center py-2">
+                  <MountPreview mountId={mnt.id} className="w-36 h-28" animate />
                 </div>
 
                 <h3 className="font-display text-lg font-extrabold text-slate-900">{mnt.name}</h3>
