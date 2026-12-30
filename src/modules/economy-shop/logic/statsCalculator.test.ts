@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultProgress } from '@core/types';
 import {
+  canEquipGearForClass,
   computeCombatStats,
   equipGearItem,
   exchangeGearWithBadges,
@@ -9,6 +10,7 @@ import {
   rollBattleLoot,
   switchHeroClass,
 } from './statsCalculator';
+import { EQUIPMENT_BY_ID } from '@data/catalogs/equipmentCatalog';
 
 describe('economy-shop/logic/statsCalculator (4 classes × 7 tiers × Demon Realm)', () => {
   it('applies class bonuses and restores stats accurately when swapping gear', () => {
@@ -85,5 +87,28 @@ describe('economy-shop/logic/statsCalculator (4 classes × 7 tiers × Demon Real
       () => 0.21,
     );
     expect(missDemon.dropped).toBe(false);
+  });
+
+  it('allows any class to equip Uncommon gear and allows cross-class drops in normal dungeons', () => {
+    const mage = switchHeroClass(createDefaultProgress('stu-m'), 'mage');
+    const swUncommon = EQUIPMENT_BY_ID.sw_uncommon_knight;
+    expect(swUncommon).toBeDefined();
+    expect(canEquipGearForClass(swUncommon, 'mage')).toBe(true);
+
+    mage.inventoryIds = [...mage.inventoryIds, 'sw_uncommon_knight', 'sw_rare_frost'];
+    expect(equipGearItem(mage, 'sw_uncommon_knight').ok).toBe(true);
+    expect(equipGearItem(mage, 'sw_rare_frost').ok).toBe(false);
+
+    // 一般關卡掉寶不限定只有自己職業，會掉落跨職業裝備
+    const classesSeen = new Set<string>();
+    for (let i = 0; i < 60; i++) {
+      let step = 0;
+      const res = rollBattleLoot(
+        { luck: 50, floor: 10, isDemonRealm: false, heroClass: 'swordsman', ownedIds: [] },
+        () => (step++ === 0 ? 0.01 : (i + 0.5) / 60),
+      );
+      if (res.dropped && res.item) classesSeen.add(res.item.classReq);
+    }
+    expect(classesSeen.size).toBeGreaterThan(2);
   });
 });

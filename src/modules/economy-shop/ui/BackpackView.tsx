@@ -4,7 +4,7 @@ import { appStore } from '@core/store';
 import { EQUIPMENT_BY_ID, getClassLabel } from '@data/catalogs/equipmentCatalog';
 import type { ItemRarity } from '@data/catalogs/equipmentCatalog';
 import { getAssetUrl, getGearIconUrl } from '@data/assets/assetManifest';
-import { equipGearItem } from '../logic/statsCalculator';
+import { canEquipGearForClass, equipGearItem } from '../logic/statsCalculator';
 import {
   bulkSellItems,
   getInUseCount,
@@ -264,6 +264,11 @@ export function BackpackView({ progress, onBack, onOpenShop }: BackpackViewProps
         ))}
       </div>
 
+      {/* 跨職業裝備賣出與未來組隊交換說明 */}
+      <div className="rounded-2xl bg-indigo-50/85 border border-indigo-200 px-4 py-2.5 text-xs font-bold text-indigo-900">
+        💡 關卡掉落物涵蓋四大職業裝備！<strong>精良級裝備不限職業皆可穿戴</strong>；其餘跨職業裝備目前可直接批量賣出換取星光碎片，未來開放 3～5 人組隊後亦可與隊友進行「同等級裝備交換」！
+      </div>
+
       {filteredRows.length === 0 ? (
         <div className="clay-card p-10 text-center space-y-2">
           <div className="text-base font-extrabold text-slate-700">此分類目前沒有收納物品</div>
@@ -274,7 +279,10 @@ export function BackpackView({ progress, onBack, onOpenShop }: BackpackViewProps
           {filteredRows.map(({ meta, ownedCount, inUseCount, maxSellable }) => {
             const sellQty = Math.min(sellCart[meta.id] ?? 0, maxSellable);
             const gear = meta.category === 'equipment' ? EQUIPMENT_BY_ID[meta.id] : undefined;
-            const classMatches = !gear || gear.classReq === 'all' || gear.classReq === currentClass;
+            const classMatches = !gear || canEquipGearForClass(gear, currentClass);
+            const isUncommonCrossClass =
+              Boolean(gear && gear.rarity === 'uncommon' && gear.classReq !== 'all' && gear.classReq !== currentClass);
+            const isLockedCrossClass = Boolean(gear && !classMatches);
             const isHeroEquipped =
               gear &&
               ((gear.slot === 'outfit' && progress.avatar.outfitId === gear.id) ||
@@ -313,6 +321,16 @@ export function BackpackView({ progress, onBack, onOpenShop }: BackpackViewProps
                       {inUseCount > 0 && (
                         <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
                           <Check className="w-3 h-3" /> {isHeroEquipped ? '裝備中' : '使用中'}
+                        </span>
+                      )}
+                      {isUncommonCrossClass && (
+                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                          ✨ 精良不限職業
+                        </span>
+                      )}
+                      {isLockedCrossClass && (
+                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 border border-violet-300">
+                          🔄 跨職業（可賣／未來可換）
                         </span>
                       )}
                     </div>
@@ -359,10 +377,14 @@ export function BackpackView({ progress, onBack, onOpenShop }: BackpackViewProps
                       type="button"
                       disabled={busy || !classMatches}
                       onClick={() => void handleEquip(gear.id)}
-                      className="clay-btn w-full py-2 rounded-xl bg-blue-600 border-blue-800 disabled:bg-slate-200 disabled:border-slate-300 disabled:text-slate-400 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1"
+                      className="clay-btn w-full py-2 rounded-xl bg-blue-600 border-blue-800 disabled:bg-slate-200 disabled:border-slate-300 disabled:text-slate-500 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
-                      {classMatches ? '立即穿戴裝備' : `限【${getClassLabel(gear.classReq)}】穿戴`}
+                      {classMatches
+                        ? isUncommonCrossClass
+                          ? '立即穿戴（精良不限職業）'
+                          : '立即穿戴裝備'
+                        : `限【${getClassLabel(gear.classReq)}】（可賣出／未來組隊同階交換）`}
                     </button>
                   )}
 

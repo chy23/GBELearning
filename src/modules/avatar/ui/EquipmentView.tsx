@@ -10,6 +10,7 @@ import {
 } from '@data/catalogs/equipmentCatalog';
 import type { GearItem, GearSlot } from '@data/catalogs/equipmentCatalog';
 import {
+  canEquipGearForClass,
   computeCombatStats,
   equipGearItem,
   getOwnedInventorySet,
@@ -80,7 +81,7 @@ export function EquipmentView({
 
   const items = getGearBySlot(activeSlot).filter((item) => {
     if (activeSlot !== 'weapon') return true;
-    return item.classReq === 'all' || item.classReq === heroClass;
+    return canEquipGearForClass(item, heroClass);
   });
 
   function isEquipped(item: GearItem): boolean {

@@ -92,6 +92,25 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.18.1',
+    date: '2026-12-30',
+    headline: '關卡開放全職業隨機掉寶、精良級裝備不限職業穿戴，背包新增跨職業賣出與未來組隊交換標示',
+    items: [
+      {
+        category: '功能',
+        title: '一般關卡與魔界關卡皆可隨機掉落四大職業裝備，跨職業裝備可賣出並預留未來組隊同等級交換',
+        details:
+          '移除 rollBattleLoot 一般關卡僅限掉本職業的限制，四大職業非新手裝備皆有機會於通關時隨機掉落；背包清晰標示跨職業裝備「可賣出／未來組隊同階交換」，並保留完整批量賣出功能。',
+      },
+      {
+        category: '功能',
+        title: '精良級裝備改為不限職業皆可自由穿戴',
+        details:
+          '建立統一判定函式 canEquipGearForClass，套用於裝備穿戴、戰力計算、裝備頁清單與背包快速穿戴，所有精良級（Uncommon）武器與裝備皆不受職業限制。',
+      },
+    ],
+  },
+  {
     version: 'v1.18.0',
     date: '2026-12-30',
     headline: '全新「技能與轉職殿堂」模組上線：新手技能、Lv.10 永久轉職鎖定、五階職業技能樹與每升等 +2 技能點配點',

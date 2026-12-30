@@ -58,6 +58,18 @@ export function isDemonRealmUnlocked(progress: PlayerProgress): boolean {
 /**
  * 嚴格遵守 RPG Modifier Stack：基礎等級 + 職業傾向 + 四欄位裝備（武器／防具／衣服／飾品）
  */
+/**
+ * 判斷指定職業是否可穿戴此裝備：
+ * - 通用裝備（classReq === 'all'）全職業皆可穿戴
+ * - 精良級裝備（rarity === 'uncommon'）不限職業，全職業皆可穿戴
+ * - 其餘稀有度須符合裝備限定職業
+ */
+export function canEquipGearForClass(item: GearItem, heroClass: HeroClass): boolean {
+  if (item.classReq === 'all') return true;
+  if (item.rarity === 'uncommon') return true;
+  return item.classReq === heroClass;
+}
+
 export function computeCombatStats(progress: PlayerProgress): CombatStats {
   const level = Math.max(1, progress.level || 1);
   const classInfo = HERO_CLASSES[progress.heroClass ?? 'swordsman'];
@@ -79,7 +91,7 @@ export function computeCombatStats(progress: PlayerProgress): CombatStats {
     if (!entry.id) continue;
     const gear = EQUIPMENT_BY_ID[entry.id];
     if (!gear) continue;
-    if (gear.classReq !== 'all' && gear.classReq !== (progress.heroClass ?? 'swordsman')) continue;
+    if (!canEquipGearForClass(gear, progress.heroClass ?? 'swordsman')) continue;
     mods.push({
       source: `${entry.slot}:${gear.id}`,
       atk: gear.atk,
@@ -224,8 +236,11 @@ export function equipGearItem(
   }
 
   const heroClass = progress.heroClass ?? 'swordsman';
-  if (item.classReq !== 'all' && item.classReq !== heroClass) {
-    return { ok: false, error: `這件裝備僅限【${HERO_CLASSES[item.classReq].name}】穿戴，請先切換職業！` };
+  if (!canEquipGearForClass(item, heroClass)) {
+    return {
+      ok: false,
+      error: `這件裝備僅限【${HERO_CLASSES[item.classReq as HeroClass].name}】穿戴（目前可於背包賣出，未來組隊後可與隊友交換同等級裝備）！`,
+    };
   }
 
   if (item.slot === 'outfit') {
@@ -264,7 +279,7 @@ export function rollBattleLoot(
   params: LootRollParams,
   rng: () => number = Math.random,
 ): LootDropResult {
-  const { luck, floor, isDemonRealm, heroClass, ownedIds } = params;
+  const { luck, floor, isDemonRealm, ownedIds } = params;
 
   const dropChance = isDemonRealm
     ? Math.min(0.2, 0.08 + (luck * 0.12) / (luck + 50))
@@ -298,10 +313,10 @@ export function rollBattleLoot(
     };
   }
 
-  // 魔界副本可掉落全職業所有非新手裝備；一般三科優先掉落適合當前職業或全職業通用裝備
+  // 關卡掉落物不限自己職業！所有非新手裝備（四大職業與通用）皆有機會掉落，
+  // 跨職業裝備目前可於背包賣出，未來開放 3～5 人組隊後亦可與隊友以同等級裝備交換。
   const eligible = EQUIPMENT_CATALOG.filter((item) => {
     if (STARTER_ITEM_IDS.includes(item.id as (typeof STARTER_ITEM_IDS)[number])) return false;
-    if (!isDemonRealm && item.classReq !== 'all' && item.classReq !== heroClass) return false;
     return (rarityWeights[item.rarity] ?? 0) > 0;
   });
 
