@@ -419,3 +419,10 @@ export const PET_COSMETIC_BY_ID: Record<string, PetCosmetic> = Object.fromEntrie
 export const PET_FOOD_BY_ID: Record<string, PetFood> = Object.fromEntries(
   PET_FOODS.map((f) => [f.id, f]),
 );
+
+/** 會飛天的空中系寵物（貓頭鷹、雲龍、鳳凰） */
+export const FLYING_PET_IDS = new Set<string>(['pet_owl', 'pet_dragon', 'pet_phoenix']);
+
+export function isFlyingPet(speciesId?: string | null): boolean {
+  return Boolean(speciesId && FLYING_PET_IDS.has(speciesId));
+}

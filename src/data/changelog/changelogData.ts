@@ -92,6 +92,25 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.14.0',
+    date: '2026-12-30',
+    headline: '實裝「真騎乘系統」、空中／陸地夥伴分層翱翔與電影級多段出招動畫',
+    items: [
+      {
+        category: '美術',
+        title: '主角正式「騎上坐騎」，飛天寵物與飛天坐騎高空翱翔、陸地夥伴腳踏實地',
+        details:
+          '建立 isFlyingPet（鳳凰／貓頭鷹／雲龍）與 isFlyingMount（觔斗雲／飛天掃帚／飛天鯨／獅鷲／天馬／星辰魔龍）分層系統；於戰鬥舞台與 2.5D 小島中主角直接騎坐於坐騎背鞍上，空中系夥伴於高空 8 字形盤旋並投射動態地面陰影與星光尾流。',
+      },
+      {
+        category: '優化',
+        title: '全面升級角色、坐騎、寵物與魔王的動態待機與多段式出招動畫',
+        details:
+          '告別單調原地跳躍！導入呼吸擠壓伸展、蓄力後拉光環、衝刺殘影、雙重斬擊光弧、飛天寵物高空俯衝連擊、陸地寵物飛撲與魔王暗霧撲擊受擊反震動畫。',
+      },
+    ],
+  },
+  {
     version: 'v1.13.0',
     date: '2026-12-30',
     headline: '主角全面升級 Nano Banana 3 四大職業精繪立繪（初階／史詩神裝進化）＋全 7 階裝備獨立圖示',

@@ -215,3 +215,17 @@ export const MOUNT_CATALOG: MountSpec[] = [
 export const MOUNT_BY_ID: Record<string, MountSpec> = Object.fromEntries(
   MOUNT_CATALOG.map((m) => [m.id, m]),
 );
+
+/** 會飛天的空中系坐騎（觔斗雲、飛天掃帚、飛天鯨、獅鷲、天馬、星辰魔龍） */
+export const FLYING_MOUNT_IDS = new Set<string>([
+  'mnt_cloud',
+  'mnt_broom',
+  'mnt_whale',
+  'mnt_griffin',
+  'mnt_pegasus',
+  'mnt_mechadragon',
+]);
+
+export function isFlyingMount(mountId?: string | null): boolean {
+  return Boolean(mountId && FLYING_MOUNT_IDS.has(mountId));
+}

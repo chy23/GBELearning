@@ -13,6 +13,8 @@ import {
 import { AvatarPreview } from '@modules/avatar';
 import { getActivePet, PetPreview } from '@modules/pet';
 import { getEquippedMount, MountPreview } from '@modules/mount';
+import { isFlyingPet } from '@data/catalogs/petCatalog';
+import { isFlyingMount } from '@data/catalogs/mountCatalog';
 import { soundVfx } from '@modules/sound-vfx';
 import {
   buyIslandFurniture,
@@ -52,11 +54,13 @@ export function IslandHomeView({ progress, onBack }: IslandHomeViewProps) {
   const islandBonus = getIslandBonus(progress);
   const activePet = getActivePet(progress);
   const equippedMount = getEquippedMount(progress);
+  const mountFlies = isFlyingMount(equippedMount?.mountId);
+  const petFlies = isFlyingPet(activePet?.speciesId);
 
   const placementMap = new Map(placements.map((p) => [`${p.gridX},${p.gridY}`, p]));
   const selectedPlacement = placements.find((p) => p.instanceId === selectedInstanceId) ?? null;
 
-  // 人物、出戰寵物、騎乘坐騎於小島上自主漫步狀態（自動避開已擺放家具格）
+  // 人物（有坐騎時直接騎乘於坐騎上）與出戰寵物於小島自主漫步／飛翔（飛天系可自由飛越家具上空）
   interface WalkerPos {
     x: number;
     y: number;
@@ -64,21 +68,19 @@ export function IslandHomeView({ progress, onBack }: IslandHomeViewProps) {
   }
   const [heroPos, setHeroPos] = useState<WalkerPos>({ x: 3, y: 2, facingLeft: false });
   const [petPos, setPetPos] = useState<WalkerPos>({ x: 4, y: 2, facingLeft: false });
-  const [mountPos, setMountPos] = useState<WalkerPos>({ x: 2, y: 3, facingLeft: false });
 
   useEffect(() => {
     const occupiedKeys = new Set(placements.map((p) => `${p.gridX},${p.gridY}`));
-    const pickFreeSpot = (prev: WalkerPos): WalkerPos => {
+    const pickSpot = (prev: WalkerPos, canFlyOverFurniture: boolean): WalkerPos => {
       const candidates: Array<{ x: number; y: number }> = [];
       for (let y = 0; y < ISLAND_GRID_ROWS; y++) {
         for (let x = 0; x < ISLAND_GRID_COLS; x++) {
-          if (!occupiedKeys.has(`${x},${y}`)) {
+          if (canFlyOverFurniture || !occupiedKeys.has(`${x},${y}`)) {
             candidates.push({ x, y });
           }
         }
       }
       if (candidates.length === 0) return prev;
-      // 優先選附近 1~3 格，走動更自然
       const nearby = candidates.filter(
         (c) => Math.abs(c.x - prev.x) + Math.abs(c.y - prev.y) <= 3 && (c.x !== prev.x || c.y !== prev.y),
       );
@@ -91,16 +93,14 @@ export function IslandHomeView({ progress, onBack }: IslandHomeViewProps) {
       };
     };
 
-    const heroTimer = window.setInterval(() => setHeroPos((p) => pickFreeSpot(p)), 2800);
-    const petTimer = window.setInterval(() => setPetPos((p) => pickFreeSpot(p)), 2300);
-    const mountTimer = window.setInterval(() => setMountPos((p) => pickFreeSpot(p)), 3400);
+    const heroTimer = window.setInterval(() => setHeroPos((p) => pickSpot(p, mountFlies)), 2800);
+    const petTimer = window.setInterval(() => setPetPos((p) => pickSpot(p, petFlies)), 2200);
 
     return () => {
       window.clearInterval(heroTimer);
       window.clearInterval(petTimer);
-      window.clearInterval(mountTimer);
     };
-  }, [placements]);
+  }, [placements, mountFlies, petFlies]);
 
   const slabThemeClass =
     activeTheme.id === 'starlight_beach'
@@ -304,43 +304,62 @@ export function IslandHomeView({ progress, onBack }: IslandHomeViewProps) {
 
             {/* 自由漫步的 2.5D 立體角色層（pointer-events-none 避免擋住點格擺放家具） */}
             <div className="pointer-events-none absolute inset-3 sm:inset-4">
-              {/* 主角漫步 */}
+              {/* 主角（有坐騎時直接騎在坐騎上！飛天坐騎則翱翔在島嶼上空） */}
               <div
                 className="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-[2200ms] ease-in-out"
                 style={{
                   left: `${((heroPos.x + 0.5) / ISLAND_GRID_COLS) * 100}%`,
                   top: `${((heroPos.y + 0.5) / ISLAND_GRID_ROWS) * 100}%`,
-                  zIndex: 20 + heroPos.y * 2,
+                  zIndex: (mountFlies ? 40 : 20) + heroPos.y * 2,
                 }}
               >
                 <div className="island-standee flex flex-col items-center">
                   <div
-                    className="island-walker-bob"
+                    className={mountFlies ? 'island-flyer-soar' : 'island-walker-bob'}
                     style={{ transform: heroPos.facingLeft ? 'scaleX(-1)' : undefined }}
                   >
-                    <AvatarPreview
-                      avatar={progress.avatar}
-                      equipment={progress.equipment}
-                      className="w-14 h-16 sm:w-16 sm:h-18"
-                    />
+                    {equippedMount ? (
+                      <div className="relative flex items-center justify-center">
+                        <MountPreview mountId={equippedMount.mountId} className="w-16 h-14 sm:w-18 sm:h-16" />
+                        <div className="absolute -top-6 sm:-top-7 left-1/2 -translate-x-1/2">
+                          <AvatarPreview
+                            avatar={progress.avatar}
+                            equipment={progress.equipment}
+                            heroClass={progress.heroClass}
+                            className="w-11 h-12 sm:w-12 sm:h-14"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <AvatarPreview
+                        avatar={progress.avatar}
+                        equipment={progress.equipment}
+                        heroClass={progress.heroClass}
+                        className="w-14 h-16 sm:w-16 sm:h-18"
+                      />
+                    )}
                   </div>
-                  <div className="w-9 h-2.5 -mt-1.5 rounded-full bg-slate-900/30 blur-[1px]" />
+                  <div
+                    className={`rounded-full bg-slate-900/30 blur-[1px] ${
+                      mountFlies ? 'w-8 h-2 mt-4 opacity-50' : 'w-11 h-2.5 -mt-1.5'
+                    }`}
+                  />
                 </div>
               </div>
 
-              {/* 出戰寵物漫步 */}
+              {/* 出戰寵物（飛天寵物高空盤旋，陸地寵物草地漫步） */}
               {activePet && (
                 <div
                   className="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-[1800ms] ease-in-out"
                   style={{
                     left: `${((petPos.x + 0.5) / ISLAND_GRID_COLS) * 100}%`,
                     top: `${((petPos.y + 0.5) / ISLAND_GRID_ROWS) * 100}%`,
-                    zIndex: 21 + petPos.y * 2,
+                    zIndex: (petFlies ? 45 : 21) + petPos.y * 2,
                   }}
                 >
                   <div className="island-standee flex flex-col items-center">
                     <div
-                      className="island-walker-bob"
+                      className={petFlies ? 'island-flyer-soar' : 'island-walker-bob'}
                       style={{ transform: petPos.facingLeft ? 'scaleX(-1)' : undefined }}
                     >
                       <PetPreview
@@ -350,29 +369,11 @@ export function IslandHomeView({ progress, onBack }: IslandHomeViewProps) {
                         className="w-11 h-11 sm:w-12 sm:h-12"
                       />
                     </div>
-                    <div className="w-7 h-2 -mt-1 rounded-full bg-slate-900/25 blur-[1px]" />
-                  </div>
-                </div>
-              )}
-
-              {/* 騎乘坐騎漫步 */}
-              {equippedMount && (
-                <div
-                  className="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-[2600ms] ease-in-out"
-                  style={{
-                    left: `${((mountPos.x + 0.5) / ISLAND_GRID_COLS) * 100}%`,
-                    top: `${((mountPos.y + 0.5) / ISLAND_GRID_ROWS) * 100}%`,
-                    zIndex: 19 + mountPos.y * 2,
-                  }}
-                >
-                  <div className="island-standee flex flex-col items-center">
                     <div
-                      className="island-walker-bob"
-                      style={{ transform: mountPos.facingLeft ? 'scaleX(-1)' : undefined }}
-                    >
-                      <MountPreview mountId={equippedMount.mountId} className="w-15 h-13 sm:w-17 sm:h-15" />
-                    </div>
-                    <div className="w-11 h-2.5 -mt-1.5 rounded-full bg-slate-900/28 blur-[1px]" />
+                      className={`rounded-full bg-slate-900/25 blur-[1px] ${
+                        petFlies ? 'w-6 h-1.5 mt-4 opacity-45' : 'w-7 h-2 -mt-1'
+                      }`}
+                    />
                   </div>
                 </div>
               )}

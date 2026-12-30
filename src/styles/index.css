@@ -269,22 +269,40 @@ textarea {
 
 @keyframes walkerBob {
   0%, 100% {
-    transform: translateY(0px) scaleY(1);
+    translate: 0 0;
+    rotate: -2deg;
   }
   50% {
-    transform: translateY(-6px) scaleY(1.03);
+    translate: 0 -4px;
+    rotate: 2deg;
   }
 }
 
 .island-walker-bob {
-  animation: walkerBob 0.55s ease-in-out infinite;
+  animation: walkerBob 0.7s ease-in-out infinite;
+}
+
+@keyframes flyerSoar {
+  0%, 100% {
+    translate: -5px -24px;
+    rotate: -4deg;
+  }
+  50% {
+    translate: 5px -36px;
+    rotate: 4deg;
+  }
+}
+
+.island-flyer-soar {
+  animation: flyerSoar 1.5s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .clay-card,
   .clay-btn,
   .demon-gate-active,
-  .island-walker-bob {
+  .island-walker-bob,
+  .island-flyer-soar {
     animation: none !important;
     transition: none !important;
   }

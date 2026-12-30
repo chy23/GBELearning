@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import type { AvatarConfig, BattleMode, EquipmentSlots, PetState } from '@core/types';
 import { getAssetUrl, getHeroSpriteUrl } from '@data/assets/assetManifest';
+import { isFlyingPet } from '@data/catalogs/petCatalog';
+import { isFlyingMount } from '@data/catalogs/mountCatalog';
 import { buildAvatarDataUrl } from '@modules/avatar';
 import { getPetBattleTextureUrl } from '@modules/pet';
 import { getMountBattleTextureUrl } from '@modules/mount';
@@ -55,24 +57,45 @@ const ARENA_THEMES: Record<
 };
 
 /**
- * 升級版 Phaser 3 史詩回合制戰鬥舞台：
- * - 將玩家在捏臉工作室設計的 SVG 紙娃娃與全新設計的奇幻怪物轉為高清貼圖上場
- * - 具備多層奇幻背景、腳下旋轉魔法陣、元素魔法光束、3 連擊必殺鏡頭震動與暗幕閃光
+ * 電影級 Phaser 3 回合制戰鬥舞台（v1.14.0）：
+ * - 真騎乘系統：主角實際「騎坐在坐騎背鞍上」一體化行動
+ * - 空中／陸地分層：飛天寵物（鳳凰／貓頭鷹／雲龍）與飛天坐騎翱翔高空並投射動態地面陰影；陸地夥伴腳踏實地
+ * - 多段式出招動畫：蓄力後拉 → 衝刺／俯衝殘影 → 斬擊光弧與元素爆裂 → 寵物協同俯衝／飛撲連擊 → 俐落歸位
  */
 export class BattleScene extends Phaser.Scene {
   private initData!: BattleSceneInitData;
+
+  private riderContainer?: Phaser.GameObjects.Container;
   private heroSprite?: Phaser.GameObjects.Image;
-  private petSprite?: Phaser.GameObjects.Image;
   private mountSprite?: Phaser.GameObjects.Image;
+  private petSprite?: Phaser.GameObjects.Image;
+  private petShadow?: Phaser.GameObjects.Ellipse;
+  private riderShadow?: Phaser.GameObjects.Ellipse;
   private monsterSprite?: Phaser.GameObjects.Image;
+  private monsterShadow?: Phaser.GameObjects.Ellipse;
   private heroRing?: Phaser.GameObjects.Ellipse;
   private monsterRing?: Phaser.GameObjects.Ellipse;
-  private heroBaseX = 195;
-  private heroBaseY = 172;
-  private monsterBaseX = 550;
+
+  private heroBaseX = 188;
+  private heroBaseY = 178;
+  private riderBaseY = 178;
+  private petBaseX = 278;
+  private petBaseY = 212;
+  private monsterBaseX = 555;
   private monsterBaseY = 166;
+
+  private isMountFlying = false;
+  private isPetFlying = false;
+  private isRiderActing = false;
+  private isPetActing = false;
+  private isMonsterActing = false;
+  private isDefeatedMonster = false;
+
+  private animElapsed = 0;
+  private trailTimer = 0;
   private trauma = 0;
   private shakeTime = 0;
+
   private heroTexKey = '';
   private petTexKey = '';
   private mountTexKey = '';
@@ -87,6 +110,14 @@ export class BattleScene extends Phaser.Scene {
     this.initData = data;
     this.trauma = 0;
     this.shakeTime = 0;
+    this.animElapsed = 0;
+    this.trailTimer = 0;
+    this.isRiderActing = false;
+    this.isPetActing = false;
+    this.isMonsterActing = false;
+    this.isDefeatedMonster = false;
+    this.isMountFlying = isFlyingMount(data.equippedMountId);
+    this.isPetFlying = isFlyingPet(data.activePet?.speciesId);
   }
 
   create() {
@@ -94,21 +125,19 @@ export class BattleScene extends Phaser.Scene {
     const w = this.scale.width;
     const h = this.scale.height;
 
-    // 1. 多層奇幻漸層天空與星月背景
+    // 1. 背景天空與星點
     const bg = this.add.graphics();
     bg.fillGradientStyle(theme.skyTop, theme.skyTop, theme.skyBottom, theme.skyBottom, 1);
     bg.fillRect(0, 0, w, h);
 
-    // 發光星月
     this.add.circle(w * 0.52, 68, 42, 0xfef3c7, 0.16);
     this.add.circle(w * 0.52, 68, 24, 0xfef9c3, 0.45);
 
-    // 閃爍背景星點
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 20; i++) {
       const star = this.add.circle(
         Phaser.Math.Between(20, w - 20),
         Phaser.Math.Between(16, 135),
-        Phaser.Math.FloatBetween(1, 2.4),
+        Phaser.Math.FloatBetween(1, 2.3),
         0xffffff,
         Phaser.Math.FloatBetween(0.25, 0.85),
       );
@@ -121,34 +150,37 @@ export class BattleScene extends Phaser.Scene {
       });
     }
 
-    // 遠山與戰鬥平台（作為精繪背景載入前的優雅降級底圖）
     this.add.ellipse(w * 0.25, h - 20, 420, 140, theme.hillFar, 0.65);
     this.add.ellipse(w * 0.78, h - 18, 460, 155, theme.hillFar, 0.65);
     this.add.ellipse(w / 2, h + 12, w * 1.15, 130, theme.hillNear, 0.96);
 
-    // 1b. 若 AssetManifest 有登記精繪背景圖，覆蓋為高畫質戰鬥舞台背景
     const bgAssetUrl = getAssetUrl('backgrounds', `bg-${this.initData.subject}`);
     if (bgAssetUrl) {
       this.loadImageTexture(bgAssetUrl, `bg-${this.initData.subject}-${Date.now()}`, (key) => {
         this.bgTexKey = key;
-        const bgImg = this.add.image(w / 2, h / 2, key).setDisplaySize(w, h).setDepth(2);
-        // 底部微暗漸層讓角色腳下魔法陣與立繪更立體突出
+        this.add.image(w / 2, h / 2, key).setDisplaySize(w, h).setDepth(2);
         const shade = this.add.graphics().setDepth(3);
         shade.fillGradientStyle(0x000000, 0x000000, 0x0f172a, 0x0f172a, 0.02, 0.02, 0.35, 0.35);
         shade.fillRect(0, h * 0.45, w, h * 0.55);
-        void bgImg;
       });
     }
 
-    // 腳下發光魔法陣
+    // 地面魔法陣與動態陰影
     this.heroRing = this.add
-      .ellipse(this.heroBaseX, this.heroBaseY + 62, 124, 28, theme.magicColor, 0.22)
+      .ellipse(this.heroBaseX, this.heroBaseY + 62, 132, 28, theme.magicColor, 0.22)
       .setStrokeStyle(2.5, theme.magicColor, 0.85)
       .setDepth(5);
+    this.riderShadow = this.add
+      .ellipse(this.heroBaseX, this.heroBaseY + 62, this.isMountFlying ? 76 : 102, 18, 0x020617, this.isMountFlying ? 0.32 : 0.45)
+      .setDepth(6);
+
     this.monsterRing = this.add
-      .ellipse(this.monsterBaseX, this.monsterBaseY + 68, 138, 30, theme.spellColor, 0.22)
+      .ellipse(this.monsterBaseX, this.monsterBaseY + 68, 142, 30, theme.spellColor, 0.22)
       .setStrokeStyle(2.5, theme.spellColor, 0.85)
       .setDepth(5);
+    this.monsterShadow = this.add
+      .ellipse(this.monsterBaseX, this.monsterBaseY + 68, 114, 20, 0x020617, 0.48)
+      .setDepth(6);
 
     this.tweens.add({
       targets: [this.heroRing, this.monsterRing],
@@ -160,9 +192,8 @@ export class BattleScene extends Phaser.Scene {
       ease: 'Sine.easeInOut',
     });
 
-    // 怪物頭上名稱光牌
     this.add
-      .text(this.monsterBaseX, 32, `✦ ${this.initData.monster.name} ✦`, {
+      .text(this.monsterBaseX, 30, `✦ ${this.initData.monster.name} ✦`, {
         fontSize: '14px',
         fontStyle: 'bold',
         color: '#fef3c7',
@@ -170,83 +201,81 @@ export class BattleScene extends Phaser.Scene {
         padding: { x: 12, y: 4 },
       })
       .setOrigin(0.5)
-      .setDepth(20);
+      .setDepth(24);
 
-    // 2. 載入高解析主角、坐騎、寵物與怪物貼圖（優先採用 AssetManifest 精繪 PNG，失敗自動退回 SVG）
+    // 2. 建立「主角＋坐騎」一體化容器（有坐騎時主角真正騎坐於背鞍上方；飛天坐騎升空翱翔）
+    const hasMount = Boolean(this.initData.equippedMountId);
+    this.riderBaseY = hasMount
+      ? this.isMountFlying
+        ? this.heroBaseY - 46
+        : this.heroBaseY + 2
+      : this.heroBaseY;
+
+    this.riderContainer = this.add.container(this.heroBaseX, this.riderBaseY).setDepth(11);
+
     const heroTexUrl =
       this.initData.avatar.renderMode === 'custom_svg'
         ? buildAvatarDataUrl(this.initData.avatar, this.initData.equipment)
         : getHeroSpriteUrl(this.initData.equipment, this.initData.avatar.outfitId) ??
           buildAvatarDataUrl(this.initData.avatar, this.initData.equipment);
 
-    this.loadImageTexture(
-      heroTexUrl,
-      `hero-${Date.now()}`,
-      (key) => {
-        this.heroTexKey = key;
-        this.heroSprite = this.add.image(this.heroBaseX, this.heroBaseY, key).setDisplaySize(144, 158).setDepth(10);
-        this.tweens.add({
-          targets: this.heroSprite,
-          y: this.heroBaseY - 7,
-          duration: 950,
-          yoyo: true,
-          repeat: -1,
-          ease: 'Sine.easeInOut',
-        });
-      },
-    );
+    this.loadImageTexture(heroTexUrl, `hero-${Date.now()}`, (key) => {
+      this.heroTexKey = key;
+      if (!this.riderContainer) return;
+      if (hasMount) {
+        // 真正騎在坐騎背鞍上方（略偏上且比例協調）
+        this.heroSprite = this.add.image(-4, -30, key).setDisplaySize(104, 114);
+      } else {
+        this.heroSprite = this.add.image(0, 0, key).setDisplaySize(144, 158);
+      }
+      this.riderContainer.add(this.heroSprite);
+      this.riderContainer.bringToTop(this.heroSprite);
+    });
 
     if (this.initData.equippedMountId) {
       const mountUrl = getMountBattleTextureUrl(this.initData.equippedMountId);
       this.loadImageTexture(mountUrl, `mount-${this.initData.equippedMountId}-${Date.now()}`, (key) => {
         this.mountTexKey = key;
-        const mx = this.heroBaseX - 78;
-        const my = this.heroBaseY + 20;
-        this.mountSprite = this.add.image(mx, my, key).setDisplaySize(118, 118).setDepth(8);
-        this.tweens.add({
-          targets: this.mountSprite,
-          y: my - 5,
-          duration: 1100,
-          yoyo: true,
-          repeat: -1,
-          ease: 'Sine.easeInOut',
-        });
+        if (!this.riderContainer) return;
+        this.mountSprite = this.add.image(4, 18, key).setDisplaySize(134, 134);
+        this.riderContainer.addAt(this.mountSprite, 0); // 坐騎在下層，主角穩坐背上
       });
     }
 
+    // 3. 載入寵物：會飛的寵物翱翔高空，陸地寵物留在地面
     if (this.initData.activePet) {
+      this.petBaseX = this.isPetFlying ? this.heroBaseX + 92 : this.heroBaseX + 86;
+      this.petBaseY = this.isPetFlying ? this.heroBaseY - 82 : this.heroBaseY + 34;
+
+      this.petShadow = this.add
+        .ellipse(
+          this.petBaseX,
+          this.heroBaseY + 64,
+          this.isPetFlying ? 36 : 52,
+          this.isPetFlying ? 9 : 12,
+          0x020617,
+          this.isPetFlying ? 0.28 : 0.42,
+        )
+        .setDepth(6);
+
       const petUrl = getPetBattleTextureUrl(this.initData.activePet);
       this.loadImageTexture(petUrl, `pet-${this.initData.activePet.speciesId}-${Date.now()}`, (key) => {
         this.petTexKey = key;
-        const px = this.heroBaseX + 76;
-        const py = this.heroBaseY + 34;
-        this.petSprite = this.add.image(px, py, key).setDisplaySize(76, 76).setDepth(12);
-        this.tweens.add({
-          targets: this.petSprite,
-          y: py - 9,
-          duration: 780,
-          yoyo: true,
-          repeat: -1,
-          ease: 'Sine.easeInOut',
-        });
+        this.petSprite = this.add
+          .image(this.petBaseX, this.petBaseY, key)
+          .setDisplaySize(this.isPetFlying ? 80 : 76, this.isPetFlying ? 80 : 76)
+          .setDepth(this.isPetFlying ? 15 : 13);
       });
     }
 
+    // 4. 載入大魔王
     const monsterAssetUrl = getAssetUrl('monsters', this.initData.monster.id);
     const spawnMonster = (key: string) => {
       this.monsterTexKey = key;
       this.monsterSprite = this.add
         .image(this.monsterBaseX, this.monsterBaseY - 4, key)
-        .setDisplaySize(190, 190)
+        .setDisplaySize(192, 192)
         .setDepth(10);
-      this.tweens.add({
-        targets: this.monsterSprite,
-        y: this.monsterBaseY - 13,
-        duration: 1150,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut',
-      });
     };
 
     if (monsterAssetUrl) {
@@ -292,16 +321,115 @@ export class BattleScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number) {
-    if (this.trauma <= 0) return;
-    const dt = delta / 1000;
-    this.trauma = Math.max(0, this.trauma - 1.9 * dt);
-    this.shakeTime += dt * 40;
-    const intensity = this.trauma * this.trauma;
-    const offsetX = Math.sin(this.shakeTime * 1.7) * 14 * intensity;
-    const offsetY = Math.sin(this.shakeTime * 2.3) * 9 * intensity;
-    this.cameras.main.setScroll(offsetX, offsetY);
-    if (this.trauma === 0) {
-      this.cameras.main.setScroll(0, 0);
+    const dt = Math.min(0.05, delta / 1000);
+    this.animElapsed += dt;
+    this.trailTimer += dt;
+    const t = this.animElapsed;
+
+    // 1. 動態待機動畫（呼吸彈性、飛天 8 字巡航、地面步伐擺動、魔物威壓）
+    if (this.riderContainer && !this.isRiderActing) {
+      if (this.isMountFlying) {
+        // 飛天坐騎：高空優雅滑翔＋微傾翼角＋動態縮放地面陰影
+        const flyX = Math.sin(t * 1.45) * 10;
+        const flyY = Math.sin(t * 2.5) * 12;
+        this.riderContainer.x = this.heroBaseX + flyX;
+        this.riderContainer.y = this.riderBaseY + flyY;
+        this.riderContainer.angle = Math.cos(t * 1.45) * 4.5;
+        this.riderContainer.setScale(1 + Math.sin(t * 3.2) * 0.02, 1 - Math.sin(t * 3.2) * 0.025);
+        if (this.riderShadow) {
+          this.riderShadow.x = this.riderContainer.x;
+          const heightFactor = 1 - (flyY + 12) / 110;
+          this.riderShadow.setScale(0.75 + heightFactor * 0.25, 0.75 + heightFactor * 0.25);
+        }
+      } else {
+        // 陸地坐騎或徒步主角：自然呼吸擠壓伸展＋備戰重心搖擺（絕非單調上下跳）
+        const breath = Math.sin(t * 3.1);
+        const sway = Math.sin(t * 1.7);
+        this.riderContainer.x = this.heroBaseX + sway * 4;
+        this.riderContainer.y = this.riderBaseY + Math.abs(breath) * -2.5;
+        this.riderContainer.angle = sway * 2.6;
+        this.riderContainer.setScale(1 + breath * 0.025, 1 - breath * 0.028);
+        if (this.riderShadow) {
+          this.riderShadow.x = this.riderContainer.x;
+        }
+      }
+    }
+
+    if (this.petSprite && !this.isPetActing) {
+      if (this.isPetFlying) {
+        // 飛天寵物（鳳凰／貓頭鷹／雲龍）：高空 8 字形盤旋＋振翅彈性＋傾斜轉彎
+        const fx = Math.sin(t * 2.1) * 20;
+        const fy = Math.sin(t * 4.2) * 11;
+        this.petSprite.x = this.petBaseX + fx;
+        this.petSprite.y = this.petBaseY + fy;
+        this.petSprite.angle = Math.cos(t * 2.1) * 9;
+        const flap = Math.sin(t * 12) * 0.06;
+        this.petSprite.setDisplaySize(80 * (1 + flap), 80 * (1 - flap));
+        if (this.petShadow) {
+          this.petShadow.x = this.petSprite.x;
+          this.petShadow.setScale(0.75 + (1 - (fy + 11) / 90) * 0.25);
+        }
+      } else {
+        // 陸地寵物：腳踏地面＋活潑小碎步左右移位與呼吸彈性
+        const step = Math.sin(t * 2.4);
+        const hop = Math.max(0, Math.sin(t * 5.2)) * 6;
+        this.petSprite.x = this.petBaseX + step * 9;
+        this.petSprite.y = this.petBaseY - hop;
+        this.petSprite.angle = Math.cos(t * 2.4) * 5;
+        const sq = hop > 1 ? 0.05 : Math.sin(t * 4) * 0.03;
+        this.petSprite.setDisplaySize(76 * (1 - sq), 76 * (1 + sq));
+        if (this.petShadow) {
+          this.petShadow.x = this.petSprite.x;
+          this.petShadow.setScale(1 - hop * 0.025);
+        }
+      }
+    }
+
+    if (this.monsterSprite && !this.isMonsterActing && !this.isDefeatedMonster) {
+      // 大魔王威壓呼吸與前後蓄勢擺動
+      const mb = Math.sin(t * 2.3);
+      const lean = Math.sin(t * 1.3);
+      this.monsterSprite.x = this.monsterBaseX + lean * 6;
+      this.monsterSprite.y = this.monsterBaseY - 4 + Math.sin(t * 2.8) * 5;
+      this.monsterSprite.angle = lean * -3;
+      this.monsterSprite.setDisplaySize(192 * (1 + mb * 0.028), 192 * (1 - mb * 0.03));
+      if (this.monsterShadow) {
+        this.monsterShadow.x = this.monsterSprite.x;
+      }
+    }
+
+    // 2. 飛行星光尾流與魔王暗霧粒子（每 0.22 秒生成一次）
+    if (this.trailTimer >= 0.22) {
+      this.trailTimer = 0;
+      const theme = ARENA_THEMES[this.initData.subject];
+      if (this.isPetFlying && this.petSprite && !this.isPetActing) {
+        this.spawnAmbientParticle(this.petSprite.x - 14, this.petSprite.y + 8, 0xfef08a, -18, 6);
+      }
+      if (this.isMountFlying && this.riderContainer && !this.isRiderActing) {
+        this.spawnAmbientParticle(this.riderContainer.x - 36, this.riderContainer.y + 18, theme.magicColor, -24, 4);
+      }
+      if (this.monsterSprite && !this.isDefeatedMonster) {
+        this.spawnAmbientParticle(
+          this.monsterSprite.x + Phaser.Math.Between(-45, 45),
+          this.monsterSprite.y + 42,
+          theme.spellColor,
+          Phaser.Math.Between(-8, 8),
+          -28,
+        );
+      }
+    }
+
+    // 3. 鏡頭震動（Trauma Screen Shake）
+    if (this.trauma > 0) {
+      this.trauma = Math.max(0, this.trauma - 1.9 * dt);
+      this.shakeTime += dt * 40;
+      const intensity = this.trauma * this.trauma;
+      const offsetX = Math.sin(this.shakeTime * 1.7) * 14 * intensity;
+      const offsetY = Math.sin(this.shakeTime * 2.3) * 9 * intensity;
+      this.cameras.main.setScroll(offsetX, offsetY);
+      if (this.trauma === 0) {
+        this.cameras.main.setScroll(0, 0);
+      }
     }
   }
 
@@ -309,150 +437,338 @@ export class BattleScene extends Phaser.Scene {
     if (!this.scene.isActive()) return;
     const theme = ARENA_THEMES[this.initData.subject];
 
-    if ((cue.type === 'hero_attack' || cue.type === 'hero_crit') && this.heroSprite && this.monsterSprite) {
+    if ((cue.type === 'hero_attack' || cue.type === 'hero_crit') && this.riderContainer && this.monsterSprite) {
       const isCrit = cue.type === 'hero_crit';
+      this.isRiderActing = true;
+      const startX = this.heroBaseX;
+      const startY = this.riderBaseY;
+      const strikeX = this.monsterBaseX - 118;
+      const strikeY = this.isMountFlying ? this.monsterBaseY - 26 : this.riderBaseY;
 
-      // 主角、坐騎與寵物聯手前衝施法
+      // 階段 1：蓄力後拉（Anticipation）
+      this.spawnChargeRing(startX, startY, isCrit ? 0xfde047 : theme.magicColor);
       this.tweens.add({
-        targets: this.heroSprite,
-        x: this.heroBaseX + 52,
+        targets: this.riderContainer,
+        x: startX - 28,
+        y: this.isMountFlying ? startY - 14 : startY,
+        angle: -11,
+        scaleX: 0.92,
+        scaleY: 1.08,
         duration: 120,
         ease: 'Quad.easeOut',
-        yoyo: true,
-      });
-      if (this.mountSprite) {
-        this.tweens.add({
-          targets: this.mountSprite,
-          x: this.heroBaseX - 42,
-          duration: 130,
-          ease: 'Quad.easeOut',
-          yoyo: true,
-        });
-      }
-      if (this.petSprite) {
-        const petOriginX = this.heroBaseX + 76;
-        this.tweens.add({
-          targets: this.petSprite,
-          x: petOriginX + 54,
-          duration: 110,
-          ease: 'Quad.easeOut',
-          yoyo: true,
-        });
-        // 寵物同時射出一顆星光助戰飛彈！
-        const petOrb = this.add
-          .circle(petOriginX + 20, this.heroBaseY + 26, 7, 0xfde047)
-          .setStrokeStyle(2, 0xffffff)
-          .setDepth(16);
-        this.tweens.add({
-          targets: petOrb,
-          x: this.monsterBaseX - 8,
-          y: this.monsterBaseY + 12,
-          duration: 190,
-          ease: 'Cubic.easeIn',
-          onComplete: () => petOrb.destroy(),
-        });
-      }
-
-      // 發射元素魔法彈道
-      const orb = this.add
-        .circle(this.heroBaseX + 50, this.heroBaseY - 10, isCrit ? 18 : 11, isCrit ? 0xfde047 : theme.magicColor)
-        .setDepth(16);
-      orb.setStrokeStyle(3, 0xffffff);
-
-      this.tweens.add({
-        targets: orb,
-        x: this.monsterBaseX,
-        y: this.monsterBaseY - 8,
-        scale: isCrit ? 1.6 : 1.2,
-        duration: 210,
-        ease: 'Cubic.easeIn',
         onComplete: () => {
-          orb.destroy();
-          this.trauma = Math.min(1, this.trauma + (isCrit ? 0.95 : 0.5));
+          if (!this.riderContainer) return;
+          // 階段 2：高速衝刺／空中俯衝（附帶殘影）
+          this.spawnDashAfterimage(this.riderContainer.x, this.riderContainer.y, isCrit ? 0xfde047 : theme.magicColor);
+          this.time.delayedCall(65, () => {
+            if (this.riderContainer) {
+              this.spawnDashAfterimage(this.riderContainer.x, this.riderContainer.y, isCrit ? 0xfde047 : theme.magicColor);
+            }
+          });
 
-          if (isCrit) {
-            this.cameras.main.flash(180, 255, 245, 180);
-            this.tweens.add({
-              targets: this.cameras.main,
-              zoom: 1.05,
-              duration: 110,
-              yoyo: true,
-              ease: 'Quad.easeOut',
-            });
-          }
+          this.tweens.add({
+            targets: this.riderContainer,
+            x: strikeX,
+            y: strikeY,
+            angle: 12,
+            scaleX: 1.12,
+            scaleY: 0.92,
+            duration: 170,
+            ease: 'Cubic.easeIn',
+            onComplete: () => {
+              // 階段 3：命中斬擊光弧＋震動＋怪物擊退
+              this.spawnSlashArc(this.monsterBaseX - 10, this.monsterBaseY, isCrit ? 0xfde047 : theme.magicColor, isCrit);
+              this.trauma = Math.min(1, this.trauma + (isCrit ? 0.95 : 0.55));
+              if (isCrit) {
+                this.cameras.main.flash(180, 255, 245, 180);
+                this.tweens.add({
+                  targets: this.cameras.main,
+                  zoom: 1.055,
+                  duration: 110,
+                  yoyo: true,
+                  ease: 'Quad.easeOut',
+                });
+              }
 
-          if (this.monsterSprite) {
-            this.monsterSprite.setTintFill(0xffffff);
-            this.time.delayedCall(90, () => this.monsterSprite?.clearTint());
-            this.popSquash(this.monsterSprite, 1.28, 0.76);
-          }
+              if (this.monsterSprite) {
+                this.isMonsterActing = true;
+                this.monsterSprite.setTintFill(0xffffff);
+                this.time.delayedCall(100, () => this.monsterSprite?.clearTint());
+                this.tweens.add({
+                  targets: this.monsterSprite,
+                  x: this.monsterBaseX + (isCrit ? 34 : 22),
+                  angle: isCrit ? 16 : 10,
+                  duration: 100,
+                  ease: 'Quad.easeOut',
+                  yoyo: true,
+                  onComplete: () => {
+                    if (this.monsterSprite) this.monsterSprite.angle = 0;
+                    this.isMonsterActing = false;
+                  },
+                });
+              }
 
-          this.spawnShockwave(this.monsterBaseX, this.monsterBaseY, isCrit ? 0xfde047 : theme.magicColor);
-          this.spawnBurst(this.monsterBaseX, this.monsterBaseY, isCrit ? 0xfde047 : theme.magicColor, isCrit ? 28 : 14);
-          this.spawnFloatingText(
-            this.monsterBaseX,
-            this.monsterBaseY - 68,
-            isCrit ? `⚡ 必殺爆擊 -${cue.damage ?? 0}!` : `-${cue.damage ?? 0}`,
-            isCrit ? '#fde047' : '#38bdf8',
-            isCrit ? '26px' : '22px',
-          );
+              this.spawnShockwave(this.monsterBaseX, this.monsterBaseY, isCrit ? 0xfde047 : theme.magicColor);
+              this.spawnBurst(this.monsterBaseX, this.monsterBaseY, isCrit ? 0xfde047 : theme.magicColor, isCrit ? 30 : 16);
+              this.spawnFloatingText(
+                this.monsterBaseX,
+                this.monsterBaseY - 72,
+                isCrit ? `⚡ 必殺爆擊 -${cue.damage ?? 0}!` : `-${cue.damage ?? 0}`,
+                isCrit ? '#fde047' : '#38bdf8',
+                isCrit ? '26px' : '22px',
+              );
+
+              // 階段 4：俐落回跳歸位
+              this.time.delayedCall(75, () => {
+                if (!this.riderContainer) return;
+                this.tweens.add({
+                  targets: this.riderContainer,
+                  x: startX,
+                  y: startY,
+                  angle: 0,
+                  scaleX: 1,
+                  scaleY: 1,
+                  duration: 240,
+                  ease: 'Back.easeOut',
+                  onComplete: () => {
+                    this.isRiderActing = false;
+                  },
+                });
+              });
+            },
+          });
         },
       });
-    } else if (cue.type === 'monster_attack' && this.monsterSprite && this.heroSprite) {
+
+      // 寵物同步協同出招（飛天寵物高空俯衝發射光彈；陸地寵物奔跑飛撲！）
+      if (this.petSprite) {
+        this.isPetActing = true;
+        const pStartX = this.petBaseX;
+        const pStartY = this.petBaseY;
+        if (this.isPetFlying) {
+          this.tweens.add({
+            targets: this.petSprite,
+            x: this.monsterBaseX - 75,
+            y: this.monsterBaseY - 58,
+            angle: 22,
+            duration: 190,
+            ease: 'Cubic.easeIn',
+            onComplete: () => {
+              const petBeam = this.add
+                .circle(this.monsterBaseX - 65, this.monsterBaseY - 45, 9, 0xfde047)
+                .setStrokeStyle(2.5, 0xffffff)
+                .setDepth(18);
+              this.tweens.add({
+                targets: petBeam,
+                x: this.monsterBaseX,
+                y: this.monsterBaseY,
+                scale: 1.5,
+                duration: 110,
+                onComplete: () => petBeam.destroy(),
+              });
+              this.tweens.add({
+                targets: this.petSprite,
+                x: pStartX,
+                y: pStartY,
+                angle: -12,
+                duration: 280,
+                ease: 'Sine.easeOut',
+                onComplete: () => {
+                  if (this.petSprite) this.petSprite.angle = 0;
+                  this.isPetActing = false;
+                },
+              });
+            },
+          });
+        } else {
+          this.tweens.add({
+            targets: this.petSprite,
+            x: this.monsterBaseX - 88,
+            y: this.monsterBaseY + 12,
+            angle: 14,
+            duration: 180,
+            ease: 'Quad.easeIn',
+            onComplete: () => {
+              this.spawnBurst(this.monsterBaseX - 30, this.monsterBaseY + 18, 0xfde047, 8);
+              this.tweens.add({
+                targets: this.petSprite,
+                x: pStartX,
+                y: pStartY,
+                angle: 0,
+                duration: 240,
+                ease: 'Back.easeOut',
+                onComplete: () => {
+                  this.isPetActing = false;
+                },
+              });
+            },
+          });
+        }
+      }
+    } else if (cue.type === 'monster_attack' && this.monsterSprite && this.riderContainer) {
+      this.isMonsterActing = true;
+      // 階段 1：魔物蓄力震懾
+      this.spawnChargeRing(this.monsterBaseX, this.monsterBaseY, 0xef4444);
       this.tweens.add({
         targets: this.monsterSprite,
-        x: this.monsterBaseX - 78,
-        duration: 160,
+        x: this.monsterBaseX + 26,
+        angle: 10,
+        duration: 130,
         ease: 'Quad.easeOut',
-        yoyo: true,
-        onYoyo: () => {
-          this.trauma = Math.min(1, this.trauma + 0.65);
-          this.cameras.main.flash(140, 244, 63, 94);
-          if (this.heroSprite) {
-            this.heroSprite.setTintFill(0xfda4af);
-            this.time.delayedCall(100, () => this.heroSprite?.clearTint());
-            this.popSquash(this.heroSprite, 0.78, 1.24);
-          }
-          this.spawnBurst(this.heroBaseX, this.heroBaseY, 0xf43f5e, 14);
-          this.spawnFloatingText(
-            this.heroBaseX,
-            this.heroBaseY - 68,
-            `-${cue.damage ?? 0}`,
-            '#fb7185',
-            '22px',
-          );
+        onComplete: () => {
+          if (!this.monsterSprite) return;
+          // 階段 2：猛衝撲擊＋遺忘之霧暗紫衝擊
+          this.tweens.add({
+            targets: this.monsterSprite,
+            x: this.heroBaseX + 120,
+            angle: -10,
+            duration: 170,
+            ease: 'Cubic.easeIn',
+            onComplete: () => {
+              this.trauma = Math.min(1, this.trauma + 0.65);
+              this.cameras.main.flash(140, 244, 63, 94);
+              this.spawnSlashArc(this.heroBaseX + 10, this.riderBaseY, 0xf43f5e, false);
+              this.spawnBurst(this.heroBaseX, this.riderBaseY, 0xf43f5e, 16);
+              this.spawnFloatingText(this.heroBaseX, this.riderBaseY - 72, `-${cue.damage ?? 0}`, '#fb7185', '22px');
+
+              // 主角／坐騎受擊後仰反震
+              if (this.riderContainer) {
+                this.isRiderActing = true;
+                this.heroSprite?.setTintFill(0xfda4af);
+                this.mountSprite?.setTintFill(0xfda4af);
+                this.time.delayedCall(110, () => {
+                  this.heroSprite?.clearTint();
+                  this.mountSprite?.clearTint();
+                });
+                this.tweens.add({
+                  targets: this.riderContainer,
+                  x: this.heroBaseX - 24,
+                  angle: -10,
+                  duration: 110,
+                  ease: 'Quad.easeOut',
+                  yoyo: true,
+                  onComplete: () => {
+                    if (this.riderContainer) this.riderContainer.angle = 0;
+                    this.isRiderActing = false;
+                  },
+                });
+              }
+
+              // 階段 3：魔物退回原位
+              this.tweens.add({
+                targets: this.monsterSprite,
+                x: this.monsterBaseX,
+                angle: 0,
+                duration: 240,
+                ease: 'Back.easeOut',
+                onComplete: () => {
+                  this.isMonsterActing = false;
+                },
+              });
+            },
+          });
         },
       });
     } else if (cue.type === 'victory' && this.monsterSprite) {
+      this.isDefeatedMonster = true;
       this.spawnShockwave(this.monsterBaseX, this.monsterBaseY, 0xfde047);
-      this.spawnBurst(this.monsterBaseX, this.monsterBaseY, 0xfbbf24, 34);
+      this.spawnBurst(this.monsterBaseX, this.monsterBaseY, 0xfbbf24, 36);
       this.tweens.add({
         targets: this.monsterSprite,
         alpha: 0,
-        scaleX: 0.2,
-        scaleY: 0.2,
-        angle: 25,
-        duration: 520,
+        scaleX: 0.15,
+        scaleY: 0.15,
+        angle: 35,
+        duration: 540,
         ease: 'Back.easeIn',
       });
+      if (this.riderContainer) {
+        this.isRiderActing = true;
+        this.tweens.add({
+          targets: this.riderContainer,
+          y: this.riderBaseY - 26,
+          duration: 220,
+          yoyo: true,
+          repeat: 2,
+          ease: 'Sine.easeOut',
+          onComplete: () => {
+            this.isRiderActing = false;
+          },
+        });
+      }
     }
   }
 
-  private popSquash(target: Phaser.GameObjects.Image, sx: number, sy: number) {
-    const baseScaleX = target.scaleX;
-    const baseScaleY = target.scaleY;
-    target.setScale(baseScaleX * sx, baseScaleY * sy);
+  private spawnAmbientParticle(x: number, y: number, color: number, vx: number, vy: number) {
+    const p = this.add.circle(x, y, Phaser.Math.FloatBetween(2, 4), color, 0.7).setDepth(9);
     this.tweens.add({
-      targets: target,
-      scaleX: baseScaleX,
-      scaleY: baseScaleY,
-      duration: 240,
-      ease: 'Back.easeOut',
+      targets: p,
+      x: x + vx,
+      y: y + vy,
+      alpha: 0,
+      scale: 0.2,
+      duration: 520,
+      ease: 'Quad.easeOut',
+      onComplete: () => p.destroy(),
     });
   }
 
+  private spawnChargeRing(x: number, y: number, color: number) {
+    const ring = this.add.circle(x, y, 52, color, 0.14).setStrokeStyle(3, color, 0.9).setDepth(16);
+    this.tweens.add({
+      targets: ring,
+      scale: 0.35,
+      alpha: 0,
+      duration: 150,
+      ease: 'Quad.easeIn',
+      onComplete: () => ring.destroy(),
+    });
+  }
+
+  private spawnDashAfterimage(x: number, y: number, color: number) {
+    const streak = this.add.ellipse(x, y, 72, 22, color, 0.35).setDepth(9);
+    this.tweens.add({
+      targets: streak,
+      scaleX: 1.8,
+      alpha: 0,
+      duration: 220,
+      ease: 'Quad.easeOut',
+      onComplete: () => streak.destroy(),
+    });
+  }
+
+  private spawnSlashArc(x: number, y: number, color: number, doubleSlash: boolean) {
+    const drawArc = (rot: number, delay: number) => {
+      this.time.delayedCall(delay, () => {
+        if (!this.scene || !this.scene.isActive()) return;
+        const g = this.add.graphics({ x, y }).setDepth(20);
+        g.lineStyle(doubleSlash ? 8 : 5, color, 0.95);
+        g.beginPath();
+        g.arc(0, 0, 56, Phaser.Math.DegToRad(-65), Phaser.Math.DegToRad(65), false);
+        g.strokePath();
+        g.lineStyle(3, 0xffffff, 0.9);
+        g.beginPath();
+        g.arc(0, 0, 52, Phaser.Math.DegToRad(-55), Phaser.Math.DegToRad(55), false);
+        g.strokePath();
+        g.setRotation(rot);
+        g.setScale(0.5);
+        this.tweens.add({
+          targets: g,
+          scaleX: 1.45,
+          scaleY: 1.45,
+          alpha: 0,
+          duration: 240,
+          ease: 'Cubic.easeOut',
+          onComplete: () => g.destroy(),
+        });
+      });
+    };
+    drawArc(-0.35, 0);
+    if (doubleSlash) drawArc(0.45, 70);
+  }
+
   private spawnShockwave(x: number, y: number, color: number) {
-    const ring = this.add.circle(x, y, 16, color, 0).setStrokeStyle(4, color, 0.95);
+    const ring = this.add.circle(x, y, 16, color, 0).setStrokeStyle(4, color, 0.95).setDepth(19);
     this.tweens.add({
       targets: ring,
       scale: 4.2,
@@ -465,9 +781,9 @@ export class BattleScene extends Phaser.Scene {
 
   private spawnBurst(x: number, y: number, color: number, count: number) {
     for (let i = 0; i < count; i++) {
-      const dot = this.add.circle(x, y, Phaser.Math.Between(3, 6), color);
+      const dot = this.add.circle(x, y, Phaser.Math.Between(3, 6), color).setDepth(19);
       const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
-      const dist = Phaser.Math.Between(36, 96);
+      const dist = Phaser.Math.Between(36, 100);
       this.tweens.add({
         targets: dot,
         x: x + Math.cos(angle) * dist,
@@ -490,13 +806,14 @@ export class BattleScene extends Phaser.Scene {
         stroke: '#0f172a',
         strokeThickness: 6,
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(25);
 
     this.tweens.add({
       targets: label,
-      y: y - 52,
+      y: y - 54,
       alpha: 0,
-      duration: 850,
+      duration: 920,
       ease: 'Cubic.easeOut',
       onComplete: () => label.destroy(),
     });
