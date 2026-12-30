@@ -276,7 +276,7 @@ export function App() {
       analytics: 'learning-analytics',
       squad: 'coop-squad',
       honor_board: 'honor-board',
-      world_boss: 'world-boss',
+      world_boss: 'coop-squad',
     };
     const modId = viewModuleMap[screen.view];
     if (modId && !isModuleEnabled(moduleToggles, modId)) {
@@ -329,7 +329,7 @@ export function App() {
   const modAnalytics = isModuleEnabled(moduleToggles, 'learning-analytics');
   const modCoopSquad = isModuleEnabled(moduleToggles, 'coop-squad');
   const modHonorBoard = isModuleEnabled(moduleToggles, 'honor-board');
-  const modWorldBoss = isModuleEnabled(moduleToggles, 'world-boss');
+  const modWorldBoss = modCoopSquad;
   const modSessionSafety = isModuleEnabled(moduleToggles, 'session-safety');
   const worldBossSched = getWorldBossScheduleStatus(Date.now(), worldBossForceOpen);
   const combatStats = computeCombatStats(progress);
