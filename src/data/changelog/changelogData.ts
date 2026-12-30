@@ -92,6 +92,25 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.25.0-beta.3',
+    date: '2026-12-30',
+    headline: '【Beta 測試版】補齊新手與四大職業專屬防具、衣服、飾品差異化套裝與 16 張專屬圖示！',
+    items: [
+      {
+        category: '功能',
+        title: '新增「見習新手」與「劍士／法師／弓箭手／盜賊」專屬防具、衣服與飾品共 14 件（僅限 Beta 版）',
+        details:
+          '補齊見習新手嫩葉護甲、見習新手嫩芽徽章，以及四大職業各自專屬的防具、衣服與飾品共 12 件（劍士重鎧高防、法師星袍高攻、弓箭手精靈裝攻幸均衡、盜賊夜行套裝極致幸運），且裝備頁四個部位皆依新手／轉職職業自動篩選顯示。',
+      },
+      {
+        category: '美術',
+        title: '補齊 16 張新手與四大職業專屬裝備圖示（武器／防具／衣服／飾品各自獨立視覺）',
+        details:
+          '於 public/assets/gear-icons/ 建立 novice / sw / mg / ar / rg 全系列專屬向量圖示並串接 getGearIconUrl，讓防具、衣服與飾品呈現鮮明的新手與職業差異。',
+      },
+    ],
+  },
+  {
     version: 'v1.25.0-beta.2',
     date: '2026-12-30',
     headline: '【Beta 測試版】新增寵物三階段進化路線圖、互動遊樂場與短片劇場、坐騎巡邏尋寶與懸浮強化提示！',

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="g_outfit_ar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#A7F3D0"/>
+      <stop offset="55%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#065F46"/>
+    </linearGradient>
+    <radialGradient id="glow_outfit_ar" cx="50%" cy="45%" r="48%">
+      <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#FBBF24" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="64" cy="64" r="56" fill="url(#glow_outfit_ar)"/>
+  <path d="M42 26 L64 34 L86 26 L108 52 L94 68 L88 58 L94 106 Q64 114 34 106 L40 58 L34 68 L20 52 Z" fill="url(#g_outfit_ar)" stroke="#1E293B" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M48 30 L64 46 L80 30" fill="none" stroke="#FBBF24" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="40" y="72" width="48" height="10" rx="4" fill="#FBBF24" stroke="#1E293B" stroke-width="3"/>
+  <circle cx="64" cy="77" r="6" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.5"/>
+</svg>

@@ -212,6 +212,27 @@ export function getGearIconUrl(item: {
   classReq: 'swordsman' | 'mage' | 'archer' | 'rogue' | 'all';
   rarity: string;
 }): string | null {
+  const base = import.meta.env.BASE_URL || './';
+  const slotKey = item.slot === 'accessory' ? 'acc' : item.slot;
+
+  // 1. 見習新手專屬裝備（武器／防具／衣服／飾品）使用專屬新手嫩芽圖示
+  if (item.id.startsWith('novice_')) {
+    return `${base}assets/gear-icons/gear_${slotKey}_novice.svg`;
+  }
+
+  // 2. 四大職業專屬防具／衣服／飾品使用各自職業專屬精繪圖示
+  if (item.slot !== 'weapon' && item.classReq !== 'all') {
+    const clsKey =
+      item.classReq === 'mage'
+        ? 'mg'
+        : item.classReq === 'archer'
+          ? 'ar'
+          : item.classReq === 'rogue'
+            ? 'rg'
+            : 'sw';
+    return `${base}assets/gear-icons/gear_${slotKey}_${clsKey}.svg`;
+  }
+
   const direct = getAssetUrl('gear-icons', item.id);
   if (direct) return direct;
 

@@ -108,10 +108,9 @@ export function EquipmentView({
   const ownedOutfits = getGearBySlot('outfit').filter((g) => ownedSet.has(g.id));
   const ownedWeapons = getGearBySlot('weapon').filter((g) => ownedSet.has(g.id));
 
-  const items = getGearBySlot(activeSlot).filter((item) => {
-    if (activeSlot !== 'weapon') return true;
-    return canEquipGearForClass(item, heroClass, !novice);
-  });
+  const items = getGearBySlot(activeSlot).filter((item) =>
+    canEquipGearForClass(item, heroClass, !novice),
+  );
 
   function isEquipped(item: GearItem): boolean {
     if (item.slot === 'outfit') return progress.avatar.outfitId === item.id;
