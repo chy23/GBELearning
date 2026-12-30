@@ -8,6 +8,8 @@ interface PetPreviewProps {
   className?: string;
   /** 啟用依物種分流的行動動畫（飛翔、奔跑、彈跳、搖擺、爬行） */
   animate?: boolean;
+  /** 三階段進化視覺光環（幼體／成長體／覺醒體） */
+  evolutionStage?: 'baby' | 'growth' | 'awakened';
 }
 
 function getPetLocomotionClass(speciesId: string): { body: string; shadow: string } {
@@ -32,27 +34,49 @@ export function PetPreview({
   accessoryId,
   className = 'w-24 h-24',
   animate = false,
+  evolutionStage = 'baby',
 }: PetPreviewProps) {
   const species = PET_SPECIES_BY_ID[speciesId] ?? PET_SPECIES_BY_ID.pet_shiba;
   const customUrl = getAssetUrl('pets', speciesId);
+  const stageGlowClass =
+    evolutionStage === 'awakened'
+      ? 'drop-shadow-[0_0_12px_rgba(251,191,36,0.85)] scale-105'
+      : evolutionStage === 'growth'
+        ? 'drop-shadow-[0_0_8px_rgba(99,102,241,0.5)]'
+        : '';
+
   if (customUrl) {
     if (!animate) {
       return (
-        <img
-          src={customUrl}
-          alt={species.name}
-          className={`${className} object-contain select-none`}
-          draggable={false}
-        />
+        <div className={`${className} relative inline-flex items-center justify-center select-none`}>
+          {evolutionStage === 'awakened' && (
+            <span className="pointer-events-none absolute -top-1 text-sm animate-bounce z-20">👑</span>
+          )}
+          <img
+            src={customUrl}
+            alt={species.name}
+            className={`w-full h-full object-contain select-none transition-transform ${stageGlowClass}`}
+            draggable={false}
+          />
+        </div>
       );
     }
     const motion = getPetLocomotionClass(speciesId);
     return (
       <div className={`${className} relative flex flex-col items-center justify-center select-none`}>
+        {evolutionStage === 'awakened' && (
+          <>
+            <span className="pointer-events-none absolute inset-1 rounded-full bg-amber-300/25 blur-md animate-pulse" />
+            <span className="pointer-events-none absolute -top-1.5 text-base animate-bounce z-20">👑</span>
+          </>
+        )}
+        {evolutionStage === 'growth' && (
+          <span className="pointer-events-none absolute top-0 right-1 text-xs animate-pulse z-20">🌟</span>
+        )}
         <img
           src={customUrl}
           alt={species.name}
-          className={`w-full h-full object-contain relative z-10 ${motion.body}`}
+          className={`w-full h-full object-contain relative z-10 ${motion.body} ${stageGlowClass}`}
           draggable={false}
         />
         <div

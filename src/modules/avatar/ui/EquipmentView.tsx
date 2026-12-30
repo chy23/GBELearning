@@ -18,6 +18,15 @@ import {
   switchHeroClass,
 } from '@modules/economy-shop';
 import { soundVfx } from '@modules/sound-vfx';
+import {
+  enhanceGearItem,
+  evaluateActiveSynergies,
+  getEnhanceCost,
+  getGearEnhanceLevel,
+  getGrowthState,
+  MAX_ENHANCE_LEVEL,
+  setTransmogSkin,
+} from '@modules/growth-synergy';
 import { getAssetUrl, getGearIconUrl } from '@data/assets/assetManifest';
 import { AvatarPreview } from './AvatarPreview';
 import {
@@ -62,12 +71,22 @@ export function EquipmentView({
   const [attackSeq, setAttackSeq] = useState(0);
   const [isAttacking, setIsAttacking] = useState(false);
   const attackTimerRef = useRef<number | null>(null);
+  const noticeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (attackTimerRef.current) window.clearTimeout(attackTimerRef.current);
+      if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
     };
   }, []);
+
+  function showToast(msg: string) {
+    setNotice(msg);
+    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+    if (msg) {
+      noticeTimerRef.current = window.setTimeout(() => setNotice(''), 2800);
+    }
+  }
 
   function triggerShowcaseAttack() {
     if (heroClass === 'mage') soundVfx.playLoot();
@@ -84,11 +103,14 @@ export function EquipmentView({
   const novice = isNovicePlayer(progress);
   const ownedSet = getOwnedInventorySet(progress);
   const stats = computeCombatStats(progress);
+  const growth = getGrowthState(progress);
+  const activeSynergies = evaluateActiveSynergies(progress);
+  const ownedOutfits = getGearBySlot('outfit').filter((g) => ownedSet.has(g.id));
+  const ownedWeapons = getGearBySlot('weapon').filter((g) => ownedSet.has(g.id));
 
-  const items = getGearBySlot(activeSlot).filter((item) => {
-    if (activeSlot !== 'weapon') return true;
-    return canEquipGearForClass(item, heroClass, !novice);
-  });
+  const items = getGearBySlot(activeSlot).filter((item) =>
+    canEquipGearForClass(item, heroClass, !novice),
+  );
 
   function isEquipped(item: GearItem): boolean {
     if (item.slot === 'outfit') return progress.avatar.outfitId === item.id;
@@ -100,13 +122,13 @@ export function EquipmentView({
   async function handleSwitchClass(nextClass: HeroClass) {
     if (novice) {
       soundVfx.playWrong();
-      setNotice(`🌱 你目前還是「見習新手」（Lv.${progress.level} / 10）！需達 Lv.10 並至「技能」頁正式轉職選擇職業後，才可穿戴各職業裝扮與武器。`);
+      showToast(`🌱 你目前還是「見習新手」（Lv.${progress.level} / 10）！需達 Lv.10 並至「技能」頁正式轉職選擇職業後，才可穿戴各職業裝扮與武器。`);
       return;
     }
     if (nextClass === heroClass) return;
     if (progress.classLocked) {
       soundVfx.playWrong();
-      setNotice('🔒 你已完成 Lv.10 正式轉職，轉職後無法再變換職業！');
+      showToast('🔒 你已完成 Lv.10 正式轉職，轉職後無法再變換職業！');
       return;
     }
     setBusy(true);
@@ -117,7 +139,7 @@ export function EquipmentView({
         (prev) => switchHeroClass(prev, nextClass),
         `class_switch_${nextClass}`,
       );
-      setNotice(`已切換冒險職業為【${HERO_CLASSES[nextClass].name}】，並自動換上對應武器！`);
+      showToast(`已切換冒險職業為【${HERO_CLASSES[nextClass].name}】，並自動換上對應武器！`);
     } finally {
       setBusy(false);
     }
@@ -130,15 +152,42 @@ export function EquipmentView({
       const res = equipGearItem(progress, item.id);
       if (!res.ok || !res.nextProgress) {
         soundVfx.playWrong();
-        setNotice(res.error ?? '穿戴失敗');
+        showToast(res.error ?? '穿戴失敗');
         return;
       }
       soundVfx.playEquip();
       await appStore.updateProgress(() => res.nextProgress!, `equip_${item.id}`);
-      setNotice(`已穿戴【${item.name}】，戰鬥力即時同步至雲端！`);
+      showToast(`已穿戴【${item.name}】，戰鬥力即時同步至雲端！`);
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleEnhance(item: GearItem) {
+    setBusy(true);
+    setNotice('');
+    try {
+      const res = enhanceGearItem(progress, item.id);
+      if (!res.ok || !res.nextProgress) {
+        soundVfx.playWrong();
+        showToast(res.error ?? '強化失敗');
+        return;
+      }
+      soundVfx.playLoot();
+      await appStore.updateProgress(() => res.nextProgress!, `enhance_${item.id}_lv${res.nextLevel}`);
+      showToast(`🔨 強化成功！【${item.name}】已升至 +${res.nextLevel}（100% 不爆裝，屬性永久提升）！`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleTransmog(slot: 'weapon' | 'outfit', skinId: string | null) {
+    soundVfx.playEquip();
+    await appStore.updateProgress(
+      (prev) => setTransmogSkin(prev, slot, skinId),
+      `transmog_${slot}_${skinId ?? 'default'}`,
+    );
+    showToast(skinId ? '🎭 外觀幻化已套用！維持最強數值並顯示你最愛的外觀！' : '🎭 已恢復顯示原裝備外觀！');
   }
 
   return (
@@ -194,8 +243,14 @@ export function EquipmentView({
       </div>
 
       {notice && (
-        <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-200 px-4 py-2.5 text-sm font-bold text-emerald-800">
-          {notice}
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,36rem)]"
+        >
+          <div className="rounded-2xl bg-emerald-600/95 backdrop-blur-xs border-2 border-emerald-300 px-4 py-2.5 text-sm font-extrabold text-white shadow-xl text-center">
+            {notice}
+          </div>
         </div>
       )}
 
@@ -265,6 +320,7 @@ export function EquipmentView({
                 <AvatarPreview
                   avatar={progress.avatar}
                   equipment={progress.equipment}
+                  transmog={growth.transmog}
                   heroClass={heroClass}
                   isNovice={novice}
                   className="w-44 h-48 sm:w-52 sm:h-56"
@@ -280,6 +336,20 @@ export function EquipmentView({
             <div className="mt-2 px-3.5 py-1 rounded-full bg-slate-900 text-amber-300 font-display text-xs font-extrabold inline-flex items-center gap-1">
               <Sparkles className="w-3.5 h-3.5" /> 戰鬥力 CP {stats.combatPower}
             </div>
+
+            {activeSynergies.length > 0 && (
+              <div className="mt-2 flex flex-wrap justify-center gap-1.5 relative z-10">
+                {activeSynergies.map((syn) => (
+                  <span
+                    key={syn.id}
+                    title={syn.bonusDesc}
+                    className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-[10px] font-extrabold shadow-xs"
+                  >
+                    {syn.emoji} {syn.name}：{syn.bonusDesc}
+                  </span>
+                ))}
+              </div>
+            )}
 
             {/* 專屬動作控制列：行走／跑步／360° 旋轉／施展出招 */}
             <div className="mt-3.5 w-full grid grid-cols-2 gap-1.5 relative z-10">
@@ -360,6 +430,46 @@ export function EquipmentView({
                 <Heart className="w-3.5 h-3.5" /> 最大血量
               </div>
               <div className="font-display text-lg font-extrabold text-amber-900">{stats.maxHp}</div>
+            </div>
+          </div>
+
+          {/* 外觀幻化（數值與外觀分離） */}
+          <div className="clay-card p-4 space-y-2.5">
+            <div className="text-xs font-extrabold text-slate-800 flex items-center justify-between">
+              <span>🎭 外觀幻化（外觀與數值分離）</span>
+              <span className="text-[10px] font-bold text-indigo-600">保留最強戰力</span>
+            </div>
+            <div className="space-y-2">
+              <label className="block">
+                <span className="text-[11px] font-bold text-slate-500">顯示衣服外觀</span>
+                <select
+                  value={growth.transmog.outfitSkinId ?? ''}
+                  onChange={(e) => void handleTransmog('outfit', e.target.value || null)}
+                  className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700"
+                >
+                  <option value="">跟隨實際穿戴衣服</option>
+                  {ownedOutfits.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="text-[11px] font-bold text-slate-500">顯示武器外觀</span>
+                <select
+                  value={growth.transmog.weaponSkinId ?? ''}
+                  onChange={(e) => void handleTransmog('weapon', e.target.value || null)}
+                  className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700"
+                >
+                  <option value="">跟隨實際穿戴武器</option>
+                  {ownedWeapons.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
           </div>
         </div>
@@ -443,6 +553,9 @@ export function EquipmentView({
             {items.map((item) => {
               const owned = ownedSet.has(item.id);
               const equipped = isEquipped(item);
+              const enhLv = getGearEnhanceLevel(progress, item.id);
+              const enhCost = getEnhanceCost(enhLv);
+              const canEnhance = owned && enhLv < MAX_ENHANCE_LEVEL && progress.coins >= enhCost;
               return (
                 <div
                   key={item.id}
@@ -477,7 +590,14 @@ export function EquipmentView({
                         ) : null;
                       })()}
                       <div className="min-w-0">
-                        <h4 className="font-display font-extrabold text-slate-900 text-sm">{item.name}</h4>
+                        <h4 className="font-display font-extrabold text-slate-900 text-sm flex items-center gap-1.5 flex-wrap">
+                          <span>{item.name}</span>
+                          {enhLv > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-900 text-[10px] font-extrabold">
+                              +{enhLv}
+                            </span>
+                          )}
+                        </h4>
                         <div className="flex flex-wrap gap-1.5 text-[11px] font-extrabold pt-0.5">
                           {item.atk > 0 && <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700">攻+{item.atk}</span>}
                           {item.def > 0 && <span className="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700">防+{item.def}</span>}
@@ -488,32 +608,55 @@ export function EquipmentView({
                     </div>
                   </div>
 
-                  {equipped ? (
-                    <div className="w-full py-2 rounded-xl bg-slate-100 text-slate-500 text-xs font-extrabold text-center">
-                      目前已穿戴
-                    </div>
-                  ) : owned ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleEquip(item)}
-                      className="clay-btn w-full py-2 rounded-xl bg-blue-600 border-blue-800 text-white text-xs font-extrabold"
-                    >
-                      立即穿戴
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={onOpenShop}
-                      className="w-full py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-600 text-xs font-bold cursor-pointer"
-                    >
-                      {item.coinPrice
-                        ? `商店 ${item.coinPrice} 碎片購買 ▸`
-                        : item.badgePrice
-                          ? `商店 ${item.badgePrice} 徽章換取 ▸`
-                          : '限高層／魔界掉落'}
-                    </button>
-                  )}
+                  <div className="space-y-1.5">
+                    {equipped ? (
+                      <div className="w-full py-2 rounded-xl bg-slate-100 text-slate-500 text-xs font-extrabold text-center">
+                        目前已穿戴
+                      </div>
+                    ) : owned ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleEquip(item)}
+                        className="clay-btn w-full py-2 rounded-xl bg-blue-600 border-blue-800 text-white text-xs font-extrabold"
+                      >
+                        立即穿戴
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={onOpenShop}
+                        className="w-full py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-600 text-xs font-bold cursor-pointer"
+                      >
+                        {item.coinPrice
+                          ? `商店 ${item.coinPrice} 碎片購買 ▸`
+                          : item.badgePrice
+                            ? `商店 ${item.badgePrice} 徽章換取 ▸`
+                            : '限高層／魔界掉落'}
+                      </button>
+                    )}
+
+                    {owned && (
+                      enhLv >= MAX_ENHANCE_LEVEL ? (
+                        <div className="w-full py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-extrabold text-center">
+                          ✨ 強化已滿級（+{MAX_ENHANCE_LEVEL}・屬性 ×2.0）
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busy || !canEnhance}
+                          onClick={() => void handleEnhance(item)}
+                          className={`w-full py-1.5 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
+                            canEnhance
+                              ? 'bg-amber-100 hover:bg-amber-200 border-amber-300 text-amber-950'
+                              : 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
+                          }`}
+                        >
+                          🔨 強化至 +{enhLv + 1}（{enhCost} 碎片・100% 不爆裝）
+                        </button>
+                      )
+                    )}
+                  </div>
                 </div>
               );
             })}

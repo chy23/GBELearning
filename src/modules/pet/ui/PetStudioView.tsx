@@ -9,6 +9,13 @@ import {
   PET_SPECIES_BY_ID,
 } from '@data/catalogs/petCatalog';
 import { soundVfx } from '@modules/sound-vfx';
+import {
+  feedPetWithWisdomFruit,
+  getGrowthState,
+  getPetEvolutionStage,
+  getPetMood,
+  getPetRoleInfo,
+} from '@modules/growth-synergy';
 import { getAssetUrl } from '@data/assets/assetManifest';
 import {
   adoptPet,
@@ -20,6 +27,8 @@ import {
   setActivePet,
 } from '../logic/petEngine';
 import { PetPreview } from './PetPreview';
+import { PetPlaygroundTab } from './PetPlaygroundTab';
+import type { PetVideoSceneId } from './PetPlaygroundTab';
 import {
   ArrowLeft,
   Award,
@@ -37,7 +46,8 @@ interface PetStudioViewProps {
 }
 
 export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
-  const [tab, setTab] = useState<'my_pets' | 'adopt' | 'cosmetics'>('my_pets');
+  const [tab, setTab] = useState<'my_pets' | 'play' | 'adopt' | 'cosmetics'>('my_pets');
+  const [initialVideoScene, setInitialVideoScene] = useState<PetVideoSceneId | null>(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -45,6 +55,31 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
   const activePet = getActivePet(progress);
   const ownedSet = new Set(progress.inventoryIds ?? []);
   const totalBadges = getTotalBadges(progress.badges);
+  const growth = getGrowthState(progress);
+  const petMood = getPetMood(progress);
+
+  async function handleFeedWisdomFruit() {
+    if (!activePet) return;
+    setBusy(true);
+    setNotice('');
+    try {
+      const res = feedPetWithWisdomFruit(progress, activePet.petId);
+      if (!res.ok || !res.nextProgress) {
+        soundVfx.playWrong();
+        setNotice(res.error ?? '餵食智慧果實失敗');
+        return;
+      }
+      soundVfx.playPetHappy();
+      await appStore.updateProgress(() => res.nextProgress!, `pet_feed_wisdom_fruit`);
+      setNotice(
+        res.leveledUp
+          ? `🍎 ${activePet.nickname} 吃下智慧果實後進化升至 Lv.${res.nextLevel}！技能與戰力大提升！`
+          : `🍎 ${activePet.nickname} 開心吃下智慧果實，親密度大幅提升 +65！`,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleAdopt(speciesId: string, currency: 'coins' | 'badges') {
     setBusy(true);
@@ -158,9 +193,10 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
       )}
 
       {/* 頁籤 */}
-      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 bg-white/80 border-2 border-blue-100 p-1.5 rounded-2xl">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 bg-white/80 border-2 border-blue-100 p-1.5 rounded-2xl">
         {[
           { id: 'my_pets' as const, label: `我的寵物 (${pets.length})` },
+          { id: 'play' as const, label: '🎮 互動遊戲＆影片' },
           { id: 'adopt' as const, label: '寵物領養中心' },
           { id: 'cosmetics' as const, label: '服裝與配件' },
         ].map((t) => (
@@ -169,6 +205,7 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
             type="button"
             onClick={() => {
               soundVfx.playClick();
+              if (t.id !== 'play') setInitialVideoScene(null);
               setTab(t.id);
             }}
             className={`min-h-[44px] py-2 px-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer ${
@@ -209,26 +246,56 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
                 const bonus = getPetBonus(activePet);
                 const threshold = getPetLevelThreshold(activePet.level);
                 const pct = Math.min(100, Math.round((activePet.affection / threshold) * 100));
+                const stage = getPetEvolutionStage(activePet.level);
+                const roleInfo = getPetRoleInfo(activePet.speciesId);
                 return (
                   <div className="clay-card p-6 grid md:grid-cols-2 gap-6 items-center">
                     <div className="flex items-center gap-5">
-                      <div className="w-32 h-32 rounded-3xl bg-gradient-to-br from-blue-50 to-pink-50 border-2 border-blue-200 flex items-center justify-center shrink-0">
+                      <div
+                        className={`w-32 h-32 rounded-3xl bg-gradient-to-br from-blue-50 to-pink-50 border-2 flex items-center justify-center shrink-0 ${
+                          stage.stage === 'awakened'
+                            ? 'border-amber-400 ring-4 ring-amber-300/50 shadow-[0_0_20px_rgba(251,191,36,0.45)]'
+                            : 'border-blue-200'
+                        }`}
+                      >
                         <PetPreview
                           speciesId={activePet.speciesId}
                           outfitId={activePet.outfitId}
                           accessoryId={activePet.accessoryId}
+                          evolutionStage={stage.stage}
                           className="w-28 h-28"
                           animate
                         />
                       </div>
                       <div className="space-y-2 flex-1">
-                        <span className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-700">
-                          <Sparkles className="w-3 h-3" /> 出戰中・Lv.{activePet.level}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-700">
+                            <Sparkles className="w-3 h-3" /> 出戰中・Lv.{activePet.level}
+                          </span>
+                          <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                            {stage.label}
+                          </span>
+                          <span
+                            title={petMood.desc}
+                            className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full ${
+                              petMood.mood === 'energetic'
+                                ? 'bg-rose-100 text-rose-700'
+                                : petMood.mood === 'sleepy'
+                                  ? 'bg-slate-200 text-slate-600'
+                                  : 'bg-emerald-100 text-emerald-700'
+                            }`}
+                          >
+                            {petMood.label}
+                          </span>
+                        </div>
                         <h3 className="font-display text-2xl font-extrabold text-slate-900">
                           {activePet.nickname}
                         </h3>
-                        <p className="text-xs text-slate-500">{species?.skillName}：{species?.skillDesc}</p>
+                        <p className="text-xs text-slate-600">
+                          <span className="font-extrabold text-indigo-700">[{roleInfo.roleLabel}] {roleInfo.skillName}：</span>
+                          {roleInfo.skillDesc}
+                        </p>
+                        <p className="text-[11px] text-slate-500">{stage.passiveDesc}・{species?.skillDesc}</p>
                         <div>
                           <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
                             <span className="inline-flex items-center gap-1">
@@ -251,14 +318,69 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
                           <span className="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700">幸 +{bonus.luck}</span>
                           <span className="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800">血 +{bonus.hp}</span>
                         </div>
+
+                        {/* 三階段進化路線圖 */}
+                        <div className="mt-2 rounded-2xl bg-indigo-50/70 border border-indigo-200 p-2.5 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold text-indigo-900">
+                              ✨ 進化路線：{activePet.level < 5 ? `再升 ${5 - activePet.level} 級自動進化【成長體】` : activePet.level < 10 ? `再升 ${10 - activePet.level} 級自動進化【覺醒體】` : '已達最終【覺醒體】！'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setInitialVideoScene('evolve');
+                                setTab('play');
+                              }}
+                              className="text-[10px] font-extrabold px-2 py-0.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer shrink-0"
+                            >
+                              🎬 進化短片
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-3 gap-1 text-center text-[10px] font-extrabold">
+                            <div className={`rounded-lg py-1 px-1 ${activePet.level >= 1 ? 'bg-white text-indigo-800 border border-indigo-300' : 'bg-slate-100 text-slate-400'}`}>
+                              🥚 幼體 Lv.1
+                            </div>
+                            <div className={`rounded-lg py-1 px-1 ${activePet.level >= 5 ? 'bg-indigo-600 text-white' : 'bg-white/60 text-slate-400 border border-dashed border-slate-300'}`}>
+                              🌟 成長體 Lv.5
+                            </div>
+                            <div className={`rounded-lg py-1 px-1 ${activePet.level >= 10 ? 'bg-amber-400 text-slate-900' : 'bg-white/60 text-slate-400 border border-dashed border-slate-300'}`}>
+                              👑 覺醒體 Lv.10
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     </div>
 
-                    {/* 餵食區 */}
+                    {/* 餵食區：知識餵養「智慧果實」＋金幣點心 */}
                     <div className="bg-blue-50/70 rounded-2xl border-2 border-blue-100 p-4 space-y-3">
-                      <h4 className="font-extrabold text-slate-800 text-sm flex items-center gap-1.5">
-                        <Utensils className="w-4 h-4 text-amber-600" /> 餵食點心提升親密度
-                      </h4>
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="font-extrabold text-slate-800 text-sm flex items-center gap-1.5">
+                          <Utensils className="w-4 h-4 text-amber-600" /> 知識餵養與點心進化
+                        </h4>
+                        <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                          🍎 智慧果實 × {growth.wisdomFruits}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={busy || growth.wisdomFruits <= 0}
+                        onClick={() => void handleFeedWisdomFruit()}
+                        className="clay-btn w-full text-left p-3 rounded-xl bg-gradient-to-r from-emerald-50 to-lime-50 border-2 border-emerald-300 border-b-emerald-500 disabled:opacity-50"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-extrabold text-xs text-emerald-950">
+                            🍎 餵食【智慧果實】（+65 親密度・不消耗金幣）
+                          </span>
+                          <span className="text-xs font-display font-extrabold text-emerald-700 shrink-0">
+                            剩 {growth.wisdomFruits} 顆
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-emerald-800/80 mt-0.5">
+                          每答對 10 題或完成 3 題「弱點解析」自動獲得 1 顆，升至 Lv.5 進化成長體、Lv.10 覺醒體！
+                        </p>
+                      </button>
+
                       <div className="grid sm:grid-cols-2 gap-2.5">
                         {PET_FOODS.map((food) => (
                           <button
@@ -345,6 +467,24 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
             </>
           )}
         </div>
+      )}
+
+      {tab === 'play' && (
+        activePet ? (
+          <PetPlaygroundTab
+            progress={progress}
+            activePet={activePet}
+            initialScene={initialVideoScene}
+            onNotice={setNotice}
+          />
+        ) : (
+          <div className="clay-card p-10 text-center space-y-3">
+            <PawPrint className="w-10 h-10 text-pink-400 mx-auto" />
+            <p className="font-display text-base font-extrabold text-slate-800">
+              請先至「寵物領養中心」領養一隻寵物，就能陪牠玩互動遊戲＆看短片喔！
+            </p>
+          </div>
+        )
       )}
 
       {tab === 'adopt' && (

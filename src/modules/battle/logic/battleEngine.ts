@@ -4,6 +4,13 @@ import { computeCombatStats, getOwnedInventorySet, rollBattleLoot } from '@modul
 import { getRarityLabel } from '@data/catalogs/equipmentCatalog';
 import { getThemedMonsterName } from '@modules/narrative';
 import { rollTacticalItemDrop } from '@modules/coop-squad/logic/tacticalCatalog';
+import {
+  applyBattleGrowthProgress,
+  evaluateActiveSynergies,
+  getMountPatrolBonusPct,
+  getPetEvolutionStage,
+  getPetMood,
+} from '@modules/growth-synergy/logic/growthEngine';
 import type { BattleRewards, BattleState, MonsterProfile } from '../types';
 
 export const MIN_QUESTIONS_TO_CLEAR = 8;
@@ -279,6 +286,7 @@ export function calculateBattleRewards(
   todayBattleCountForSubject: number,
   ownedIds: string[] = [],
   heroClass: HeroClass = 'swordsman',
+  progress?: PlayerProgress,
 ): BattleRewards {
   const correctCount = state.logs.filter((l) => l.isCorrect).length;
   const isDemonRealm = state.subject === 'demon';
@@ -291,6 +299,34 @@ export function calculateBattleRewards(
     rewardMultiplier = 2;
   } else if (!isDemonRealm && todayBattleCountForSubject >= 3) {
     rewardMultiplier = 0.6;
+  }
+
+  // 成長系統加成：寵物元氣心情(+10%)、寵物進化階段(+3%~6%)、套裝共鳴(+5%)、坐騎防線巡邏(+10%~25%)
+  let coinBonusMult = 1;
+  let expBonusMult = 1;
+  let fruitsEarned = 0;
+  if (progress) {
+    const mood = getPetMood(progress);
+    const activePet = (progress.pets ?? []).find((p) => p.isActive) ?? progress.pets?.[0];
+    const petStageCoinPct = activePet
+      ? getPetEvolutionStage(activePet.level).stage === 'awakened'
+        ? 0.06
+        : getPetEvolutionStage(activePet.level).stage === 'growth'
+          ? 0.04
+          : 0.03
+      : 0;
+    const synergyCoinPct = evaluateActiveSynergies(progress).reduce((s, x) => s + x.coinBonusPct, 0);
+    const equippedMount = (progress.mounts ?? []).find((m) => m.isEquipped);
+    const mountPatrolPct = equippedMount ? getMountPatrolBonusPct(equippedMount.mountId) : 0;
+
+    coinBonusMult = 1 + mood.coinBonusPct + petStageCoinPct + synergyCoinPct + mountPatrolPct;
+    expBonusMult = 1 + mountPatrolPct;
+
+    const previewGrowth = applyBattleGrowthProgress(progress, {
+      correctCount,
+      masteredWrongCount: state.masteredWrongIds.length,
+    });
+    fruitsEarned = previewGrowth.fruitsEarned;
   }
 
   let lootDrop: BattleRewards['lootDrop'];
@@ -321,13 +357,14 @@ export function calculateBattleRewards(
   }
 
   return {
-    coinsEarned: Math.round(baseCoins * rewardMultiplier) + extraLootCoins,
-    expEarned: Math.round(baseExp * rewardMultiplier),
+    coinsEarned: Math.round(baseCoins * rewardMultiplier * coinBonusMult) + extraLootCoins,
+    expEarned: Math.round(baseExp * rewardMultiplier * expBonusMult),
     badgeEarned: state.status === 'victory' ? 1 : 0,
     floorAdvanced: state.status === 'victory' && !state.isReviewMode,
     rewardMultiplier,
     lootDrop,
     tacticalDrop,
+    fruitsEarned,
   };
 }
 
@@ -398,6 +435,12 @@ export function applyRewardsAndWrongBook(
     nextInventoryIds.push(rewards.tacticalDrop.itemId);
   }
 
+  const correctCount = state.logs.filter((l) => l.isCorrect).length;
+  const { nextGrowth } = applyBattleGrowthProgress(prev, {
+    correctCount,
+    masteredWrongCount: state.masteredWrongIds.length,
+  });
+
   return {
     ...prev,
     level: nextLevel,
@@ -408,6 +451,7 @@ export function applyRewardsAndWrongBook(
     inventoryIds: nextInventoryIds,
     wrongBook: nextWrongBook,
     dailyBattleCounts: nextDailyCounts,
+    growth: nextGrowth,
     updatedAt: now,
   };
 }

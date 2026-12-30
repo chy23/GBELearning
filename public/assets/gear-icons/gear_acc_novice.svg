@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="g_acc_novice" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#BBF7D0"/>
+      <stop offset="55%" stop-color="#22C55E"/>
+      <stop offset="100%" stop-color="#15803D"/>
+    </linearGradient>
+    <radialGradient id="glow_acc_novice" cx="50%" cy="45%" r="48%">
+      <stop offset="0%" stop-color="#FACC15" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#FACC15" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="64" cy="64" r="56" fill="url(#glow_acc_novice)"/>
+  <circle cx="64" cy="64" r="40" fill="url(#g_acc_novice)" stroke="#1E293B" stroke-width="4"/>
+  <path d="M64 84 L64 56 M64 58 C48 54 44 40 58 40 C64 40 64 50 64 58 Z M64 56 C80 52 84 38 70 38 C64 38 64 48 64 56 Z" fill="#FACC15" stroke="#1E293B" stroke-width="3" stroke-linejoin="round"/>
+</svg>

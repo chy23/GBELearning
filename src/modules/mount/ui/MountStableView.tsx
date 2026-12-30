@@ -4,6 +4,7 @@ import { appStore } from '@core/store';
 import { getRarityLabel, getTotalBadges } from '@data/catalogs/equipmentCatalog';
 import { MOUNT_BY_ID, MOUNT_CATALOG } from '@data/catalogs/mountCatalog';
 import { soundVfx } from '@modules/sound-vfx';
+import { getGrowthState, getMountPatrolBonusPct } from '@modules/growth-synergy';
 import { equipMount, getEquippedMount, unlockMount } from '../logic/mountEngine';
 import { MountPreview } from './MountPreview';
 import { ArrowLeft, Award, Check, Coins, Compass, Sparkles } from 'lucide-react';
@@ -16,10 +17,58 @@ interface MountStableViewProps {
 export function MountStableView({ progress, onBack }: MountStableViewProps) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [dashing, setDashing] = useState(false);
 
   const ownedIds = new Set((progress.mounts ?? []).map((m) => m.mountId));
   const equipped = getEquippedMount(progress);
   const totalBadges = getTotalBadges(progress.badges);
+  const todayKey = `mount_patrol_${new Date().toISOString().slice(0, 10)}`;
+  const patrolUsed = progress.dailyBattleCounts?.[todayKey] ?? 0;
+  const patrolRemaining = Math.max(0, 2 - patrolUsed);
+
+  async function handleMountPatrol() {
+    if (!equipped || patrolRemaining <= 0 || busy) return;
+    setBusy(true);
+    setDashing(true);
+    soundVfx.playMountSummon();
+    window.setTimeout(() => setDashing(false), 850);
+    try {
+      const patrolPct = getMountPatrolBonusPct(equipped.mountId);
+      const coinsFound = Math.round(60 * (1 + patrolPct));
+      const foundFruit = Math.random() < 0.45 ? 1 : 0;
+      const mountName = MOUNT_BY_ID[equipped.mountId]?.name ?? '坐騎';
+      await appStore.updateProgress((prev) => {
+        const g = getGrowthState(prev);
+        return {
+          ...prev,
+          coins: prev.coins + coinsFound,
+          dailyBattleCounts: {
+            ...(prev.dailyBattleCounts ?? {}),
+            [todayKey]: (prev.dailyBattleCounts?.[todayKey] ?? 0) + 1,
+          },
+          growth: {
+            ...g,
+            wisdomFruits: g.wisdomFruits + foundFruit,
+          },
+          updatedAt: new Date().toISOString(),
+        };
+      }, `mount_patrol_${equipped.mountId}`);
+      soundVfx.playLoot();
+      setNotice(
+        `🗺️ 【${mountName}】完成巡邏尋寶！帶回 +${coinsFound} 星光碎片${
+          foundFruit > 0 ? ' ＋ 🍎 智慧果實 ×1（可餵寵物進化）' : ''
+        }！`,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleDashShowcase() {
+    soundVfx.playMountSummon();
+    setDashing(true);
+    window.setTimeout(() => setDashing(false), 850);
+  }
 
   async function handleUnlock(mountId: string, currency: 'coins' | 'badges') {
     setBusy(true);
@@ -86,29 +135,73 @@ export function MountStableView({ progress, onBack }: MountStableViewProps) {
       )}
 
       {equipped && MOUNT_BY_ID[equipped.mountId] && (
-        <div className="clay-card p-5 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-blue-50 via-white to-amber-50">
-          <div className="flex items-center gap-4">
-            <MountPreview mountId={equipped.mountId} className="w-28 h-24 shrink-0" animate />
-            <div>
-              <span className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700">
-                <Sparkles className="w-3 h-3" /> 目前騎乘中・{MOUNT_BY_ID[equipped.mountId].speedTag}
-              </span>
-              <h3 className="font-display text-xl font-extrabold text-slate-900 mt-1">
-                {MOUNT_BY_ID[equipped.mountId].name}
-              </h3>
-              <p className="text-xs text-slate-600 mt-0.5">
-                攻 +{MOUNT_BY_ID[equipped.mountId].atk}・防 +{MOUNT_BY_ID[equipped.mountId].def}・幸 +
-                {MOUNT_BY_ID[equipped.mountId].luck}・血 +{MOUNT_BY_ID[equipped.mountId].hp}
-              </p>
+        <div className="clay-card p-5 space-y-4 bg-gradient-to-r from-blue-50 via-white to-amber-50 overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div
+                className={`transition-transform duration-500 ${
+                  dashing ? 'translate-x-10 -translate-y-2 scale-110' : ''
+                }`}
+              >
+                <MountPreview mountId={equipped.mountId} className="w-28 h-24 shrink-0" animate />
+              </div>
+              <div>
+                <span className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700">
+                  <Sparkles className="w-3 h-3" /> 目前騎乘中・{MOUNT_BY_ID[equipped.mountId].speedTag}
+                </span>
+                <h3 className="font-display text-xl font-extrabold text-slate-900 mt-1">
+                  {MOUNT_BY_ID[equipped.mountId].name}
+                </h3>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  攻 +{MOUNT_BY_ID[equipped.mountId].atk}・防 +{MOUNT_BY_ID[equipped.mountId].def}・幸 +
+                  {MOUNT_BY_ID[equipped.mountId].luck}・血 +{MOUNT_BY_ID[equipped.mountId].hp}・
+                  <span className="font-extrabold text-indigo-700">
+                    ⚡ 防線巡邏收益 +{Math.round(getMountPatrolBonusPct(equipped.mountId) * 100)}%
+                  </span>
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={busy || patrolRemaining <= 0}
+                onClick={() => void handleMountPatrol()}
+                className="clay-btn px-4 py-2 rounded-xl bg-indigo-600 border-indigo-800 disabled:bg-slate-200 disabled:border-slate-300 disabled:text-slate-400 text-white text-xs font-extrabold"
+              >
+                🗺️ 派出巡邏尋寶（今日剩 {patrolRemaining}/2 次）
+              </button>
+              <button
+                type="button"
+                onClick={handleDashShowcase}
+                className="clay-btn px-3.5 py-2 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs font-extrabold"
+              >
+                🚀 試乘衝刺
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleEquip(null)}
+                className="clay-btn px-3.5 py-2 rounded-xl bg-slate-200 border-slate-300 text-slate-700 text-xs font-extrabold"
+              >
+                暫時收起坐騎
+              </button>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => void handleEquip(null)}
-            className="clay-btn px-4 py-2 rounded-xl bg-slate-200 border-slate-300 text-slate-700 text-xs font-extrabold"
-          >
-            暫時收起坐騎
-          </button>
+
+          {/* 坐騎四大實用功能說明條 */}
+          <div className="grid sm:grid-cols-4 gap-2 text-[11px] font-bold text-slate-700 pt-2 border-t border-blue-100">
+            <div className="rounded-xl bg-white/80 px-3 py-2 border border-blue-100">
+              ⚔️ <strong>全屬性戰力</strong>：騎乘直接提升攻／防／血／掉寶幸運
+            </div>
+            <div className="rounded-xl bg-white/80 px-3 py-2 border border-blue-100">
+              ⚡ <strong>刷關收益加成</strong>：戰鬥＆巡邏星光與經驗 +{Math.round(getMountPatrolBonusPct(equipped.mountId) * 100)}%
+            </div>
+            <div className="rounded-xl bg-white/80 px-3 py-2 border border-blue-100">
+              🗺️ <strong>每日巡邏尋寶</strong>：免費帶回星光碎片＆機率撿回智慧果實
+            </div>
+            <div className="rounded-xl bg-white/80 px-3 py-2 border border-blue-100">
+              ✨ <strong>套裝共鳴條件</strong>：搭配武器與寵物觸發【星空學者／破霧先鋒】
+            </div>
+          </div>
         </div>
       )}
 
@@ -150,6 +243,9 @@ export function MountStableView({ progress, onBack }: MountStableViewProps) {
                   <span className="px-2 py-0.5 rounded-lg bg-sky-50 text-sky-700">防 +{mnt.def}</span>
                   <span className="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700">幸 +{mnt.luck}</span>
                   <span className="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800">血 +{mnt.hp}</span>
+                  <span className="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700">
+                    ⚡ 巡邏收益 +{Math.round(getMountPatrolBonusPct(mnt.id) * 100)}%
+                  </span>
                 </div>
               </div>
 
