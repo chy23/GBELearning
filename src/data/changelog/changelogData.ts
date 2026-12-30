@@ -92,6 +92,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.26.0-beta.3',
+    date: '2026-12-30',
+    headline: '【Beta 測試版】小隊接力討伐新增「🎲 混合隨機抽題模式」，對組隊魔王傷害 ×1.2 倍！',
+    items: [
+      {
+        category: '功能',
+        title: '守望者小隊接力討伐新增「🎲 混合隨機抽題模式（傷害 ×1.2）」（僅限 Beta 版）',
+        details:
+          '除國語、數學、社會單科出擊外，新增跨科隨機抽題的混合模式：每題答對對組隊魔王造成 ×1.2 倍傷害，並自動優先協助削減小隊剩餘最多的迷霧護盾。',
+      },
+    ],
+  },
+  {
     version: 'v1.26.0-beta.2',
     date: '2026-12-30',
     headline: '【Beta 測試版】大廳新增「🛡️ 守望者小隊・接力討伐」重點戰報卡，點擊直達小隊儀表板！',

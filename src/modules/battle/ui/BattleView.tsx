@@ -70,6 +70,8 @@ export interface RaidBattleContext {
   isWeakened: boolean;
   remainingDailyCap: number;
   cheerTag: string;
+  /** 混合隨機抽題模式對組隊魔王的額外傷害倍率（預設 1，混合模式為 1.2） */
+  damageMultiplier?: number;
   onRelayComplete: (result: {
     damageDealt: number;
     correctCount: number;
@@ -422,6 +424,11 @@ export function BattleView({
           setPetFlameTriggered(true);
           bannerParts.push(`🔥 寵物發動【${petRoleInfo.skillName}】追加 ${flameDmg} 點固定傷害！`);
         }
+      }
+
+      if (raidContext?.damageMultiplier && raidContext.damageMultiplier > 1) {
+        totalBoostedDmg = Math.round(totalBoostedDmg * raidContext.damageMultiplier);
+        bannerParts.push(`🎲 混合隨機抽題加成（對魔王傷害 ×${raidContext.damageMultiplier}）！`);
       }
 
       const extraDmg = Math.max(0, totalBoostedDmg - next.lastOutcome.damageDealt);

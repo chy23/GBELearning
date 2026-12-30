@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { PlayerProgress, Subject, UserProfile } from '@core/types';
+import type { BattleMode, PlayerProgress, Subject, UserProfile } from '@core/types';
 import { repository } from '@core/repository';
 import { appStore } from '@core/store';
 import { getAssetUrl } from '@data/assets/assetManifest';
@@ -32,7 +32,7 @@ interface SquadHubViewProps {
   token: string;
   progress: PlayerProgress;
   battleEnabled?: boolean;
-  onStartRaidBattle: (subject: Subject, raidContext: RaidBattleContext) => void;
+  onStartRaidBattle: (subject: BattleMode, raidContext: RaidBattleContext) => void;
   onBack: () => void;
 }
 
@@ -156,10 +156,18 @@ export function SquadHubView({
         ? { id: 'sq-trade', text: SQUAD_NPC_LINES.trade_received, mood: 'glow' as const }
         : { id: 'sq-prog', text: SQUAD_NPC_LINES.teammate_progress, mood: 'battle' as const };
 
-  function launchSubjectRelay(subject: Subject) {
+  function launchSubjectRelay(mode: BattleMode) {
     if (!squad || bossDefeated || hitCap) return;
     soundVfx.playClick();
-    onStartRaidBattle(subject, {
+    const isMixed = mode === 'demon';
+    // 混合隨機模式自動優先協助削減剩餘最多的迷霧護盾
+    const targetShieldSubject: Subject = isMixed
+      ? (['mandarin', 'math', 'social'] as const).reduce((best, s) =>
+          (squad.boss.shields[s]?.current ?? 0) > (squad.boss.shields[best]?.current ?? 0) ? s : best,
+        'mandarin' as Subject)
+      : mode;
+
+    onStartRaidBattle(mode, {
       squadId: squad.squadId,
       squadName: squad.name,
       bossName: squad.boss.name,
@@ -168,11 +176,12 @@ export function SquadHubView({
       isWeakened: squad.boss.isWeakened,
       remainingDailyCap: remainingCap,
       cheerTag: selectedCheer,
+      damageMultiplier: isMixed ? 1.2 : 1,
       onRelayComplete: async ({ damageDealt, correctCount, answeredCount, cheerTag }) => {
         const res = await repository.submitSquadRelayAttack(
           {
             squadId: squad.squadId,
-            subject,
+            subject: targetShieldSubject,
             damageDealt,
             correctCount,
             answeredCount,
@@ -184,7 +193,7 @@ export function SquadHubView({
         if (res.bossDefeatedNow) return '🏆 你完成了最後一擊！成功擊敗組隊魔王，快回小隊領取全隊獎勵！';
         if (res.shieldBrokenNow) return `💥 破盾成功！本次有效同步輸出 ${res.effectiveDamage} 點傷害！`;
         if (res.hitDailyCap) return `⚡ 已達今日單人輸出上限（本次同步 ${res.effectiveDamage} 傷害），把接力棒交給隊友吧！`;
-        return `✅ 已將 ${res.effectiveDamage} 點接力傷害同步至小隊戰場！`;
+        return `✅ 已將 ${res.effectiveDamage} 點接力傷害${isMixed ? '（含混合模式 ×1.2 加成）' : ''}同步至小隊戰場！`;
       },
     });
   }
@@ -447,11 +456,12 @@ export function SquadHubView({
             </div>
           </div>
 
-          <div className="grid sm:grid-cols-3 gap-3">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {[
-              { id: 'mandarin' as const, label: '國語接力出擊', sub: '破除國語迷霧盾', cls: 'bg-rose-500 border-rose-700' },
-              { id: 'math' as const, label: '數學接力出擊', sub: '破除數學迷霧盾', cls: 'bg-blue-600 border-blue-800' },
-              { id: 'social' as const, label: '社會接力出擊', sub: '破除社會迷霧盾', cls: 'bg-emerald-600 border-emerald-800' },
+              { id: 'mandarin' as BattleMode, label: '國語接力出擊', sub: '破除國語迷霧盾', cls: 'bg-rose-500 border-rose-700' },
+              { id: 'math' as BattleMode, label: '數學接力出擊', sub: '破除數學迷霧盾', cls: 'bg-blue-600 border-blue-800' },
+              { id: 'social' as BattleMode, label: '社會接力出擊', sub: '破除社會迷霧盾', cls: 'bg-emerald-600 border-emerald-800' },
+              { id: 'demon' as BattleMode, label: '🎲 混合隨機抽題', sub: '國數社隨機抽題・對魔王傷害 ×1.2！', cls: 'bg-gradient-to-r from-violet-600 to-fuchsia-600 border-violet-800' },
             ].map((b) => (
               <button
                 key={b.id}
