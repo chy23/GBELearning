@@ -3,6 +3,7 @@ export type ModuleId =
   | 'question-bank'
   | 'battle'
   | 'avatar'
+  | 'character-profile'
   | 'equipment'
   | 'skills'
   | 'pet'
@@ -30,6 +31,7 @@ export const MODULE_REGISTRY: ModuleDescriptor[] = [
   { id: 'question-bank', name: '錯題本與弱點解析', phase: 1, description: '學生錯題本介面、詳解複習與錯題特訓入口（關閉不影響戰鬥抽題）' },
   { id: 'battle', name: '回合制答題戰鬥', phase: 1, description: 'Phaser 3 戰鬥演出、答題攻擊、技能與獎勵結算' },
   { id: 'avatar', name: '主角捏臉造型室', phase: 1, description: '256+ 連續色盤捏臉、精繪立繪即時染色與魔法光環' },
+  { id: 'character-profile', name: '角色基本資料與冒險履歷', phase: 1, description: '查看角色名片、完整能力數值來源明細、已解鎖稱號切換、座右銘與全圖鑑收藏進度' },
   { id: 'equipment', name: '裝備配置與職業換裝', phase: 1, description: '穿戴武器、防具、衣服與飾品，含行走／跑步／360° 旋轉／出招展示台' },
   { id: 'skills', name: '技能與職業轉職', phase: 1, description: '新手回血／攻擊技、Lv.10 正式轉職鎖定、五階職業技能樹與技能點升級（預留 3～5 人組隊定位）' },
   { id: 'pet', name: '寵物養成與換裝', phase: 1, description: '寵物領養、餵食升級、寵物專屬服裝配件與助戰屬性加成' },
@@ -63,6 +65,7 @@ export const DEFAULT_MODULE_TOGGLES: ModuleToggleMap = {
   'question-bank': true,
   battle: true,
   avatar: true,
+  'character-profile': true,
   equipment: true,
   skills: true,
   pet: true,

@@ -16,6 +16,7 @@ import { BattleView, getChallengeStageInfo, MAX_SUBJECT_FLOOR } from '@modules/b
 import type { RaidBattleContext } from '@modules/battle/ui/BattleView';
 import { SquadHubView } from '@modules/coop-squad';
 import type { Squad, TradeOffer } from '@modules/coop-squad';
+import { CharacterProfileView } from '@modules/character-profile';
 import { HonorBoardView } from '@modules/honor-board';
 import { getWorldBossScheduleStatus, WorldBossView } from '@modules/world-boss';
 import { eventBus } from '@core/event-bus';
@@ -100,10 +101,12 @@ import {
   Zap,
   Users,
   Trophy,
+  IdCard,
 } from 'lucide-react';
 
 type ActiveScreen =
   | { view: 'lobby' }
+  | { view: 'profile' }
   | { view: 'battle'; subject: BattleMode; isReviewMode: boolean; raidContext?: RaidBattleContext | null; returnTo?: 'lobby' | 'squad' | 'world_boss' }
   | { view: 'wrong_book' }
   | { view: 'avatar_studio' }
@@ -330,6 +333,7 @@ export function App() {
   const modBattle = isModuleEnabled(moduleToggles, 'battle');
   const modQuestions = isModuleEnabled(moduleToggles, 'question-bank');
   const modAvatar = isModuleEnabled(moduleToggles, 'avatar');
+  const modProfile = isModuleEnabled(moduleToggles, 'character-profile');
   const modEquipment = isModuleEnabled(moduleToggles, 'equipment');
   const modSkills = isModuleEnabled(moduleToggles, 'skills');
   const modPet = isModuleEnabled(moduleToggles, 'pet');
@@ -477,6 +481,19 @@ export function App() {
                   className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-600 border-violet-800 text-white text-xs font-extrabold"
                 >
                   <Backpack className="w-3.5 h-3.5" /> 背包
+                </button>
+              )}
+
+              {modProfile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setScreen({ view: 'profile' });
+                  }}
+                  className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-700 border-slate-900 text-white text-xs font-extrabold"
+                >
+                  <IdCard className="w-3.5 h-3.5" /> 角色檔案
                 </button>
               )}
 
@@ -758,6 +775,15 @@ export function App() {
         />
       )}
 
+      {screen.view === 'profile' && (
+        <CharacterProfileView
+          user={user}
+          progress={progress}
+          squadName={lobbySquad?.name ?? null}
+          onBack={() => setScreen({ view: 'lobby' })}
+        />
+      )}
+
       {screen.view === 'squad' && (
         <SquadHubView
           user={user}
@@ -957,8 +983,17 @@ export function App() {
               </div>
             </div>
 
-            {(modAvatar || modEquipment || modShop) && (
+            {(modProfile || modAvatar || modEquipment || modShop) && (
               <div className="flex flex-wrap sm:flex-col gap-2 shrink-0 w-full sm:w-auto">
+                {modProfile && (
+                  <button
+                    type="button"
+                    onClick={() => setScreen({ view: 'profile' })}
+                    className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-white/95 border-indigo-300 text-indigo-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
+                  >
+                    <IdCard className="w-4 h-4" /> 角色基本資料
+                  </button>
+                )}
                 {modAvatar && (
                   <button
                     type="button"

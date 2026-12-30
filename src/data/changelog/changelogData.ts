@@ -92,6 +92,25 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.27.0-beta.1',
+    date: '2026-12-30',
+    headline: '【Beta 測試版】全新建立「🪪 角色基本資料與冒險履歷」獨立模組，並全面改用台北時間（+08:00）紀錄試算表時間！',
+    items: [
+      {
+        category: '功能',
+        title: '新增「角色基本資料與冒險履歷」獨立模組（教師後台可獨立開關・僅限 Beta 版）',
+        details:
+          '建立 src/modules/character-profile/ 模組：整合冒險者名片、座號與帳號基本資料、戰鬥力與攻防幸血 5 大加成來源明細表、已解鎖稱號切換（8 種成就稱號）、安全預設冒險座右銘、目前裝備與套裝共鳴、三科通關履歷與全圖鑑收藏度進度條。',
+      },
+      {
+        category: '優化',
+        title: 'Google 試算表全部時間紀錄改用台北時間（Asia/Taipei, +08:00）',
+        details:
+          '於 gas/core.js 建立 nowTaipeiIso_()（yyyy-MM-dd\'T\'HH:mm:ss+08:00），讓最後登入（last_login）、建立時間、進度更新時間、答題紀錄與組隊戰報皆直接顯示台北時間，並保留標準 ISO 時區格式相容性（同步修補至正式版與 Beta 版）。',
+      },
+    ],
+  },
+  {
     version: 'v1.26.0-beta.3',
     date: '2026-12-30',
     headline: '【Beta 測試版】小隊接力討伐新增「🎲 混合隨機抽題模式」，對組隊魔王傷害 ×1.2 倍！',
