@@ -252,6 +252,22 @@ export class LocalMockRepository implements IRepository {
     return { ok: true, updatedCount };
   }
 
+  async deleteStudents(usernames: string[]): Promise<{ ok: boolean; deletedCount: number; error?: string }> {
+    const targetSet = new Set(usernames.map((u) => u.trim().toLowerCase()).filter(Boolean));
+    const users = readJson<StoredMockUser[]>(USERS_KEY, []);
+    let deletedCount = 0;
+    const kept = users.filter((u) => {
+      if (u.role === 'student' && targetSet.has(u.username.trim().toLowerCase())) {
+        deletedCount += 1;
+        localStorage.removeItem(`${PROGRESS_PREFIX}${u.userId}`);
+        return false;
+      }
+      return true;
+    });
+    localStorage.setItem(USERS_KEY, JSON.stringify(kept));
+    return { ok: true, deletedCount };
+  }
+
   async updateTeacherCredentials(newUsername: string, newPassword: string): Promise<{ ok: boolean; error?: string }> {
     const users = this.getUsers();
     const idx = users.findIndex((u) => u.role === 'teacher');

@@ -306,6 +306,8 @@ function handlePost(body) {
       return jsonResponse_(handleFetchClassTruthTree_(body));
     case 'updateStudentPasswords':
       return jsonResponse_(handleUpdateStudentPasswords_(body));
+    case 'deleteStudents':
+      return jsonResponse_(handleDeleteStudents_(body));
     case 'fetchClassWrongStats':
       return jsonResponse_(handleFetchClassWrongStats_(body));
     case 'fetchMySquad':
@@ -1565,6 +1567,69 @@ function handleUpdateStudentPasswords_(body) {
     }
 
     return { ok: true, updatedCount: updatedCount };
+  });
+}
+
+/**
+ * 教師批次刪除已移除之學生帳號（同步清理 Users、PlayerProgress 與 ActiveSessions）
+ */
+function handleDeleteStudents_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, deletedCount: 0, error: '僅限教師刪除學生帳號' };
+  }
+  const rawNames = Array.isArray(body.usernames) ? body.usernames : [];
+  const targetSet = {};
+  for (let i = 0; i < rawNames.length; i++) {
+    const u = String(rawNames[i] || '').trim().toLowerCase();
+    if (u) targetSet[u] = true;
+  }
+  if (Object.keys(targetSet).length === 0) {
+    return { ok: true, deletedCount: 0 };
+  }
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const usersSheet = getSheet_(ss, SHEET_DEFS.USERS);
+    const rows = usersSheet.getDataRange().getValues();
+    const deletedUserIds = {};
+    let deletedCount = 0;
+
+    // 由下往上刪列，避免列號位移
+    for (let r = rows.length - 1; r >= 1; r--) {
+      const role = String(rows[r][1] || '').trim();
+      const uname = String(rows[r][2] || '').trim().toLowerCase();
+      if (role === 'student' && targetSet[uname]) {
+        const uid = String(rows[r][0] || '').trim();
+        if (uid) deletedUserIds[uid] = true;
+        usersSheet.deleteRow(r + 1);
+        deletedCount += 1;
+      }
+    }
+
+    if (deletedCount > 0 && Object.keys(deletedUserIds).length > 0) {
+      // 同步清理 PlayerProgress 與 ActiveSessions 對應列
+      const progSheet = getSheet_(ss, SHEET_DEFS.PROGRESS);
+      const pRows = progSheet.getDataRange().getValues();
+      for (let i = pRows.length - 1; i >= 1; i--) {
+        const key = String(pRows[i][0] || '');
+        const baseUid = key.indexOf('::') >= 0 ? key.split('::')[0] : key;
+        if (deletedUserIds[baseUid]) {
+          progSheet.deleteRow(i + 1);
+        }
+      }
+
+      const sessSheet = ensureSheet_(ss, SHEET_DEFS.ACTIVE_SESSIONS);
+      const sRows = sessSheet.getDataRange().getValues();
+      for (let i = sRows.length - 1; i >= 1; i--) {
+        const uid = String(sRows[i][0] || '').trim();
+        if (deletedUserIds[uid]) {
+          sessSheet.deleteRow(i + 1);
+        }
+      }
+    }
+
+    return { ok: true, deletedCount: deletedCount };
   });
 }
 
