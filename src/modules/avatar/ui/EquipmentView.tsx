@@ -14,6 +14,7 @@ import {
   computeCombatStats,
   equipGearItem,
   getOwnedInventorySet,
+  isNovicePlayer,
   switchHeroClass,
 } from '@modules/economy-shop';
 import { soundVfx } from '@modules/sound-vfx';
@@ -80,12 +81,13 @@ export function EquipmentView({
   }
 
   const heroClass = progress.heroClass ?? 'swordsman';
+  const novice = isNovicePlayer(progress);
   const ownedSet = getOwnedInventorySet(progress);
   const stats = computeCombatStats(progress);
 
   const items = getGearBySlot(activeSlot).filter((item) => {
     if (activeSlot !== 'weapon') return true;
-    return canEquipGearForClass(item, heroClass);
+    return canEquipGearForClass(item, heroClass, !novice);
   });
 
   function isEquipped(item: GearItem): boolean {
@@ -96,6 +98,11 @@ export function EquipmentView({
   }
 
   async function handleSwitchClass(nextClass: HeroClass) {
+    if (novice) {
+      soundVfx.playWrong();
+      setNotice(`🌱 你目前還是「見習新手」（Lv.${progress.level} / 10）！需達 Lv.10 並至「技能」頁正式轉職選擇職業後，才可穿戴各職業裝扮與武器。`);
+      return;
+    }
     if (nextClass === heroClass) return;
     if (progress.classLocked) {
       soundVfx.playWrong();
@@ -259,6 +266,7 @@ export function EquipmentView({
                   avatar={progress.avatar}
                   equipment={progress.equipment}
                   heroClass={heroClass}
+                  isNovice={novice}
                   className="w-44 h-48 sm:w-52 sm:h-56"
                 />
               </div>
@@ -359,23 +367,26 @@ export function EquipmentView({
         {/* 右側：職業切換＋四部位裝備穿戴 */}
         <div className="lg:col-span-8 clay-card p-5 space-y-5">
           <div>
+            {novice && (
+              <div className="mb-3 rounded-2xl bg-emerald-50 border-2 border-emerald-300 px-4 py-3 text-xs font-extrabold text-emerald-900">
+                🌱 目前身分：【見習新手】（Lv.{progress.level} / 10）— 10 等以前僅能穿戴「見習新手與全職業通用裝扮」；升至 Lv.10 後請前往「技能」頁選好正式職業，即可穿戴該職業專屬武器與裝扮！
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <div className="text-xs font-extrabold text-slate-600">
-                {progress.classLocked
-                  ? '目前冒險職業（已於 Lv.10 正式轉職，職業永久鎖定）'
-                  : '試穿體驗職業（達 Lv.10 後請至「技能轉職」殿堂正式轉職，轉職後無法更改）'}
+                {novice
+                  ? '四大冒險職業（達到 Lv.10 並於「技能」頁完成轉職後解鎖）'
+                  : '目前冒險職業（已於 Lv.10 正式轉職，職業永久鎖定）'}
               </div>
-              {progress.classLocked && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
-                  <Lock className="w-3 h-3" /> 已轉職鎖定
-                </span>
-              )}
+              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
+                <Lock className="w-3 h-3" /> {novice ? '見習新手（Lv.10 解鎖轉職）' : '已轉職鎖定'}
+              </span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {(['swordsman', 'mage', 'archer', 'rogue'] as const).map((cls) => {
                 const info = HERO_CLASSES[cls];
-                const active = heroClass === cls;
-                const lockedOut = Boolean(progress.classLocked) && !active;
+                const active = !novice && heroClass === cls;
+                const lockedOut = novice || (Boolean(progress.classLocked) && !active);
                 return (
                   <button
                     key={cls}

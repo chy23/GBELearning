@@ -92,6 +92,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.23.1',
+    date: '2026-12-30',
+    headline: '新增「Lv.10 以下見習新手」專屬裝扮與職業裝穿戴限制，正式轉職後解鎖各職業裝扮！',
+    items: [
+      {
+        category: '功能',
+        title: 'Lv.10 以前統一為「見習新手」並新增見習新手專屬精繪裝扮與武器',
+        details:
+          '生成並登錄見習新手精繪立繪（hero_novice_base.png）與新手專屬裝扮「見習新手綠葉披風裝」、「見習新手木杖」；Lv.10 尚未完成轉職前一律顯示「見習新手」外觀與稱號，無法切換或穿戴劍士／法師／弓箭手／盜賊任何職業專屬裝備，直到 Lv.10 選好正式職業後才解鎖穿戴。',
+      },
+    ],
+  },
+  {
     version: 'v1.23.0',
     date: '2026-12-30',
     headline: '全新上線「每週進步王／雙軌榮譽榜」、「親師學習成長報告卡 (PDF)」、「週末限時世界魔王戰」並完成全站資安與模組拆分強化！',

@@ -95,6 +95,8 @@ export interface GearItem {
 }
 
 export const STARTER_ITEM_IDS = [
+  'novice_wood_wand',
+  'novice_trainee_outfit',
   'sw_common_blade',
   'mg_common_wand',
   'ar_common_bow',
@@ -105,6 +107,38 @@ export const STARTER_ITEM_IDS = [
 ] as const;
 
 export const EQUIPMENT_CATALOG: GearItem[] = [
+  // ==================== 見習新手專屬基礎裝扮與武器 (Lv.1–9 未轉職新手專用) ====================
+  {
+    id: 'novice_wood_wand',
+    slot: 'weapon',
+    name: '見習新手木杖',
+    rarity: 'common',
+    classReq: 'all',
+    coinPrice: 0,
+    badgePrice: 0,
+    atk: 6,
+    def: 3,
+    luck: 3,
+    hp: 15,
+    visualId: 'starter_wand',
+    description: 'Lv.10 轉職前的見習新手專用基礎武器，蘊含真理之樹的微光。',
+  },
+  {
+    id: 'novice_trainee_outfit',
+    slot: 'outfit',
+    name: '見習新手綠葉披風裝',
+    rarity: 'common',
+    classReq: 'all',
+    coinPrice: 0,
+    badgePrice: 0,
+    atk: 2,
+    def: 4,
+    luck: 4,
+    hp: 20,
+    visualId: 'adventurer_cape',
+    description: 'Lv.10 以前見習新手專屬的清爽披風裝扮！選好正式職業後即可解鎖各職業裝扮。',
+  },
+
   // ==================== 劍士專屬武器 (Swordsman) ====================
   {
     id: 'sw_common_blade',

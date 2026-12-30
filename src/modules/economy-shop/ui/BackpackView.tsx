@@ -4,7 +4,7 @@ import { appStore } from '@core/store';
 import { EQUIPMENT_BY_ID, getClassLabel } from '@data/catalogs/equipmentCatalog';
 import type { ItemRarity } from '@data/catalogs/equipmentCatalog';
 import { getAssetUrl, getGearIconUrl } from '@data/assets/assetManifest';
-import { canEquipGearForClass, equipGearItem } from '../logic/statsCalculator';
+import { canEquipGearForClass, equipGearItem, isNovicePlayer } from '../logic/statsCalculator';
 import {
   bulkSellItems,
   getInUseCount,
@@ -72,6 +72,7 @@ export function BackpackView({
   const [busy, setBusy] = useState(false);
 
   const currentClass = progress.heroClass ?? 'swordsman';
+  const novice = isNovicePlayer(progress);
 
   const rows = useMemo<BackpackRow[]>(() => {
     const counts = getInventoryCounts(progress);
@@ -340,9 +341,9 @@ export function BackpackView({
           {filteredRows.map(({ meta, ownedCount, inUseCount, maxSellable }) => {
             const sellQty = Math.min(sellCart[meta.id] ?? 0, maxSellable);
             const gear = meta.category === 'equipment' ? EQUIPMENT_BY_ID[meta.id] : undefined;
-            const classMatches = !gear || canEquipGearForClass(gear, currentClass);
+            const classMatches = !gear || canEquipGearForClass(gear, currentClass, !novice);
             const isUncommonCrossClass =
-              Boolean(gear && gear.rarity === 'uncommon' && gear.classReq !== 'all' && gear.classReq !== currentClass);
+              Boolean(!novice && gear && gear.rarity === 'uncommon' && gear.classReq !== 'all' && gear.classReq !== currentClass);
             const isLockedCrossClass = Boolean(gear && !classMatches);
             const isHeroEquipped =
               gear &&
@@ -447,7 +448,9 @@ export function BackpackView({
                         ? isUncommonCrossClass
                           ? '立即穿戴（精良不限職業）'
                           : '立即穿戴裝備'
-                        : `限【${getClassLabel(gear.classReq)}】（可賣出／未來組隊同階交換）`}
+                        : novice
+                          ? `🔒 限 Lv.10 選好【${getClassLabel(gear.classReq)}】後穿戴`
+                          : `限【${getClassLabel(gear.classReq)}】（可賣出／小隊同階交換）`}
                     </button>
                   )}
 

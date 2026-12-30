@@ -69,6 +69,7 @@ export const REGISTERED_ASSETS: Record<AssetCategory, readonly string[]> = {
     'class_mage',
     'class_archer',
     'class_rogue',
+    'hero_novice_base',
     'hero_swordsman_base',
     'hero_swordsman_epic',
     'hero_mage_base',
@@ -255,13 +256,18 @@ export function getGearIconUrl(item: {
 }
 
 /**
- * 取得主角 Nano Banana 精繪立繪（依武器推測職業，若穿戴史詩／傳說／神話／永恆裝備自動進化為高階神裝造型）
+ * 取得主角 Nano Banana 精繪立繪（Lv.10 未轉職新手統一顯示「見習新手」裝扮；
+ * 完成 Lv.10 轉職後依所選職業與史詩以上裝備進化為職業造型）
  */
 export function getHeroSpriteUrl(
   equipment?: { weaponId?: string | null; armorId?: string | null; accessoryId?: string | null },
   outfitId?: string | null,
   explicitClass?: 'swordsman' | 'mage' | 'archer' | 'rogue',
+  isNovice = false,
 ): string | null {
+  if (isNovice) {
+    return getAssetUrl('hero-classes', 'hero_novice_base');
+  }
   const wid = equipment?.weaponId ?? '';
   const cls: 'swordsman' | 'mage' | 'archer' | 'rogue' =
     explicitClass ??

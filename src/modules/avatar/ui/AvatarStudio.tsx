@@ -18,6 +18,7 @@ import {
   hasIllustratedColorOverride,
 } from '../logic/heroColorFilter';
 import { AvatarPreview } from './AvatarPreview';
+import { isNovicePlayer } from '@modules/economy-shop';
 import { ContinuousColorPicker } from './ContinuousColorPicker';
 import { ArrowLeft, Check, Dices, Palette, RotateCcw, Save, Shield } from 'lucide-react';
 
@@ -176,6 +177,7 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
               avatar={avatar}
               equipment={progress.equipment}
               heroClass={progress.heroClass}
+              isNovice={isNovicePlayer(progress)}
               className="w-48 h-52 sm:w-60 sm:h-64 relative z-10"
             />
             <p className="relative z-10 mt-2 text-[11px] font-bold text-slate-500 text-center">

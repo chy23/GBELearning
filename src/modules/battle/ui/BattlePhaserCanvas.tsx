@@ -12,6 +12,7 @@ interface BattlePhaserCanvasProps {
   activePet?: PetState | null;
   equippedMountId?: string | null;
   bgAssetId?: string;
+  isNovice?: boolean;
   cue: BattleVisualCue | null;
 }
 
@@ -23,6 +24,7 @@ export function BattlePhaserCanvas({
   activePet,
   equippedMountId,
   bgAssetId,
+  isNovice = false,
   cue,
 }: BattlePhaserCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -57,13 +59,14 @@ export function BattlePhaserCanvas({
       activePet: activePet ?? null,
       equippedMountId: equippedMountId ?? null,
       bgAssetId,
+      isNovice,
     });
 
     return () => {
       sceneRef.current = null;
       game.destroy(true);
     };
-  }, [subject, avatar, equipment, monster, activePet?.petId, activePet?.speciesId, equippedMountId, bgAssetId]);
+  }, [subject, avatar, equipment, monster, activePet?.petId, activePet?.speciesId, equippedMountId, bgAssetId, isNovice]);
 
   useEffect(() => {
     if (cue && sceneRef.current) {

@@ -23,6 +23,7 @@ import {
   computeCombatStats,
   DEMON_REALM_REQUIRED_CLEAR_FLOOR,
   isDemonRealmUnlocked,
+  isNovicePlayer,
   ShopView,
 } from '@modules/economy-shop';
 import { HERO_CLASSES } from '@data/catalogs/equipmentCatalog';
@@ -335,8 +336,11 @@ export function App() {
   const demonUnlocked = isDemonRealmUnlocked(progress);
 
   const activeWorld = getStoryWorldRuntime(storyConfig.activeStoryId);
+  const novice = isNovicePlayer(progress);
   const currentClassInfo = HERO_CLASSES[progress.heroClass ?? 'swordsman'];
-  const activeClassLabel = activeWorld.classLabels[progress.heroClass ?? 'swordsman'] ?? currentClassInfo;
+  const activeClassLabel = novice
+    ? { name: '見習新手', tagline: 'Lv.10 解鎖四大職業轉職' }
+    : (activeWorld.classLabels[progress.heroClass ?? 'swordsman'] ?? currentClassInfo);
   const activePet = getActivePet(progress);
   const equippedMount = getEquippedMount(progress);
   const scholarTitle = getScholarTitle(progress.level, storyConfig.activeStoryId);
@@ -845,7 +849,13 @@ export function App() {
             <div className="flex items-center gap-4 w-full sm:w-auto">
               <div className="flex items-end gap-2 shrink-0">
                 <div className="w-28 h-32 rounded-2xl bg-white/18 backdrop-blur border-2 border-white/35 flex items-center justify-center p-1 shadow-inner">
-                  <AvatarPreview avatar={progress.avatar} equipment={progress.equipment} className="w-24 h-28" />
+                  <AvatarPreview
+                    avatar={progress.avatar}
+                    equipment={progress.equipment}
+                    heroClass={progress.heroClass}
+                    isNovice={novice}
+                    className="w-24 h-28"
+                  />
                 </div>
                 {modPet && activePet && (
                   <button

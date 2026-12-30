@@ -9,6 +9,7 @@ export {
   exchangeGearWithBadges,
   getOwnedInventorySet,
   isDemonRealmUnlocked,
+  isNovicePlayer,
   purchaseGearItem,
   rollBattleLoot,
   switchHeroClass,

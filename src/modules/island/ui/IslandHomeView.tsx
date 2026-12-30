@@ -11,6 +11,7 @@ import {
   ISLAND_THEMES,
 } from '@data/catalogs/islandCatalog';
 import { AvatarPreview } from '@modules/avatar';
+import { isNovicePlayer } from '@modules/economy-shop';
 import { getActivePet, PetPreview } from '@modules/pet';
 import { getEquippedMount, MountPreview } from '@modules/mount';
 import { isFlyingPet } from '@data/catalogs/petCatalog';
@@ -672,6 +673,7 @@ export function IslandHomeView({
                             avatar={progress.avatar}
                             equipment={progress.equipment}
                             heroClass={progress.heroClass}
+                            isNovice={isNovicePlayer(progress)}
                             className="w-12 h-13 sm:w-14 sm:h-15"
                           />
                         </div>
@@ -681,6 +683,7 @@ export function IslandHomeView({
                         avatar={progress.avatar}
                         equipment={progress.equipment}
                         heroClass={progress.heroClass}
+                        isNovice={isNovicePlayer(progress)}
                         className="w-16 h-18 sm:w-18 sm:h-20"
                       />
                     )}

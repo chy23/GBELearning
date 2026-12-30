@@ -59,12 +59,28 @@ export function isDemonRealmUnlocked(progress: PlayerProgress): boolean {
  * 嚴格遵守 RPG Modifier Stack：基礎等級 + 職業傾向 + 四欄位裝備（武器／防具／衣服／飾品）
  */
 /**
- * 判斷指定職業是否可穿戴此裝備：
- * - 通用裝備（classReq === 'all'）全職業皆可穿戴
- * - 精良級裝備（rarity === 'uncommon'）不限職業，全職業皆可穿戴
- * - 其餘稀有度須符合裝備限定職業
+ * 判斷玩家是否仍為「見習新手」（未達 Lv.10 或尚未完成 Lv.10 正式選擇職業）
  */
-export function canEquipGearForClass(item: GearItem, heroClass: HeroClass): boolean {
+export function isNovicePlayer(progress: Pick<PlayerProgress, 'level' | 'classLocked'>): boolean {
+  return progress.level < 10 || !progress.classLocked;
+}
+
+/**
+ * 判斷指定職業是否可穿戴此裝備：
+ * - 若為見習新手（未選好職業，classLocked = false）：僅能穿戴「全職業通用／新手裝扮（classReq === 'all'）」，不可穿任何職業專屬裝備或裝扮！
+ * - 完成 Lv.10 正式轉職後：
+ *   - 通用裝備（classReq === 'all'）全職業皆可穿戴
+ *   - 精良級裝備（rarity === 'uncommon'）不限職業，全職業皆可穿戴
+ *   - 其餘稀有度須符合裝備限定職業
+ */
+export function canEquipGearForClass(
+  item: GearItem,
+  heroClass: HeroClass,
+  classLocked = true,
+): boolean {
+  if (!classLocked) {
+    return item.classReq === 'all';
+  }
   if (item.classReq === 'all') return true;
   if (item.rarity === 'uncommon') return true;
   return item.classReq === heroClass;
@@ -72,12 +88,13 @@ export function canEquipGearForClass(item: GearItem, heroClass: HeroClass): bool
 
 export function computeCombatStats(progress: PlayerProgress): CombatStats {
   const level = Math.max(1, progress.level || 1);
+  const novice = isNovicePlayer(progress);
   const classInfo = HERO_CLASSES[progress.heroClass ?? 'swordsman'];
 
-  const baseHp = 100 + (level - 1) * 12 + classInfo.bonusHp;
-  const baseAtk = 18 + (level - 1) * 3 + classInfo.bonusAtk;
-  const baseDef = 6 + (level - 1) * 2 + classInfo.bonusDef;
-  const baseLuck = 4 + (level - 1) + classInfo.bonusLuck;
+  const baseHp = 100 + (level - 1) * 12 + (novice ? 15 : classInfo.bonusHp);
+  const baseAtk = 18 + (level - 1) * 3 + (novice ? 6 : classInfo.bonusAtk);
+  const baseDef = 6 + (level - 1) * 2 + (novice ? 4 : classInfo.bonusDef);
+  const baseLuck = 4 + (level - 1) + (novice ? 6 : classInfo.bonusLuck);
 
   const equippedIds: Array<{ slot: string; id: string | null | undefined }> = [
     { slot: 'weapon', id: progress.equipment?.weaponId },
@@ -91,7 +108,7 @@ export function computeCombatStats(progress: PlayerProgress): CombatStats {
     if (!entry.id) continue;
     const gear = EQUIPMENT_BY_ID[entry.id];
     if (!gear) continue;
-    if (!canEquipGearForClass(gear, progress.heroClass ?? 'swordsman')) continue;
+    if (!canEquipGearForClass(gear, progress.heroClass ?? 'swordsman', !novice)) continue;
     mods.push({
       source: `${entry.slot}:${gear.id}`,
       atk: gear.atk,
@@ -132,6 +149,9 @@ export function getOwnedInventorySet(progress: PlayerProgress): Set<string> {
 }
 
 export function switchHeroClass(progress: PlayerProgress, nextClass: HeroClass): PlayerProgress {
+  if (isNovicePlayer(progress)) {
+    return progress;
+  }
   if (progress.classLocked && progress.heroClass !== nextClass) {
     return progress;
   }
@@ -236,10 +256,17 @@ export function equipGearItem(
   }
 
   const heroClass = progress.heroClass ?? 'swordsman';
-  if (!canEquipGearForClass(item, heroClass)) {
+  const novice = isNovicePlayer(progress);
+  if (!canEquipGearForClass(item, heroClass, !novice)) {
+    if (novice) {
+      return {
+        ok: false,
+        error: `🔒 你目前還是「見習新手」（Lv.${progress.level}），無法穿戴【${HERO_CLASSES[item.classReq as HeroClass].name}】專屬裝扮與裝備！請升至 Lv.10 並於「技能」頁選好正式職業後即可穿戴。`,
+      };
+    }
     return {
       ok: false,
-      error: `這件裝備僅限【${HERO_CLASSES[item.classReq as HeroClass].name}】穿戴（目前可於背包賣出，未來組隊後可與隊友交換同等級裝備）！`,
+      error: `這件裝備僅限【${HERO_CLASSES[item.classReq as HeroClass].name}】穿戴（目前可於背包賣出，亦可至小隊物資架交換同階級裝備）！`,
     };
   }
 

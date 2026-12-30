@@ -15,6 +15,7 @@ import {
 import { soundVfx } from '@modules/sound-vfx';
 import { getActivePet } from '@modules/pet';
 import { getEquippedMount } from '@modules/mount';
+import { isNovicePlayer } from '@modules/economy-shop';
 import { filterQuestionsByScope, loadLocalQuestionScope } from '@modules/question-bank-manager';
 import { getStoryWorldRuntime } from '@modules/story-theme';
 import { getUnlockedBattleSkills } from '@modules/skills';
@@ -581,6 +582,7 @@ export function BattleView({
         activePet={petEnabled ? getActivePet(progress) : null}
         equippedMountId={mountEnabled ? (getEquippedMount(progress)?.mountId ?? null) : null}
         bgAssetId={raidContext ? 'bg-raid' : undefined}
+        isNovice={isNovicePlayer(progress)}
         cue={cue}
       />
 

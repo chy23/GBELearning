@@ -8,14 +8,21 @@ interface AvatarPreviewProps {
   avatar: AvatarConfig;
   equipment?: EquipmentSlots;
   heroClass?: HeroClass;
+  isNovice?: boolean;
   className?: string;
 }
 
-export function AvatarPreview({ avatar, equipment, heroClass, className = 'w-44 h-48' }: AvatarPreviewProps) {
+export function AvatarPreview({
+  avatar,
+  equipment,
+  heroClass,
+  isNovice = false,
+  className = 'w-44 h-48',
+}: AvatarPreviewProps) {
   const illustratedUrl = useMemo(() => {
     if (avatar.renderMode === 'custom_svg') return null;
-    return getHeroSpriteUrl(equipment, avatar.outfitId, heroClass);
-  }, [avatar.renderMode, avatar.outfitId, equipment, heroClass]);
+    return getHeroSpriteUrl(equipment, avatar.outfitId, heroClass, isNovice);
+  }, [avatar.renderMode, avatar.outfitId, equipment, heroClass, isNovice]);
 
   const cssFilter = useMemo(
     () => (illustratedUrl ? getIllustratedHeroCssFilter(avatar) : undefined),

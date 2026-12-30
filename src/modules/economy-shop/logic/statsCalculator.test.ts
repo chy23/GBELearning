@@ -14,7 +14,8 @@ import { EQUIPMENT_BY_ID } from '@data/catalogs/equipmentCatalog';
 
 describe('economy-shop/logic/statsCalculator (4 classes × 7 tiers × Demon Realm)', () => {
   it('applies class bonuses and restores stats accurately when swapping gear', () => {
-    const progress = createDefaultProgress('stu-1');
+    const progress = { ...createDefaultProgress('stu-1'), level: 10, classLocked: true };
+    progress.equipment.weaponId = 'sw_common_blade';
     const starterStats = computeCombatStats(progress);
 
     progress.coins = 1000;
@@ -26,6 +27,22 @@ describe('economy-shop/logic/statsCalculator (4 classes × 7 tiers × Demon Real
 
     const reverted = equipGearItem(equipped.nextProgress!, 'sw_common_blade');
     expect(computeCombatStats(reverted.nextProgress!)).toEqual(starterStats);
+  });
+
+  it('locks novices (< Lv.10 / not classLocked) to novice & universal gear only', () => {
+    const novice = createDefaultProgress('stu-novice');
+    expect(novice.level).toBe(1);
+    expect(novice.classLocked).toBe(false);
+    // 新手不可穿戴任何職業專屬武器（即使是一般或精良級）
+    expect(equipGearItem(novice, 'sw_common_blade').ok).toBe(false);
+    expect(equipGearItem(novice, 'mg_common_wand').ok).toBe(false);
+    novice.inventoryIds.push('sw_uncommon_knight');
+    expect(equipGearItem(novice, 'sw_uncommon_knight').ok).toBe(false);
+    // 新手可正常穿戴新手與通用裝扮
+    expect(equipGearItem(novice, 'novice_trainee_outfit').ok).toBe(true);
+    expect(equipGearItem(novice, 'novice_wood_wand').ok).toBe(true);
+    // 新手無法於 Lv.10 轉職前任意切換四大職業
+    expect(switchHeroClass(novice, 'rogue').heroClass).toBe(novice.heroClass);
   });
 
   it('enforces 7-tier acquisition rules (coins vs badges vs drop-only)', () => {
@@ -45,12 +62,11 @@ describe('economy-shop/logic/statsCalculator (4 classes × 7 tiers × Demon Real
     expect(exchangeGearWithBadges(progress, 'sw_eternal_genesis').ok).toBe(false);
   });
 
-  it('switches hero class and enforces class-specific weapons', () => {
-    const progress = createDefaultProgress('stu-1');
-    const rogue = switchHeroClass(progress, 'rogue');
-    expect(rogue.heroClass).toBe('rogue');
-    expect(rogue.equipment.weaponId).toBe('rg_common_dagger');
-    expect(computeCombatStats(rogue).luck).toBeGreaterThan(computeCombatStats(progress).luck);
+  it('enforces class-specific weapons after Lv.10 class advancement', () => {
+    const rogue = { ...createDefaultProgress('stu-1'), level: 10, classLocked: true, heroClass: 'rogue' as const };
+    rogue.equipment.weaponId = 'rg_common_dagger';
+    const base = { ...createDefaultProgress('stu-2'), level: 10, classLocked: true, heroClass: 'swordsman' as const };
+    expect(computeCombatStats(rogue).luck).toBeGreaterThan(computeCombatStats(base).luck);
     expect(equipGearItem(rogue, 'sw_common_blade').ok).toBe(false);
   });
 
@@ -90,10 +106,10 @@ describe('economy-shop/logic/statsCalculator (4 classes × 7 tiers × Demon Real
   });
 
   it('allows any class to equip Uncommon gear and allows cross-class drops in normal dungeons', () => {
-    const mage = switchHeroClass(createDefaultProgress('stu-m'), 'mage');
+    const mage = { ...createDefaultProgress('stu-m'), level: 10, classLocked: true, heroClass: 'mage' as const };
     const swUncommon = EQUIPMENT_BY_ID.sw_uncommon_knight;
     expect(swUncommon).toBeDefined();
-    expect(canEquipGearForClass(swUncommon, 'mage')).toBe(true);
+    expect(canEquipGearForClass(swUncommon, 'mage', true)).toBe(true);
 
     mage.inventoryIds = [...mage.inventoryIds, 'sw_uncommon_knight', 'sw_rare_frost'];
     expect(equipGearItem(mage, 'sw_uncommon_knight').ok).toBe(true);
