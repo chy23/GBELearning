@@ -1000,9 +1000,10 @@ export function TeacherDashboard({
                 disabled={syncingRoster}
                 onClick={() => void handleSyncRosterFromSheet()}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold disabled:opacity-60"
+                title="從 Google 試算表下載最新雲端學生名單到目前畫面（不會覆蓋雲端資料）"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${syncingRoster ? 'animate-spin' : ''}`} />
-                {syncingRoster ? '同步中…' : '從試算表同步名單'}
+                {syncingRoster ? '下載雲端名單中…' : '從試算表同步名單（下載雲端資料）'}
               </button>
               <button
                 type="button"
@@ -1050,10 +1051,10 @@ export function TeacherDashboard({
                 disabled={updatingPwds}
                 onClick={() => void handleSyncPasswordsToSheet()}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-bold shadow-xs"
-                title="將下方名單中所有已存在帳號的密碼覆寫更新到 Google 試算表"
+                title="將下方名單中已填寫的新密碼上傳並覆寫更新至 Google 試算表（留空者維持原密碼）"
               >
                 <KeyRound className="w-3.5 h-3.5" />
-                {updatingPwds ? '更新密碼中…' : '同步更新密碼至試算表'}
+                {updatingPwds ? '上傳雲端密碼中…' : '同步更新密碼至試算表（上傳雲端資料）'}
               </button>
               <button
                 type="button"
