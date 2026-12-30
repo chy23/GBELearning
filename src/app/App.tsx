@@ -13,6 +13,8 @@ import {
   SkillClassView,
 } from '@modules/skills';
 import { BattleView, getChallengeStageInfo, MAX_SUBJECT_FLOOR } from '@modules/battle';
+import type { RaidBattleContext } from '@modules/battle/ui/BattleView';
+import { SquadHubView } from '@modules/coop-squad';
 import {
   BackpackView,
   computeCombatStats,
@@ -90,11 +92,12 @@ import {
   Palmtree,
   BarChart3,
   Zap,
+  Users,
 } from 'lucide-react';
 
 type ActiveScreen =
   | { view: 'lobby' }
-  | { view: 'battle'; subject: BattleMode; isReviewMode: boolean }
+  | { view: 'battle'; subject: BattleMode; isReviewMode: boolean; raidContext?: RaidBattleContext | null }
   | { view: 'wrong_book' }
   | { view: 'avatar_studio' }
   | { view: 'equipment' }
@@ -104,7 +107,8 @@ type ActiveScreen =
   | { view: 'pets' }
   | { view: 'mounts' }
   | { view: 'island' }
-  | { view: 'analytics' };
+  | { view: 'analytics' }
+  | { view: 'squad' };
 
 const SUBJECT_CARDS = [
   {
@@ -225,7 +229,9 @@ export function App() {
       return;
     }
     if (screen.view === 'battle') {
-      soundVfx.startBgm(screen.subject === 'demon' ? 'demon' : 'battle');
+      soundVfx.startBgm(screen.raidContext ? 'raid' : screen.subject === 'demon' ? 'demon' : 'battle');
+    } else if (screen.view === 'squad') {
+      soundVfx.startBgm('raid');
     } else if (screen.view === 'island') {
       soundVfx.startBgm('island');
     } else if (screen.view === 'shop' || screen.view === 'backpack' || screen.view === 'pets' || screen.view === 'mounts') {
@@ -249,6 +255,7 @@ export function App() {
       mounts: 'mount',
       island: 'island',
       analytics: 'learning-analytics',
+      squad: 'coop-squad',
     };
     const modId = viewModuleMap[screen.view];
     if (modId && !isModuleEnabled(moduleToggles, modId)) {
@@ -293,6 +300,7 @@ export function App() {
   const modShop = isModuleEnabled(moduleToggles, 'economy-shop');
   const modIsland = isModuleEnabled(moduleToggles, 'island');
   const modAnalytics = isModuleEnabled(moduleToggles, 'learning-analytics');
+  const modCoopSquad = isModuleEnabled(moduleToggles, 'coop-squad');
   const modSessionSafety = isModuleEnabled(moduleToggles, 'session-safety');
   const combatStats = computeCombatStats(progress);
   const demonUnlocked = isDemonRealmUnlocked(progress);
@@ -509,6 +517,19 @@ export function App() {
                 </button>
               )}
 
+              {modCoopSquad && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setScreen({ view: 'squad' });
+                  }}
+                  className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500 border-rose-700 text-white text-xs font-extrabold"
+                >
+                  <Users className="w-3.5 h-3.5" /> 小隊
+                </button>
+              )}
+
               {modAnalytics && (
                 <button
                   type="button"
@@ -648,7 +669,20 @@ export function App() {
           skillsEnabled={modSkills}
           petEnabled={modPet}
           mountEnabled={modMount}
-          onExit={() => setScreen({ view: 'lobby' })}
+          raidContext={screen.raidContext ?? null}
+          onExit={() => setScreen(screen.raidContext ? { view: 'squad' } : { view: 'lobby' })}
+        />
+      )}
+
+      {screen.view === 'squad' && (
+        <SquadHubView
+          user={user}
+          token={token}
+          progress={progress}
+          onStartRaidBattle={(subject, raidContext) =>
+            setScreen({ view: 'battle', subject, isReviewMode: false, raidContext })
+          }
+          onBack={() => setScreen({ view: 'lobby' })}
         />
       )}
 
@@ -1061,6 +1095,7 @@ export function App() {
           <div className="max-w-xl mx-auto flex items-center justify-around gap-0.5 px-1 pt-1.5">
             {[
               { id: 'lobby' as const, label: '大廳', icon: Home, badge: 0, enabled: true },
+              { id: 'squad' as const, label: '小隊', icon: Users, badge: 0, enabled: modCoopSquad },
               { id: 'skills' as const, label: '技能', icon: Zap, badge: canAdvanceClass ? 1 : availableSkillPts, enabled: modSkills },
               { id: 'equipment' as const, label: '裝備', icon: Shield, badge: 0, enabled: modEquipment },
               { id: 'shop' as const, label: '商店', icon: ShoppingBag, badge: 0, enabled: modShop },

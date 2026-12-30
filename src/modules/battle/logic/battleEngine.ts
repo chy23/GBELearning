@@ -3,6 +3,7 @@ import { checkQuestionAnswer } from '@modules/question-bank';
 import { computeCombatStats, getOwnedInventorySet, rollBattleLoot } from '@modules/economy-shop';
 import { getRarityLabel } from '@data/catalogs/equipmentCatalog';
 import { getThemedMonsterName } from '@modules/narrative';
+import { rollTacticalItemDrop } from '@modules/coop-squad/logic/tacticalCatalog';
 import type { BattleRewards, BattleState, MonsterProfile } from '../types';
 
 export const MIN_QUESTIONS_TO_CLEAR = 8;
@@ -293,6 +294,7 @@ export function calculateBattleRewards(
   }
 
   let lootDrop: BattleRewards['lootDrop'];
+  let tacticalDrop: BattleRewards['tacticalDrop'];
   let extraLootCoins = 0;
   if (state.status === 'victory') {
     const roll = rollBattleLoot({
@@ -312,6 +314,10 @@ export function calculateBattleRewards(
         bonusCoins: extraLootCoins,
       };
     }
+    const tac = rollTacticalItemDrop();
+    if (tac) {
+      tacticalDrop = { itemId: tac.id, itemName: tac.name };
+    }
   }
 
   return {
@@ -321,6 +327,7 @@ export function calculateBattleRewards(
     floorAdvanced: state.status === 'victory' && !state.isReviewMode,
     rewardMultiplier,
     lootDrop,
+    tacticalDrop,
   };
 }
 
@@ -382,9 +389,13 @@ export function applyRewardsAndWrongBook(
           [state.subject]: prev.badges[state.subject] + rewards.badgeEarned,
         };
 
+  const nextInventoryIds = [...(prev.inventoryIds ?? [])];
   const ownedSet = getOwnedInventorySet(prev);
-  if (rewards.lootDrop && !rewards.lootDrop.isDuplicate) {
-    ownedSet.add(rewards.lootDrop.itemId);
+  if (rewards.lootDrop && !rewards.lootDrop.isDuplicate && !ownedSet.has(rewards.lootDrop.itemId)) {
+    nextInventoryIds.push(rewards.lootDrop.itemId);
+  }
+  if (rewards.tacticalDrop) {
+    nextInventoryIds.push(rewards.tacticalDrop.itemId);
   }
 
   return {
@@ -394,7 +405,7 @@ export function applyRewardsAndWrongBook(
     coins: prev.coins + rewards.coinsEarned,
     badges: nextBadges,
     floors: nextFloors,
-    inventoryIds: Array.from(ownedSet),
+    inventoryIds: nextInventoryIds,
     wrongBook: nextWrongBook,
     dailyBattleCounts: nextDailyCounts,
     updatedAt: now,

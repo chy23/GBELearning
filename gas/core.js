@@ -130,6 +130,56 @@ const SHEET_DEFS = {
     legacy: 'AppConfig',
     headers: ['設定鍵 (key)', '設定值 (value)', '更新時間 (updated_at)'],
   },
+  SQUADS: {
+    name: '守望者小隊 (Squads)',
+    legacy: 'Squads',
+    headers: [
+      '小隊編號 (squad_id)',
+      '小隊名稱 (name)',
+      '隊員名單 (member_ids_json)',
+      '請假標記 (inactive_ids_json)',
+      '魔王階級 (raid_tier)',
+      '魔王狀態 (boss_json)',
+      '接力日誌 (relay_logs_json)',
+      '已領獎名單 (reward_claimed_json)',
+      '更新時間 (updated_at)',
+    ],
+  },
+  SQUAD_CONTRIBS: {
+    name: '小隊貢獻紀錄 (SquadContributions)',
+    legacy: 'SquadContributions',
+    headers: [
+      '小隊編號 (squad_id)',
+      '使用者編號 (user_id)',
+      '姓名暱稱 (display_name)',
+      '總答題數 (total_answered)',
+      '總輸出傷害 (total_damage)',
+      '總交換次數 (total_trades)',
+      '每日傷害 (daily_damage_json)',
+      '每日交換 (daily_trade_json)',
+      '最後活躍 (last_active_at)',
+    ],
+  },
+  TRADE_OFFERS: {
+    name: '營地物資交換架 (TradeOffers)',
+    legacy: 'TradeOffers',
+    headers: [
+      '掛單編號 (offer_id)',
+      '小隊編號 (squad_id)',
+      '發起者編號 (from_user_id)',
+      '發起者姓名 (from_display_name)',
+      '物品類型 (offer_kind)',
+      '提供物品 (offered_item_id)',
+      '裝備稀有度 (offered_rarity)',
+      '交換模式 (requested_mode)',
+      '指定物品 (requested_item_id)',
+      '掛單狀態 (status)',
+      '建立時間 (created_at)',
+      '過期時間 (expires_at)',
+      '成交者編號 (completed_by_user_id)',
+      '成交者姓名 (completed_by_name)',
+    ],
+  },
 };
 
 function setupSheets() {
@@ -142,6 +192,9 @@ function setupSheets() {
   ensureSheet_(ss, SHEET_DEFS.Q_SOCIAL);
   ensureSheet_(ss, SHEET_DEFS.LOGS);
   ensureSheet_(ss, SHEET_DEFS.APP_CONFIG);
+  ensureSheet_(ss, SHEET_DEFS.SQUADS);
+  ensureSheet_(ss, SHEET_DEFS.SQUAD_CONTRIBS);
+  ensureSheet_(ss, SHEET_DEFS.TRADE_OFFERS);
 
   const usersSheet = getSheet_(ss, SHEET_DEFS.USERS);
   if (usersSheet.getLastRow() === 1) {
@@ -205,6 +258,24 @@ function handlePost(body) {
       return jsonResponse_(handleUpdateStudentPasswords_(body));
     case 'fetchClassWrongStats':
       return jsonResponse_(handleFetchClassWrongStats_(body));
+    case 'fetchMySquad':
+      return jsonResponse_(handleFetchMySquad_(body));
+    case 'fetchAllSquads':
+      return jsonResponse_(handleFetchAllSquads_(body));
+    case 'saveSquadsConfig':
+      return jsonResponse_(handleSaveSquadsConfig_(body));
+    case 'submitSquadRelayAttack':
+      return jsonResponse_(handleSubmitSquadRelayAttack_(body));
+    case 'claimSquadBossReward':
+      return jsonResponse_(handleClaimSquadBossReward_(body));
+    case 'advanceSquadBoss':
+      return jsonResponse_(handleAdvanceSquadBoss_(body));
+    case 'createTradeOffer':
+      return jsonResponse_(handleCreateTradeOffer_(body));
+    case 'acceptTradeOffer':
+      return jsonResponse_(handleAcceptTradeOffer_(body));
+    case 'cancelTradeOffer':
+      return jsonResponse_(handleCancelTradeOffer_(body));
     default:
       return jsonResponse_({ ok: false, error: '未知的 API 指令：' + action });
   }
@@ -1233,6 +1304,678 @@ function handleFetchClassWrongStats_(body) {
     .slice(0, 30);
 
   return { ok: true, rows: result };
+}
+
+/* ==================== 守望者小隊組隊系統 (Co-op Squad & Trading Post) ==================== */
+
+const SQUAD_TACTICAL_IDS_ = ['tac_magnifier', 'tac_hourglass', 'tac_wisdom_potion', 'tac_guardian_leaf'];
+const SQUAD_TACTICAL_NAMES_ = {
+  tac_magnifier: '破霧放大鏡',
+  tac_hourglass: '時光沙漏',
+  tac_wisdom_potion: '智慧藥水',
+  tac_guardian_leaf: '守護葉片',
+};
+const SQUAD_STARTER_GEAR_ = [
+  'sw_common_blade',
+  'mg_common_wand',
+  'ar_common_bow',
+  'rg_common_dagger',
+  'starter_cloth',
+  'adventurer_cape',
+  'starter_clover',
+];
+
+function calcSquadBossMaxHp_(activeCount, tier) {
+  const n = Math.max(1, Math.min(5, Math.floor(Number(activeCount) || 3)));
+  const t = Math.max(1, Math.floor(Number(tier) || 1));
+  return n * (1200 + (t - 1) * 350);
+}
+
+function calcSquadDailyCap_(maxHp) {
+  return Math.max(200, Math.round(Number(maxHp || 3600) * 0.4));
+}
+
+function createDefaultRaidBoss_(tier, activeCount) {
+  const maxHp = calcSquadBossMaxHp_(activeCount, tier);
+  const shieldMax = Math.max(6, Math.ceil(Math.max(1, activeCount) * 3));
+  const names = ['混淆巨獸・霧影領主', '迷思融合魔像', '錯題風暴巨龍', '混沌遺忘古神'];
+  return {
+    id: 'raid_chaos_behemoth',
+    name: names[(Math.max(1, tier) - 1) % names.length] + ' Lv.' + Math.max(1, tier),
+    maxHp: maxHp,
+    currentHp: maxHp,
+    isWeakened: false,
+    shields: {
+      mandarin: { max: shieldMax, current: shieldMax },
+      math: { max: shieldMax, current: shieldMax },
+      social: { max: shieldMax, current: shieldMax },
+    },
+  };
+}
+
+function rowToSquad_(r) {
+  return {
+    squadId: String(r[0] || ''),
+    name: String(r[1] || '守望者小隊'),
+    memberIds: safeParseJson_(r[2], []),
+    inactiveMemberIds: safeParseJson_(r[3], []),
+    raidTier: Math.max(1, Number(r[4] || 1)),
+    boss: safeParseJson_(r[5], createDefaultRaidBoss_(1, 3)),
+    relayLogs: safeParseJson_(r[6], []),
+    rewardClaimedUserIds: safeParseJson_(r[7], []),
+    updatedAt: String(r[8] || ''),
+  };
+}
+
+function squadToRow_(s) {
+  return [
+    sanitizeCell_(s.squadId),
+    sanitizeCell_(s.name),
+    JSON.stringify(Array.isArray(s.memberIds) ? s.memberIds : []),
+    JSON.stringify(Array.isArray(s.inactiveMemberIds) ? s.inactiveMemberIds : []),
+    Math.max(1, Number(s.raidTier || 1)),
+    JSON.stringify(s.boss || createDefaultRaidBoss_(1, 3)),
+    JSON.stringify(Array.isArray(s.relayLogs) ? s.relayLogs.slice(0, 30) : []),
+    JSON.stringify(Array.isArray(s.rewardClaimedUserIds) ? s.rewardClaimedUserIds : []),
+    String(s.updatedAt || new Date().toISOString()),
+  ];
+}
+
+function rowToContrib_(r) {
+  return {
+    squadId: String(r[0] || ''),
+    userId: String(r[1] || ''),
+    displayName: String(r[2] || ''),
+    totalAnswered: Number(r[3] || 0),
+    totalDamage: Number(r[4] || 0),
+    totalTrades: Number(r[5] || 0),
+    dailyDamageMap: safeParseJson_(r[6], {}),
+    dailyTradeMap: safeParseJson_(r[7], {}),
+    lastActiveAt: String(r[8] || ''),
+  };
+}
+
+function rowToTradeOffer_(r) {
+  return {
+    offerId: String(r[0] || ''),
+    squadId: String(r[1] || ''),
+    fromUserId: String(r[2] || ''),
+    fromDisplayName: String(r[3] || ''),
+    offerKind: String(r[4] || 'consumable'),
+    offeredItemId: String(r[5] || ''),
+    offeredRarity: String(r[6] || '') || undefined,
+    requestedMode: String(r[7] || 'free_gift'),
+    requestedItemId: String(r[8] || '') || undefined,
+    status: String(r[9] || 'open'),
+    createdAt: String(r[10] || ''),
+    expiresAt: String(r[11] || ''),
+    completedByUserId: String(r[12] || '') || undefined,
+    completedByDisplayName: String(r[13] || '') || undefined,
+  };
+}
+
+function expireStaleTradeOffers_(ss) {
+  const sheet = ensureSheet_(ss, SHEET_DEFS.TRADE_OFFERS);
+  const rows = sheet.getDataRange().getValues();
+  const nowMs = Date.now();
+  const result = [];
+  for (let i = 1; i < rows.length; i++) {
+    const offer = rowToTradeOffer_(rows[i]);
+    if (!offer.offerId) continue;
+    const expMs = Date.parse(offer.expiresAt);
+    if (offer.status === 'open' && !isNaN(expMs) && nowMs >= expMs) {
+      offer.status = 'expired';
+      sheet.getRange(i + 1, 10).setValue('expired');
+      const ownerProg = loadProgressRow_(ss, offer.fromUserId);
+      if (ownerProg) {
+        ownerProg.inventoryIds = (ownerProg.inventoryIds || []).concat([offer.offeredItemId]);
+        ownerProg.updatedAt = new Date().toISOString();
+        saveProgressRow_(ss, ownerProg);
+      }
+    }
+    result.push(offer);
+  }
+  return result;
+}
+
+function upsertSquadContrib_(ss, squadId, userId, displayName, mutator) {
+  const sheet = ensureSheet_(ss, SHEET_DEFS.SQUAD_CONTRIBS);
+  const rows = sheet.getDataRange().getValues();
+  let rowIndex = -1;
+  let contrib = {
+    squadId: squadId,
+    userId: userId,
+    displayName: displayName,
+    totalAnswered: 0,
+    totalDamage: 0,
+    totalTrades: 0,
+    dailyDamageMap: {},
+    dailyTradeMap: {},
+    lastActiveAt: '',
+  };
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === squadId && String(rows[i][1]) === userId) {
+      rowIndex = i + 1;
+      contrib = rowToContrib_(rows[i]);
+      if (displayName) contrib.displayName = displayName;
+      break;
+    }
+  }
+  mutator(contrib);
+  const vals = [
+    sanitizeCell_(contrib.squadId),
+    sanitizeCell_(contrib.userId),
+    sanitizeCell_(contrib.displayName),
+    contrib.totalAnswered,
+    contrib.totalDamage,
+    contrib.totalTrades,
+    JSON.stringify(contrib.dailyDamageMap || {}),
+    JSON.stringify(contrib.dailyTradeMap || {}),
+    String(contrib.lastActiveAt || new Date().toISOString()),
+  ];
+  if (rowIndex > 0) {
+    sheet.getRange(rowIndex, 1, 1, vals.length).setValues([vals]);
+  } else {
+    sheet.appendRow(vals);
+  }
+  return contrib;
+}
+
+function getUserDisplayName_(ss, userId) {
+  const rows = getSheet_(ss, SHEET_DEFS.USERS).getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === userId) {
+      return String(rows[i][4] || rows[i][2] || userId);
+    }
+  }
+  return userId;
+}
+
+function handleFetchMySquad_(body) {
+  const session = verifyToken_(body.token);
+  if (!session) return { ok: false, error: '登入憑證已過期，請重新登入' };
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const allOffers = expireStaleTradeOffers_(ss);
+    const squadRows = ensureSheet_(ss, SHEET_DEFS.SQUADS).getDataRange().getValues().slice(1);
+    let mySquad = null;
+    for (let i = 0; i < squadRows.length; i++) {
+      const sq = rowToSquad_(squadRows[i]);
+      if (sq.memberIds.indexOf(session.userId) >= 0) {
+        mySquad = sq;
+        break;
+      }
+    }
+    if (!mySquad) {
+      return { ok: true, squad: null, contributions: [], tradeOffers: [], memberNames: {} };
+    }
+
+    const userRows = getSheet_(ss, SHEET_DEFS.USERS).getDataRange().getValues().slice(1);
+    const memberNames = {};
+    for (let i = 0; i < userRows.length; i++) {
+      const uid = String(userRows[i][0] || '');
+      if (mySquad.memberIds.indexOf(uid) >= 0) {
+        const seat = String(userRows[i][5] || '').trim();
+        const dname = String(userRows[i][4] || userRows[i][2] || uid);
+        memberNames[uid] = seat ? seat + '號 ' + dname : dname;
+      }
+    }
+
+    const contribRows = ensureSheet_(ss, SHEET_DEFS.SQUAD_CONTRIBS).getDataRange().getValues().slice(1);
+    const contributions = [];
+    for (let i = 0; i < contribRows.length; i++) {
+      const c = rowToContrib_(contribRows[i]);
+      if (c.squadId === mySquad.squadId) contributions.push(c);
+    }
+
+    const tradeOffers = allOffers.filter(function (o) {
+      return o.squadId === mySquad.squadId && o.status === 'open';
+    });
+
+    return {
+      ok: true,
+      squad: mySquad,
+      contributions: contributions,
+      tradeOffers: tradeOffers,
+      memberNames: memberNames,
+    };
+  });
+}
+
+function handleFetchAllSquads_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, error: '僅限教師讀取全班小隊監控資料' };
+  }
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const tradeOffers = expireStaleTradeOffers_(ss);
+    const squads = ensureSheet_(ss, SHEET_DEFS.SQUADS)
+      .getDataRange()
+      .getValues()
+      .slice(1)
+      .map(rowToSquad_)
+      .filter(function (s) { return Boolean(s.squadId); });
+    const contributions = ensureSheet_(ss, SHEET_DEFS.SQUAD_CONTRIBS)
+      .getDataRange()
+      .getValues()
+      .slice(1)
+      .map(rowToContrib_)
+      .filter(function (c) { return Boolean(c.squadId && c.userId); });
+    return { ok: true, squads: squads, contributions: contributions, tradeOffers: tradeOffers };
+  });
+}
+
+function handleSaveSquadsConfig_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, error: '僅限教師修改小隊分組設定' };
+  }
+  const squads = Array.isArray(body.squads) ? body.squads : [];
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ensureSheet_(ss, SHEET_DEFS.SQUADS);
+    if (sheet.getLastRow() > 1) {
+      sheet.getRange(2, 1, sheet.getLastRow() - 1, SHEET_DEFS.SQUADS.headers.length).clearContent();
+    }
+    const rows = squads.map(squadToRow_);
+    if (rows.length > 0) {
+      sheet.getRange(2, 1, rows.length, SHEET_DEFS.SQUADS.headers.length).setValues(rows);
+    }
+    return { ok: true, savedCount: rows.length };
+  });
+}
+
+function handleSubmitSquadRelayAttack_(body) {
+  const session = verifyToken_(body.token);
+  if (!session) return { ok: false, error: '登入憑證已過期，請重新登入' };
+  const squadId = String(body.squadId || '').trim();
+  const subject = String(body.subject || 'mandarin').trim();
+  const rawDamage = Math.max(0, Math.min(5000, Math.round(Number(body.damageDealt) || 0)));
+  const correctCount = Math.max(0, Math.min(50, Math.round(Number(body.correctCount) || 0)));
+  const answeredCount = Math.max(0, Math.min(50, Math.round(Number(body.answeredCount) || 0)));
+  const cheerTag = String(body.cheerTag || '換你接力啦！').slice(0, 40);
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ensureSheet_(ss, SHEET_DEFS.SQUADS);
+    const rows = sheet.getDataRange().getValues();
+    let rowIdx = -1;
+    let squad = null;
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === squadId) {
+        rowIdx = i + 1;
+        squad = rowToSquad_(rows[i]);
+        break;
+      }
+    }
+    if (!squad) return { ok: false, error: '找不到對應的守望者小隊' };
+    if (squad.memberIds.indexOf(session.userId) === -1) {
+      return { ok: false, error: '你不屬於此守望者小隊' };
+    }
+
+    const displayName = getUserDisplayName_(ss, session.userId);
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const dailyCap = calcSquadDailyCap_(squad.boss.maxHp);
+
+    let effectiveDamage = 0;
+    let hitDailyCap = false;
+    let shieldBrokenNow = false;
+    let bossDefeatedNow = false;
+
+    upsertSquadContrib_(ss, squadId, session.userId, displayName, function (c) {
+      const already = Number((c.dailyDamageMap && c.dailyDamageMap[todayKey]) || 0);
+      const remaining = Math.max(0, dailyCap - already);
+      const mult = squad.boss.isWeakened ? 1.8 : 1;
+      const scaled = Math.round(rawDamage * mult);
+      effectiveDamage = Math.min(remaining, scaled);
+      hitDailyCap = already + effectiveDamage >= dailyCap;
+
+      c.totalAnswered = Number(c.totalAnswered || 0) + answeredCount;
+      c.totalDamage = Number(c.totalDamage || 0) + effectiveDamage;
+      c.dailyDamageMap = c.dailyDamageMap || {};
+      c.dailyDamageMap[todayKey] = already + effectiveDamage;
+      c.lastActiveAt = new Date().toISOString();
+    });
+
+    if (squad.boss.shields && squad.boss.shields[subject]) {
+      const prevShield = Number(squad.boss.shields[subject].current || 0);
+      const nextShield = Math.max(0, prevShield - correctCount);
+      squad.boss.shields[subject].current = nextShield;
+      if (prevShield > 0 && nextShield === 0) shieldBrokenNow = true;
+    }
+
+    const allBroken =
+      squad.boss.shields &&
+      squad.boss.shields.mandarin.current === 0 &&
+      squad.boss.shields.math.current === 0 &&
+      squad.boss.shields.social.current === 0;
+    squad.boss.isWeakened = Boolean(allBroken);
+
+    const prevHp = Number(squad.boss.currentHp || 0);
+    squad.boss.currentHp = Math.max(0, prevHp - effectiveDamage);
+    bossDefeatedNow = prevHp > 0 && squad.boss.currentHp === 0;
+
+    const logEntry = {
+      logId: 'rl-' + Date.now(),
+      userId: session.userId,
+      displayName: displayName,
+      subject: subject,
+      damageDealt: effectiveDamage,
+      answeredCount: answeredCount,
+      shieldBroken: shieldBrokenNow ? subject : null,
+      cheerTag: cheerTag,
+      createdAt: new Date().toISOString(),
+    };
+    squad.relayLogs = [logEntry].concat(squad.relayLogs || []).slice(0, 30);
+    squad.updatedAt = new Date().toISOString();
+
+    sheet.getRange(rowIdx, 1, 1, SHEET_DEFS.SQUADS.headers.length).setValues([squadToRow_(squad)]);
+    return {
+      ok: true,
+      effectiveDamage: effectiveDamage,
+      hitDailyCap: hitDailyCap,
+      shieldBrokenNow: shieldBrokenNow,
+      bossDefeatedNow: bossDefeatedNow,
+      squad: squad,
+    };
+  });
+}
+
+function handleClaimSquadBossReward_(body) {
+  const session = verifyToken_(body.token);
+  if (!session) return { ok: false, error: '登入憑證已過期，請重新登入' };
+  const squadId = String(body.squadId || '').trim();
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ensureSheet_(ss, SHEET_DEFS.SQUADS);
+    const rows = sheet.getDataRange().getValues();
+    let rowIdx = -1;
+    let squad = null;
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === squadId) {
+        rowIdx = i + 1;
+        squad = rowToSquad_(rows[i]);
+        break;
+      }
+    }
+    if (!squad) return { ok: false, error: '找不到小隊' };
+    if (squad.memberIds.indexOf(session.userId) === -1) return { ok: false, error: '非此小隊成員' };
+    if (Number(squad.boss.currentHp || 0) > 0) return { ok: false, error: '魔王尚未被討伐喔！' };
+    if ((squad.rewardClaimedUserIds || []).indexOf(session.userId) >= 0) {
+      return { ok: false, error: '你已經領取過本輪全隊討伐獎勵囉！' };
+    }
+
+    const rewardCoins = 180 + squad.raidTier * 40;
+    const rewardExp = 120 + squad.raidTier * 30;
+    const tacId = SQUAD_TACTICAL_IDS_[Math.floor(Math.random() * SQUAD_TACTICAL_IDS_.length)];
+    const prog = loadProgressRow_(ss, session.userId) || createDefaultProgress_(session.userId);
+    prog.coins = Number(prog.coins || 0) + rewardCoins;
+    prog.exp = Number(prog.exp || 0) + rewardExp;
+    while (prog.exp >= prog.level * 100) {
+      prog.exp -= prog.level * 100;
+      prog.level += 1;
+    }
+    prog.inventoryIds = (prog.inventoryIds || []).concat([tacId]);
+    prog.updatedAt = new Date().toISOString();
+    saveProgressRow_(ss, prog);
+
+    squad.rewardClaimedUserIds = (squad.rewardClaimedUserIds || []).concat([session.userId]);
+    squad.updatedAt = new Date().toISOString();
+    sheet.getRange(rowIdx, 1, 1, SHEET_DEFS.SQUADS.headers.length).setValues([squadToRow_(squad)]);
+
+    return {
+      ok: true,
+      rewardCoins: rewardCoins,
+      rewardExp: rewardExp,
+      tacticalItemId: tacId,
+      tacticalItemName: SQUAD_TACTICAL_NAMES_[tacId] || tacId,
+      progress: prog,
+      squad: squad,
+    };
+  });
+}
+
+function handleAdvanceSquadBoss_(body) {
+  const session = verifyToken_(body.token);
+  if (!session) return { ok: false, error: '登入憑證已過期' };
+  const squadId = String(body.squadId || '').trim();
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ensureSheet_(ss, SHEET_DEFS.SQUADS);
+    const rows = sheet.getDataRange().getValues();
+    let rowIdx = -1;
+    let squad = null;
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === squadId) {
+        rowIdx = i + 1;
+        squad = rowToSquad_(rows[i]);
+        break;
+      }
+    }
+    if (!squad) return { ok: false, error: '找不到小隊' };
+    if (session.role !== 'teacher' && squad.memberIds.indexOf(session.userId) === -1) {
+      return { ok: false, error: '權限不足' };
+    }
+    if (session.role !== 'teacher' && Number(squad.boss.currentHp || 0) > 0) {
+      return { ok: false, error: '請先擊敗目前魔王再召喚下一階！' };
+    }
+    const activeCount = Math.max(
+      1,
+      squad.memberIds.filter(function (id) {
+        return (squad.inactiveMemberIds || []).indexOf(id) === -1;
+      }).length,
+    );
+    squad.raidTier = Math.max(1, Number(squad.raidTier || 1)) + 1;
+    squad.boss = createDefaultRaidBoss_(squad.raidTier, activeCount);
+    squad.rewardClaimedUserIds = [];
+    squad.updatedAt = new Date().toISOString();
+    sheet.getRange(rowIdx, 1, 1, SHEET_DEFS.SQUADS.headers.length).setValues([squadToRow_(squad)]);
+    return { ok: true, squad: squad };
+  });
+}
+
+function handleCreateTradeOffer_(body) {
+  const session = verifyToken_(body.token);
+  if (!session) return { ok: false, error: '登入憑證已過期' };
+  const squadId = String(body.squadId || '').trim();
+  const offerKind = String(body.offerKind || 'consumable');
+  const offeredItemId = String(body.offeredItemId || '').trim();
+  const offeredRarity = String(body.offeredRarity || '').trim();
+  const requestedMode = String(body.requestedMode || 'free_gift');
+  const requestedItemId = String(body.requestedItemId || '').trim();
+
+  if (!offeredItemId || SQUAD_STARTER_GEAR_.indexOf(offeredItemId) >= 0) {
+    return { ok: false, error: '新手基礎裝備或無效物品不可上架交換' };
+  }
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    expireStaleTradeOffers_(ss);
+    const prog = loadProgressRow_(ss, session.userId);
+    if (!prog) return { ok: false, error: '找不到學生進度' };
+
+    const inv = (prog.inventoryIds || []).slice();
+    const pos = inv.indexOf(offeredItemId);
+    if (pos === -1) return { ok: false, error: '你的背包裡沒有此物品喔！' };
+
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const displayName = getUserDisplayName_(ss, session.userId);
+    let overLimit = false;
+    upsertSquadContrib_(ss, squadId, session.userId, displayName, function (c) {
+      const used = Number((c.dailyTradeMap && c.dailyTradeMap[todayKey]) || 0);
+      if (used >= 3) {
+        overLimit = true;
+        return;
+      }
+      c.dailyTradeMap = c.dailyTradeMap || {};
+      c.dailyTradeMap[todayKey] = used + 1;
+      c.totalTrades = Number(c.totalTrades || 0) + 1;
+      c.lastActiveAt = new Date().toISOString();
+    });
+    if (overLimit) {
+      return { ok: false, error: '今日物資交換／上架次數已達上限（3 次），明天再來互助吧！' };
+    }
+
+    inv.splice(pos, 1);
+    prog.inventoryIds = inv;
+    prog.updatedAt = new Date().toISOString();
+    saveProgressRow_(ss, prog);
+
+    const nowMs = Date.now();
+    const offer = {
+      offerId: 'tr-' + nowMs + '-' + Math.floor(Math.random() * 1000),
+      squadId: squadId,
+      fromUserId: session.userId,
+      fromDisplayName: displayName,
+      offerKind: offerKind,
+      offeredItemId: offeredItemId,
+      offeredRarity: offeredRarity || undefined,
+      requestedMode: requestedMode,
+      requestedItemId: requestedItemId || undefined,
+      status: 'open',
+      createdAt: new Date(nowMs).toISOString(),
+      expiresAt: new Date(nowMs + 48 * 3600 * 1000).toISOString(),
+    };
+
+    const sheet = ensureSheet_(ss, SHEET_DEFS.TRADE_OFFERS);
+    sheet.appendRow([
+      sanitizeCell_(offer.offerId),
+      sanitizeCell_(offer.squadId),
+      sanitizeCell_(offer.fromUserId),
+      sanitizeCell_(offer.fromDisplayName),
+      sanitizeCell_(offer.offerKind),
+      sanitizeCell_(offer.offeredItemId),
+      sanitizeCell_(offer.offeredRarity || ''),
+      sanitizeCell_(offer.requestedMode),
+      sanitizeCell_(offer.requestedItemId || ''),
+      'open',
+      offer.createdAt,
+      offer.expiresAt,
+      '',
+      '',
+    ]);
+
+    return { ok: true, offer: offer, progress: prog };
+  });
+}
+
+function handleAcceptTradeOffer_(body) {
+  const session = verifyToken_(body.token);
+  if (!session) return { ok: false, error: '登入憑證已過期' };
+  const offerId = String(body.offerId || '').trim();
+  const counterItemId = String(body.counterItemId || '').trim();
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    expireStaleTradeOffers_(ss);
+    const sheet = ensureSheet_(ss, SHEET_DEFS.TRADE_OFFERS);
+    const rows = sheet.getDataRange().getValues();
+    let rowIdx = -1;
+    let offer = null;
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === offerId) {
+        rowIdx = i + 1;
+        offer = rowToTradeOffer_(rows[i]);
+        break;
+      }
+    }
+    if (!offer) return { ok: false, error: '找不到此交換單' };
+    if (offer.status !== 'open') return { ok: false, error: '此交換單已成交或已過期' };
+    if (offer.fromUserId === session.userId) return { ok: false, error: '不能領取自己上架的物品喔！' };
+
+    const buyerProg = loadProgressRow_(ss, session.userId);
+    const sellerProg = loadProgressRow_(ss, offer.fromUserId);
+    if (!buyerProg || !sellerProg) return { ok: false, error: '找不到雙方玩家存檔' };
+
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const buyerName = getUserDisplayName_(ss, session.userId);
+    let overLimit = false;
+    upsertSquadContrib_(ss, offer.squadId, session.userId, buyerName, function (c) {
+      const used = Number((c.dailyTradeMap && c.dailyTradeMap[todayKey]) || 0);
+      if (used >= 3) {
+        overLimit = true;
+        return;
+      }
+      c.dailyTradeMap = c.dailyTradeMap || {};
+      c.dailyTradeMap[todayKey] = used + 1;
+      c.totalTrades = Number(c.totalTrades || 0) + 1;
+      c.lastActiveAt = new Date().toISOString();
+    });
+    if (overLimit) {
+      return { ok: false, error: '今日交換／領取次數已達上限（3 次）！' };
+    }
+
+    const buyerInv = (buyerProg.inventoryIds || []).slice();
+    const sellerInv = (sellerProg.inventoryIds || []).slice();
+
+    if (offer.requestedMode === 'specific') {
+      const reqId = offer.requestedItemId || '';
+      const pos = buyerInv.indexOf(reqId);
+      if (pos === -1) return { ok: false, error: '你的背包裡沒有對方指定的交換道具' };
+      buyerInv.splice(pos, 1);
+      sellerInv.push(reqId);
+    } else if (offer.requestedMode === 'same_rarity_any') {
+      if (!counterItemId || SQUAD_STARTER_GEAR_.indexOf(counterItemId) >= 0) {
+        return { ok: false, error: '請選擇一件同階級的非新手裝備進行交換' };
+      }
+      const pos = buyerInv.indexOf(counterItemId);
+      if (pos === -1) return { ok: false, error: '你的背包裡沒有這件裝備' };
+      buyerInv.splice(pos, 1);
+      sellerInv.push(counterItemId);
+    }
+
+    buyerInv.push(offer.offeredItemId);
+    const nowIso = new Date().toISOString();
+    buyerProg.inventoryIds = buyerInv;
+    buyerProg.updatedAt = nowIso;
+    sellerProg.inventoryIds = sellerInv;
+    sellerProg.updatedAt = nowIso;
+    saveProgressRow_(ss, buyerProg);
+    saveProgressRow_(ss, sellerProg);
+
+    sheet.getRange(rowIdx, 10).setValue('completed');
+    sheet.getRange(rowIdx, 13).setValue(sanitizeCell_(session.userId));
+    sheet.getRange(rowIdx, 14).setValue(sanitizeCell_(buyerName));
+
+    return { ok: true, progress: buyerProg };
+  });
+}
+
+function handleCancelTradeOffer_(body) {
+  const session = verifyToken_(body.token);
+  if (!session) return { ok: false, error: '登入憑證已過期' };
+  const offerId = String(body.offerId || '').trim();
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    expireStaleTradeOffers_(ss);
+    const sheet = ensureSheet_(ss, SHEET_DEFS.TRADE_OFFERS);
+    const rows = sheet.getDataRange().getValues();
+    let rowIdx = -1;
+    let offer = null;
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === offerId) {
+        rowIdx = i + 1;
+        offer = rowToTradeOffer_(rows[i]);
+        break;
+      }
+    }
+    if (!offer) return { ok: false, error: '找不到此交換單' };
+    if (offer.fromUserId !== session.userId || offer.status !== 'open') {
+      return { ok: false, error: '只能撤回自己尚未成交的掛單' };
+    }
+    const prog = loadProgressRow_(ss, session.userId);
+    if (!prog) return { ok: false, error: '找不到存檔' };
+    prog.inventoryIds = (prog.inventoryIds || []).concat([offer.offeredItemId]);
+    prog.updatedAt = new Date().toISOString();
+    saveProgressRow_(ss, prog);
+    sheet.getRange(rowIdx, 10).setValue('cancelled');
+    return { ok: true, progress: prog };
+  });
 }
 
 function jsonResponse_(obj) {

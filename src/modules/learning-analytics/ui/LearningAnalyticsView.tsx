@@ -45,7 +45,11 @@ export function LearningAnalyticsView({ progress, onBack }: LearningAnalyticsVie
       }
       soundVfx.playLoot();
       await appStore.updateProgress(() => res.nextProgress!, `patrol_claim_${questId}`);
-      setNotice('成功領取守護者巡邏獎勵，星光碎片與智慧共鳴已入帳！');
+      setNotice(
+        res.tacticalItemName
+          ? `成功領取守護者巡邏獎勵！額外獲得戰術道具【${res.tacticalItemName}】×1（已放入背包，可用於戰鬥與小隊交換）！`
+          : '成功領取守護者巡邏獎勵，星光碎片與智慧共鳴已入帳！',
+      );
     } finally {
       setBusyId(null);
     }

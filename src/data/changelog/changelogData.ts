@@ -92,6 +92,37 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.22.0',
+    date: '2026-12-30',
+    headline: '全新上線「守望者小隊組隊系統」：非同步接力打魔王、三科破盾機制、營地物資交換架與團戰精繪音樂！',
+    items: [
+      {
+        category: '功能',
+        title: '新增「守望者小隊」非同步接力討伐魔王系統（3～5 人制）',
+        details:
+          '建立獨立模組 src/modules/coop-squad/ 與 GAS 三張中英雙語新工作表（守望者小隊 / 小隊貢獻紀錄 / 營地物資交換架），所有團戰傷害與交換皆由 LockService 併發鎖保護。魔王血量依隊伍活躍人數等比例縮放、每位隊員每日傷害上限 40% 避免單人刷爆、三科迷霧護盾全破觸發 1.8× 虛弱狀態，並內建安全正向罐頭應援標籤與葉芽小隊專屬台詞。',
+      },
+      {
+        category: '功能',
+        title: '新增「營地物資交換架」與四大戰術道具掉落（打怪 5%＋每日巡邏）',
+        details:
+          '新增破霧放大鏡、時光沙漏、智慧藥水、守護葉片四款戰術道具，透過打怪勝利約 5% 機率掉落與每日守護者巡邏穩定獲得，可於戰鬥快捷列施放或至小隊物資架互助／贈送；同步支援「同階級跨職業裝備交換」（限定相同稀有度非新手裝），每日每人上限 3 次，掛單超過 48 小時自動退回原主人背包。',
+      },
+      {
+        category: '功能',
+        title: '教師後台新增「守望者小隊」S 型平衡分組與活躍監控面板',
+        details:
+          '教師可設定 3／4／5 人一鍵 S 型平衡分組、學期中手動移隊、標記請假／轉學生（即時等比例重算魔王血量），並於監控表一眼掌握各隊血量、護盾進度與每位隊員答題數／傷害／互助次數及「尚未出擊」提醒。',
+      },
+      {
+        category: '美術',
+        title: '補齊霧影秘境團戰專屬 6 張 Nano Banana 3 精繪與 1 首 Google Lyria 3.5 團戰配樂',
+        details:
+          '生成並登錄混淆巨獸（raid_chaos_behemoth.png）、真理之樹團戰祭壇背景（bg-raid.png）、四大戰術道具圖示（tac_magnifier / tac_hourglass / tac_wisdom_potion / tac_guardian_leaf），以及史詩團戰背景音樂 bgm-raid.mp3。',
+      },
+    ],
+  },
+  {
     version: 'v1.21.1',
     date: '2026-12-30',
     headline: '再新增三大全新故事世界觀（數位方舟／星際料理王／迷霧偵探社），全站故事庫擴充至 7 套！',

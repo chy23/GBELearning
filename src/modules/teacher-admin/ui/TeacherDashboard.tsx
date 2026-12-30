@@ -43,6 +43,7 @@ import {
 } from '@modules/question-bank-manager';
 import type { QuestionScopeConfig } from '@modules/question-bank-manager';
 import { StudentSlipsModal } from './StudentSlipsModal';
+import { TeacherSquadAdminTab } from '@modules/coop-squad';
 import gasCodeRaw from '../../../../gas/Code.gs?raw';
 import {
   ArrowLeft,
@@ -125,7 +126,7 @@ export function TeacherDashboard({
   backButtonLabel = '返回大廳',
   onSiteUrlChange,
 }: TeacherDashboardProps) {
-  const [tab, setTab] = useState<'overview' | 'accounts' | 'questions' | 'modules' | 'settings'>('accounts');
+  const [tab, setTab] = useState<'overview' | 'accounts' | 'questions' | 'squads' | 'modules' | 'settings'>('accounts');
   const [moduleToggles, setModuleToggles] = useState<ModuleToggleMap>(() => loadLocalModuleToggles());
   const [savingModules, setSavingModules] = useState(false);
   const [moduleSaveMsg, setModuleSaveMsg] = useState('');
@@ -487,7 +488,7 @@ export function TeacherDashboard({
   }
 
   useEffect(() => {
-    if (tab === 'overview') {
+    if (tab === 'overview' || tab === 'squads') {
       void loadSummary();
     }
   }, [tab]);
@@ -714,6 +715,15 @@ export function TeacherDashboard({
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" /> 試算表題庫 ({totalCloudQuestions})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('squads')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 ${
+              tab === 'squads' ? 'bg-white text-rose-700 shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" /> 守望者小隊
           </button>
           <button
             type="button"
@@ -1343,6 +1353,8 @@ export function TeacherDashboard({
           </div>
         </div>
       )}
+
+      {tab === 'squads' && <TeacherSquadAdminTab token={token} students={summaryRows} />}
 
       {tab === 'modules' && (
         <div className="space-y-5">

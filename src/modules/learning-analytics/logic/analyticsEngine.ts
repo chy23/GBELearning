@@ -4,6 +4,7 @@ import { PET_SPECIES } from '@data/catalogs/petCatalog';
 import { MOUNT_CATALOG } from '@data/catalogs/mountCatalog';
 import { computeIslandComfortScore } from '@modules/island';
 import { getChallengeStageInfo } from '@modules/battle/logic/battleEngine';
+import { pickRandomTacticalItem } from '@modules/coop-squad/logic/tacticalCatalog';
 
 export interface SubjectMasteryRow {
   subject: Subject;
@@ -142,7 +143,7 @@ export function claimDailyPatrolQuest(
   progress: PlayerProgress,
   questId: string,
   todayKey = getTodayKey(),
-): { ok: boolean; error?: string; nextProgress?: PlayerProgress } {
+): { ok: boolean; error?: string; tacticalItemName?: string; nextProgress?: PlayerProgress } {
   const quests = getDailyPatrolQuests(progress, todayKey);
   const target = quests.find((q) => q.id === questId);
   if (!target) return { ok: false, error: '找不到此巡邏任務' };
@@ -156,13 +157,18 @@ export function claimDailyPatrolQuest(
     level += 1;
   }
 
+  // 巡邏任務穩定贈送 1 個隨機戰術道具，讓學生可用於戰鬥與守望者小隊物資交換架
+  const bonusTactical = pickRandomTacticalItem();
+
   return {
     ok: true,
+    tacticalItemName: bonusTactical.name,
     nextProgress: {
       ...progress,
       level,
       exp,
       coins: progress.coins + target.rewardCoins,
+      inventoryIds: [...(progress.inventoryIds ?? []), bonusTactical.id],
       dailyBattleCounts: {
         ...(progress.dailyBattleCounts ?? {}),
         [`${todayKey}_claim_${questId}`]: 1,

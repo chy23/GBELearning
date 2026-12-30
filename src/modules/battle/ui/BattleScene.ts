@@ -38,6 +38,7 @@ export interface BattleSceneInitData {
   monster: MonsterProfile;
   activePet?: PetState | null;
   equippedMountId?: string | null;
+  bgAssetId?: string;
 }
 
 const ARENA_THEMES: Record<
@@ -176,9 +177,10 @@ export class BattleScene extends Phaser.Scene {
     this.add.ellipse(w * 0.78, h - 18, 460, 155, theme.hillFar, 0.65);
     this.add.ellipse(w / 2, h + 12, w * 1.15, 130, theme.hillNear, 0.96);
 
-    const bgAssetUrl = getAssetUrl('backgrounds', `bg-${this.initData.subject}`);
+    const bgKeyId = this.initData.bgAssetId || `bg-${this.initData.subject}`;
+    const bgAssetUrl = getAssetUrl('backgrounds', bgKeyId);
     if (bgAssetUrl) {
-      this.loadImageTexture(bgAssetUrl, `bg-${this.initData.subject}-${Date.now()}`, (key) => {
+      this.loadImageTexture(bgAssetUrl, `${bgKeyId}-${Date.now()}`, (key) => {
         this.bgTexKey = key;
         this.add.image(w / 2, h / 2, key).setDisplaySize(w, h).setDepth(2);
         const shade = this.add.graphics().setDepth(3);
@@ -311,11 +313,12 @@ export class BattleScene extends Phaser.Scene {
 
     // 4. 載入大魔王
     const monsterAssetUrl = getAssetUrl('monsters', this.initData.monster.id);
+    const isWideRaidBoss = this.initData.monster.id === 'raid_chaos_behemoth';
     const spawnMonster = (key: string) => {
       this.monsterTexKey = key;
       this.monsterSprite = this.add
         .image(this.monsterBaseX, this.monsterBaseY - 4, key)
-        .setDisplaySize(192, 192)
+        .setDisplaySize(isWideRaidBoss ? 256 : 192, isWideRaidBoss ? 156 : 192)
         .setDepth(10);
     };
 

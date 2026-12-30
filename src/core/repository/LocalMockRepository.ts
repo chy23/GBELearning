@@ -1,5 +1,23 @@
 import { createDefaultProgress, migrateProgress } from '../types';
 import type { AnswerLog, PlayerProgress, Question, Subject, UserProfile } from '../types';
+import {
+  applyRelayAttackToSquad,
+  canSwapGearSameTier,
+  createRaidBoss,
+  MAX_DAILY_TRADES,
+  getTodayDateKey,
+  isTradeOfferExpired,
+  TRADE_EXPIRE_MS,
+} from '@modules/coop-squad/logic/squadEngine';
+import type { ItemRarity } from '@data/catalogs/equipmentCatalog';
+import type {
+  MemberContribution,
+  Squad,
+  TradeOffer,
+  TradeOfferKind,
+  TradeRequestMode,
+} from '@modules/coop-squad/logic/squadEngine';
+import { pickRandomTacticalItem } from '@modules/coop-squad/logic/tacticalCatalog';
 import type {
   AuthCredentials,
   AuthResult,
@@ -16,6 +34,9 @@ import { SAMPLE_QUESTIONS } from '@data/questions/sampleQuestions';
 const USERS_KEY = 'gbe_mock_users_v1';
 const PROGRESS_PREFIX = 'gbe_mock_progress_v1_';
 const LOGS_KEY = 'gbe_mock_logs_v1';
+const SQUADS_KEY = 'gbe_mock_squads_v1';
+const SQUAD_CONTRIBS_KEY = 'gbe_mock_squad_contribs_v1';
+const TRADE_OFFERS_KEY = 'gbe_mock_trade_offers_v1';
 
 interface StoredMockUser extends UserProfile {
   password: string;
@@ -329,6 +350,313 @@ export class LocalMockRepository implements IRepository {
       }))
       .sort((a, b) => b.wrongCount - a.wrongCount)
       .slice(0, 30);
+  }
+
+  private getMockUserByToken(token: string): StoredMockUser | null {
+    const userId = token.replace(/^mock-token-/, '');
+    return this.getUsers().find((u) => u.userId === userId) ?? null;
+  }
+
+  private expireMockTrades(): TradeOffer[] {
+    const offers = readJson<TradeOffer[]>(TRADE_OFFERS_KEY, []);
+    let changed = false;
+    const nowMs = Date.now();
+    const next = offers.map((o) => {
+      if (o.status === 'open' && isTradeOfferExpired(o, nowMs)) {
+        changed = true;
+        const ownerProg = readJson<PlayerProgress | null>(PROGRESS_PREFIX + o.fromUserId, null);
+        if (ownerProg) {
+          ownerProg.inventoryIds = [...(ownerProg.inventoryIds ?? []), o.offeredItemId];
+          localStorage.setItem(PROGRESS_PREFIX + o.fromUserId, JSON.stringify(ownerProg));
+        }
+        return { ...o, status: 'expired' as const };
+      }
+      return o;
+    });
+    if (changed) localStorage.setItem(TRADE_OFFERS_KEY, JSON.stringify(next));
+    return next;
+  }
+
+  async fetchMySquad(token: string) {
+    const me = this.getMockUserByToken(token);
+    if (!me) return { ok: false, squad: null, contributions: [], tradeOffers: [], memberNames: {}, error: '尚未登入' };
+    const offers = this.expireMockTrades();
+    const squads = readJson<Squad[]>(SQUADS_KEY, []);
+    const mySquad = squads.find((s) => s.memberIds.includes(me.userId)) ?? null;
+    if (!mySquad) return { ok: true, squad: null, contributions: [], tradeOffers: [], memberNames: {} };
+    const users = this.getUsers();
+    const memberNames: Record<string, string> = {};
+    for (const uid of mySquad.memberIds) {
+      const u = users.find((x) => x.userId === uid);
+      memberNames[uid] = u ? (u.seatNo ? `${u.seatNo}號 ${u.displayName}` : u.displayName) : uid;
+    }
+    const contribs = readJson<MemberContribution[]>(SQUAD_CONTRIBS_KEY, []).filter(
+      (c) => c.squadId === mySquad.squadId,
+    );
+    const squadOffers = offers.filter((o) => o.squadId === mySquad.squadId && o.status === 'open');
+    return { ok: true, squad: mySquad, contributions: contribs, tradeOffers: squadOffers, memberNames };
+  }
+
+  async fetchAllSquads() {
+    const offers = this.expireMockTrades();
+    return {
+      ok: true,
+      squads: readJson<Squad[]>(SQUADS_KEY, []),
+      contributions: readJson<MemberContribution[]>(SQUAD_CONTRIBS_KEY, []),
+      tradeOffers: offers,
+    };
+  }
+
+  async saveSquadsConfig(squads: Squad[]) {
+    localStorage.setItem(SQUADS_KEY, JSON.stringify(squads));
+    return { ok: true, savedCount: squads.length };
+  }
+
+  async submitSquadRelayAttack(
+    payload: {
+      squadId: string;
+      subject: Subject;
+      damageDealt: number;
+      correctCount: number;
+      answeredCount: number;
+      cheerTag: string;
+    },
+    token: string,
+  ) {
+    const me = this.getMockUserByToken(token);
+    if (!me) return { ok: false, error: '尚未登入' };
+    const squads = readJson<Squad[]>(SQUADS_KEY, []);
+    const idx = squads.findIndex((s) => s.squadId === payload.squadId);
+    if (idx === -1) return { ok: false, error: '找不到所屬小隊' };
+
+    const todayKey = getTodayDateKey();
+    const contribs = readJson<MemberContribution[]>(SQUAD_CONTRIBS_KEY, []);
+    let cIdx = contribs.findIndex((c) => c.squadId === payload.squadId && c.userId === me.userId);
+    const existing: MemberContribution =
+      cIdx >= 0
+        ? contribs[cIdx]
+        : {
+            squadId: payload.squadId,
+            userId: me.userId,
+            displayName: me.displayName,
+            totalAnswered: 0,
+            totalDamage: 0,
+            totalTrades: 0,
+            dailyDamageMap: {},
+            dailyTradeMap: {},
+            lastActiveAt: '',
+          };
+
+    const res = applyRelayAttackToSquad(squads[idx], existing, {
+      subject: payload.subject,
+      rawDamage: payload.damageDealt,
+      correctCount: payload.correctCount,
+      answeredCount: payload.answeredCount,
+      cheerTag: payload.cheerTag,
+      todayKey,
+    });
+
+    squads[idx] = res.nextSquad;
+    localStorage.setItem(SQUADS_KEY, JSON.stringify(squads));
+
+    if (cIdx >= 0) contribs[cIdx] = res.nextContrib;
+    else contribs.push(res.nextContrib);
+    localStorage.setItem(SQUAD_CONTRIBS_KEY, JSON.stringify(contribs));
+
+    return {
+      ok: true,
+      effectiveDamage: res.appliedDamage,
+      hitDailyCap: res.hitDailyCap,
+      shieldBrokenNow: Boolean(res.shieldBrokenNow),
+      bossDefeatedNow: res.bossDefeatedNow,
+      squad: res.nextSquad,
+    };
+  }
+
+  async claimSquadBossReward(squadId: string, token: string) {
+    const me = this.getMockUserByToken(token);
+    if (!me) return { ok: false, error: '尚未登入' };
+    const squads = readJson<Squad[]>(SQUADS_KEY, []);
+    const idx = squads.findIndex((s) => s.squadId === squadId);
+    if (idx === -1) return { ok: false, error: '找不到小隊' };
+    const squad = squads[idx];
+    if (squad.boss.currentHp > 0) return { ok: false, error: '頭目尚未被擊敗喔！' };
+    if ((squad.rewardClaimedUserIds ?? []).includes(me.userId)) {
+      return { ok: false, error: '本輪全隊獎勵已領取過囉！' };
+    }
+    const rewardCoins = 180 + squad.raidTier * 40;
+    const rewardExp = 120 + squad.raidTier * 30;
+    const tac = pickRandomTacticalItem();
+    const prog = await this.loadProgress(me.userId);
+    let level = prog.level;
+    let exp = prog.exp + rewardExp;
+    while (exp >= level * 100) {
+      exp -= level * 100;
+      level += 1;
+    }
+    const nextProg: PlayerProgress = {
+      ...prog,
+      level,
+      exp,
+      coins: prog.coins + rewardCoins,
+      inventoryIds: [...(prog.inventoryIds ?? []), tac.id],
+      updatedAt: new Date().toISOString(),
+    };
+    await this.saveProgress(nextProg);
+
+    squads[idx] = {
+      ...squad,
+      rewardClaimedUserIds: [...(squad.rewardClaimedUserIds ?? []), me.userId],
+      updatedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(SQUADS_KEY, JSON.stringify(squads));
+    return {
+      ok: true,
+      rewardCoins,
+      rewardExp,
+      tacticalItemId: tac.id,
+      tacticalItemName: tac.name,
+      progress: nextProg,
+      squad: squads[idx],
+    };
+  }
+
+  async advanceSquadBoss(squadId: string) {
+    const squads = readJson<Squad[]>(SQUADS_KEY, []);
+    const idx = squads.findIndex((s) => s.squadId === squadId);
+    if (idx === -1) return { ok: false, error: '找不到小隊' };
+    const sq = squads[idx];
+    const nextTier = sq.raidTier + 1;
+    const activeCount = Math.max(1, sq.memberIds.filter((id) => !sq.inactiveMemberIds.includes(id)).length);
+    squads[idx] = {
+      ...sq,
+      raidTier: nextTier,
+      boss: createRaidBoss(activeCount, nextTier),
+      rewardClaimedUserIds: [],
+      updatedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(SQUADS_KEY, JSON.stringify(squads));
+    return { ok: true, squad: squads[idx] };
+  }
+
+  async createTradeOffer(
+    payload: {
+      squadId: string;
+      offerKind: TradeOfferKind;
+      offeredItemId: string;
+      offeredRarity?: string;
+      requestedMode: TradeRequestMode;
+      requestedItemId?: string;
+    },
+    token: string,
+  ) {
+    const me = this.getMockUserByToken(token);
+    if (!me) return { ok: false, error: '尚未登入' };
+    const prog = await this.loadProgress(me.userId);
+    const itemIdx = (prog.inventoryIds ?? []).indexOf(payload.offeredItemId);
+    if (itemIdx === -1) return { ok: false, error: '背包中沒有此物品' };
+
+    const todayKey = getTodayDateKey();
+    const contribs = readJson<MemberContribution[]>(SQUAD_CONTRIBS_KEY, []);
+    const myC = contribs.find((c) => c.squadId === payload.squadId && c.userId === me.userId);
+    if ((myC?.dailyTradeMap[todayKey] ?? 0) >= MAX_DAILY_TRADES) {
+      return { ok: false, error: `今日交換／上架次數已達上限（${MAX_DAILY_TRADES} 次）` };
+    }
+
+    const nextInv = [...prog.inventoryIds];
+    nextInv.splice(itemIdx, 1);
+    const nextProg: PlayerProgress = { ...prog, inventoryIds: nextInv, updatedAt: new Date().toISOString() };
+    await this.saveProgress(nextProg);
+
+    const now = Date.now();
+    const offer: TradeOffer = {
+      offerId: `tr-${now}-${Math.floor(Math.random() * 1000)}`,
+      squadId: payload.squadId,
+      fromUserId: me.userId,
+      fromDisplayName: me.displayName,
+      offerKind: payload.offerKind,
+      offeredItemId: payload.offeredItemId,
+      offeredRarity: (payload.offeredRarity as ItemRarity | undefined) ?? null,
+      requestedMode: payload.requestedMode,
+      requestedItemId: payload.requestedItemId ?? null,
+      status: 'open',
+      createdAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + TRADE_EXPIRE_MS).toISOString(),
+    };
+    const offers = this.expireMockTrades();
+    offers.unshift(offer);
+    localStorage.setItem(TRADE_OFFERS_KEY, JSON.stringify(offers));
+    return { ok: true, offer, progress: nextProg };
+  }
+
+  async acceptTradeOffer(payload: { offerId: string; counterItemId?: string }, token: string) {
+    const me = this.getMockUserByToken(token);
+    if (!me) return { ok: false, error: '尚未登入' };
+    const offers = this.expireMockTrades();
+    const idx = offers.findIndex((o) => o.offerId === payload.offerId);
+    if (idx === -1) return { ok: false, error: '找不到此交換單' };
+    const offer = offers[idx];
+    if (offer.status !== 'open') return { ok: false, error: '此交換單已完成或已過期' };
+    if (offer.fromUserId === me.userId) return { ok: false, error: '無法與自己交換喔！' };
+
+    const buyerProg = await this.loadProgress(me.userId);
+    const sellerProg = await this.loadProgress(offer.fromUserId);
+    const buyerInv = [...buyerProg.inventoryIds];
+    const sellerInv = [...sellerProg.inventoryIds];
+
+    if (offer.requestedMode === 'specific') {
+      const reqId = offer.requestedItemId || '';
+      const pos = buyerInv.indexOf(reqId);
+      if (pos === -1) return { ok: false, error: '你背包中沒有對方指定的交換道具' };
+      buyerInv.splice(pos, 1);
+      sellerInv.push(reqId);
+    } else if (offer.requestedMode === 'same_rarity_any') {
+      const cId = payload.counterItemId || '';
+      if (!canSwapGearSameTier(offer.offeredItemId, cId)) {
+        return { ok: false, error: '僅限使用「相同稀有度」的非新手裝備進行交換！' };
+      }
+      const pos = buyerInv.indexOf(cId);
+      if (pos === -1) return { ok: false, error: '你背包中沒有此交換裝備' };
+      buyerInv.splice(pos, 1);
+      sellerInv.push(cId);
+    }
+
+    buyerInv.push(offer.offeredItemId);
+    const nextBuyer: PlayerProgress = { ...buyerProg, inventoryIds: buyerInv, updatedAt: new Date().toISOString() };
+    const nextSeller: PlayerProgress = { ...sellerProg, inventoryIds: sellerInv, updatedAt: new Date().toISOString() };
+    await this.saveProgress(nextBuyer);
+    await this.saveProgress(nextSeller);
+
+    offers[idx] = {
+      ...offer,
+      status: 'completed',
+      completedByUserId: me.userId,
+      completedByDisplayName: me.displayName,
+    };
+    localStorage.setItem(TRADE_OFFERS_KEY, JSON.stringify(offers));
+    return { ok: true, progress: nextBuyer };
+  }
+
+  async cancelTradeOffer(offerId: string, token: string) {
+    const me = this.getMockUserByToken(token);
+    if (!me) return { ok: false, error: '尚未登入' };
+    const offers = this.expireMockTrades();
+    const idx = offers.findIndex((o) => o.offerId === offerId);
+    if (idx === -1) return { ok: false, error: '找不到此交換單' };
+    const offer = offers[idx];
+    if (offer.fromUserId !== me.userId || offer.status !== 'open') {
+      return { ok: false, error: '無法撤回此掛單' };
+    }
+    const prog = await this.loadProgress(me.userId);
+    const nextProg: PlayerProgress = {
+      ...prog,
+      inventoryIds: [...prog.inventoryIds, offer.offeredItemId],
+      updatedAt: new Date().toISOString(),
+    };
+    await this.saveProgress(nextProg);
+    offers[idx] = { ...offer, status: 'cancelled' };
+    localStorage.setItem(TRADE_OFFERS_KEY, JSON.stringify(offers));
+    return { ok: true, progress: nextProg };
   }
 
   async flushPendingQueue(): Promise<void> {

@@ -63,4 +63,9 @@ export interface BattleRewards {
     isDuplicate: boolean;
     bonusCoins: number;
   };
+  /** 戰術道具掉落（打怪勝利約 5% 機率獲得，可用於戰鬥與小隊交換架） */
+  tacticalDrop?: {
+    itemId: string;
+    itemName: string;
+  };
 }

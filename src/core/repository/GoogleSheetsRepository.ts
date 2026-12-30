@@ -2,6 +2,13 @@ import { eventBus } from '../event-bus';
 import { createDefaultProgress, migrateProgress } from '../types';
 import type { AnswerLog, PlayerProgress, Question, Subject } from '../types';
 import type {
+  MemberContribution,
+  Squad,
+  TradeOffer,
+  TradeOfferKind,
+  TradeRequestMode,
+} from '@modules/coop-squad/logic/squadEngine';
+import type {
   AuthCredentials,
   AuthResult,
   BatchCreateResult,
@@ -284,6 +291,156 @@ export class GoogleSheetsRepository implements IRepository {
       return res.ok && Array.isArray(res.rows) ? res.rows : [];
     } catch {
       return [];
+    }
+  }
+
+  async fetchMySquad(token: string) {
+    try {
+      return await this.post<{
+        ok: boolean;
+        squad: Squad | null;
+        contributions: MemberContribution[];
+        tradeOffers: TradeOffer[];
+        memberNames: Record<string, string>;
+        error?: string;
+      }>('fetchMySquad', { token });
+    } catch (err) {
+      return {
+        ok: false,
+        squad: null,
+        contributions: [],
+        tradeOffers: [],
+        memberNames: {},
+        error: err instanceof Error ? err.message : '連線失敗',
+      };
+    }
+  }
+
+  async fetchAllSquads(token: string) {
+    try {
+      return await this.post<{
+        ok: boolean;
+        squads: Squad[];
+        contributions: MemberContribution[];
+        tradeOffers: TradeOffer[];
+        error?: string;
+      }>('fetchAllSquads', { token });
+    } catch (err) {
+      return {
+        ok: false,
+        squads: [],
+        contributions: [],
+        tradeOffers: [],
+        error: err instanceof Error ? err.message : '連線失敗',
+      };
+    }
+  }
+
+  async saveSquadsConfig(squads: Squad[], token: string) {
+    try {
+      return await this.post<{ ok: boolean; savedCount: number; error?: string }>('saveSquadsConfig', {
+        squads,
+        token,
+      });
+    } catch (err) {
+      return { ok: false, savedCount: 0, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async submitSquadRelayAttack(
+    payload: {
+      squadId: string;
+      subject: Subject;
+      damageDealt: number;
+      correctCount: number;
+      answeredCount: number;
+      cheerTag: string;
+    },
+    token: string,
+  ) {
+    try {
+      return await this.post<{
+        ok: boolean;
+        effectiveDamage?: number;
+        hitDailyCap?: boolean;
+        shieldBrokenNow?: boolean;
+        bossDefeatedNow?: boolean;
+        squad?: Squad;
+        error?: string;
+      }>('submitSquadRelayAttack', { ...payload, token });
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async claimSquadBossReward(squadId: string, token: string) {
+    try {
+      return await this.post<{
+        ok: boolean;
+        rewardCoins?: number;
+        rewardExp?: number;
+        tacticalItemId?: string;
+        tacticalItemName?: string;
+        progress?: PlayerProgress;
+        squad?: Squad;
+        error?: string;
+      }>('claimSquadBossReward', { squadId, token });
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async advanceSquadBoss(squadId: string, token: string) {
+    try {
+      return await this.post<{ ok: boolean; squad?: Squad; error?: string }>('advanceSquadBoss', {
+        squadId,
+        token,
+      });
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async createTradeOffer(
+    payload: {
+      squadId: string;
+      offerKind: TradeOfferKind;
+      offeredItemId: string;
+      offeredRarity?: string;
+      requestedMode: TradeRequestMode;
+      requestedItemId?: string;
+    },
+    token: string,
+  ) {
+    try {
+      return await this.post<{ ok: boolean; offer?: TradeOffer; progress?: PlayerProgress; error?: string }>(
+        'createTradeOffer',
+        { ...payload, token },
+      );
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async acceptTradeOffer(payload: { offerId: string; counterItemId?: string }, token: string) {
+    try {
+      return await this.post<{ ok: boolean; progress?: PlayerProgress; error?: string }>('acceptTradeOffer', {
+        ...payload,
+        token,
+      });
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async cancelTradeOffer(offerId: string, token: string) {
+    try {
+      return await this.post<{ ok: boolean; progress?: PlayerProgress; error?: string }>('cancelTradeOffer', {
+        offerId,
+        token,
+      });
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
     }
   }
 

@@ -10,6 +10,7 @@ export type ModuleId =
   | 'island'
   | 'economy-shop'
   | 'learning-analytics'
+  | 'coop-squad'
   | 'session-safety'
   | 'teacher-admin'
   | 'sound-vfx';
@@ -34,6 +35,7 @@ export const MODULE_REGISTRY: ModuleDescriptor[] = [
   { id: 'economy-shop', name: '商店與背包', phase: 1, description: '金幣與三領域徽章交易、批量買賣與跨職業裝備管理' },
   { id: 'island', name: '個人小島家園', phase: 1, description: '無縫實景 2.5D 家園、四時段光影微粒與點擊建築互動' },
   { id: 'learning-analytics', name: '學習歷程與每日巡邏', phase: 1, description: '三科熟練度星等、守護者每日巡邏任務領獎與圖鑑收集度' },
+  { id: 'coop-squad', name: '守望者小隊組隊', phase: 2, description: '3～5 人非同步接力討伐魔王、三科破盾協作與營地物資交換架' },
   { id: 'session-safety', name: '護眼休息與待機保護', phase: 1, description: '15 分鐘待機自動登出、30 分鐘護眼提醒與 60 分鐘強制休息 10 分鐘倒數' },
   { id: 'teacher-admin', name: '老師管理後台', phase: 1, description: '全班 25 人進度總覽、高頻錯題統計與題庫管理', teacherOnly: true },
   { id: 'sound-vfx', name: '音效與打擊手感', phase: 1, description: '答對特效與音效控制（支援教室一鍵靜音）' },
@@ -58,6 +60,7 @@ export const DEFAULT_MODULE_TOGGLES: ModuleToggleMap = {
   island: true,
   'economy-shop': true,
   'learning-analytics': true,
+  'coop-squad': true,
   'session-safety': true,
   'teacher-admin': true,
   'sound-vfx': true,

@@ -14,9 +14,16 @@ import {
   ISLAND_FURNITURE_BY_ID,
   ISLAND_THEME_BY_ID,
 } from '@data/catalogs/islandCatalog';
+import { TACTICAL_ITEM_BY_ID } from '@modules/coop-squad/logic/tacticalCatalog';
 import { getPetLevelThreshold } from '@modules/pet/logic/petEngine';
 
-export type BackpackCategory = 'equipment' | 'pet_food' | 'pet_cosmetic' | 'island_furniture' | 'island_theme';
+export type BackpackCategory =
+  | 'equipment'
+  | 'tactical'
+  | 'pet_food'
+  | 'pet_cosmetic'
+  | 'island_furniture'
+  | 'island_theme';
 
 export interface ResolvedBackpackItem {
   id: string;
@@ -144,6 +151,21 @@ export function resolveBackpackItem(itemId: string): ResolvedBackpackItem | null
       sellPrice: 0,
       isStarter: theme.coinPrice === 0,
       statsSummary: ['浮空島景觀主題'],
+    };
+  }
+
+  const tactical = TACTICAL_ITEM_BY_ID[itemId];
+  if (tactical) {
+    return {
+      id: tactical.id,
+      name: tactical.name,
+      description: tactical.description,
+      category: 'tactical',
+      categoryLabel: '戰術道具',
+      buyPrice: null,
+      sellPrice: 0,
+      isStarter: false,
+      statsSummary: [tactical.shortEffect, '小隊物資交換架可交換'],
     };
   }
 

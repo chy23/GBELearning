@@ -19,6 +19,13 @@ import { getStoryWorldRuntime } from '@modules/story-theme';
 import { getUnlockedBattleSkills } from '@modules/skills';
 import type { SkillComputedStats } from '@modules/skills';
 import {
+  consumeTacticalItem,
+  getTacticalItemCounts,
+  TACTICAL_ITEMS,
+} from '@modules/coop-squad/logic/tacticalCatalog';
+import type { TacticalItemId } from '@modules/coop-squad/logic/tacticalCatalog';
+import { getAssetUrl } from '@data/assets/assetManifest';
+import {
   getNpcLine,
   getStageIntroLine,
   LeafyNpcBubble,
@@ -45,6 +52,23 @@ import {
   Search,
 } from 'lucide-react';
 
+export interface RaidBattleContext {
+  squadId: string;
+  squadName: string;
+  bossName: string;
+  bossCurrentHp: number;
+  bossMaxHp: number;
+  isWeakened: boolean;
+  remainingDailyCap: number;
+  cheerTag: string;
+  onRelayComplete: (result: {
+    damageDealt: number;
+    correctCount: number;
+    answeredCount: number;
+    cheerTag: string;
+  }) => Promise<string | null>;
+}
+
 interface BattleViewProps {
   subject: BattleMode;
   isReviewMode: boolean;
@@ -54,6 +78,7 @@ interface BattleViewProps {
   skillsEnabled?: boolean;
   petEnabled?: boolean;
   mountEnabled?: boolean;
+  raidContext?: RaidBattleContext | null;
   onExit: () => void;
 }
 
@@ -72,6 +97,7 @@ export function BattleView({
   skillsEnabled = true,
   petEnabled = true,
   mountEnabled = true,
+  raidContext = null,
   onExit,
 }: BattleViewProps) {
   const [battle, setBattle] = useState<BattleState | null>(null);
@@ -86,6 +112,12 @@ export function BattleView({
   const [primedSkillId, setPrimedSkillId] = useState<string | null>(null);
   const [activeShield, setActiveShield] = useState<{ pct: number; turns: number } | null>(null);
   const [skillBanner, setSkillBanner] = useState<string>('');
+  const [wisdomPotionActive, setWisdomPotionActive] = useState(false);
+  const [guardianLeafActive, setGuardianLeafActive] = useState(false);
+  const [hourglassActive, setHourglassActive] = useState(false);
+  const [raidSyncNote, setRaidSyncNote] = useState<string>('');
+  const raidTotalDamageRef = useRef(0);
+  const tacticalCounts = getTacticalItemCounts(progress.inventoryIds);
   const battleSkills = getUnlockedBattleSkills(progress);
   const activeWorld = getStoryWorldRuntime();
   const [leafyLine, setLeafyLine] = useState<LeafyDialogueLine>(() => ({
@@ -124,7 +156,18 @@ export function BattleView({
       if (deck.length === 0) {
         setBattle(null);
       } else {
-        setBattle(createBattleState(subject, deck, progress, isReviewMode));
+        const initial = createBattleState(subject, deck, progress, isReviewMode);
+        if (raidContext) {
+          initial.monster = {
+            ...initial.monster,
+            id: 'raid_chaos_behemoth',
+            name: raidContext.bossName,
+            maxHp: Math.max(1, raidContext.bossMaxHp),
+          };
+          initial.monsterHp = Math.max(1, raidContext.bossCurrentHp);
+          initial.minQuestionsRequired = 6;
+        }
+        setBattle(initial);
         questionStartRef.current = Date.now();
       }
       setLoading(false);
@@ -164,6 +207,19 @@ export function BattleView({
     );
     if (!appStore.getState().isTeacherPreview) {
       void repository.appendAnswerLogs(battle.logs, token);
+    }
+    if (raidContext) {
+      const correctCount = battle.logs.filter((l) => l.isCorrect).length;
+      void raidContext
+        .onRelayComplete({
+          damageDealt: raidTotalDamageRef.current,
+          correctCount,
+          answeredCount: battle.logs.length,
+          cheerTag: raidContext.cheerTag,
+        })
+        .then((msg) => {
+          if (msg) setRaidSyncNote(msg);
+        });
     }
 
     if (battle.status === 'victory') {
@@ -256,17 +312,26 @@ export function BattleView({
         if (cd > 1) nextCooldowns[sid] = cd - 1;
       }
 
-      // 若有蓄力攻擊／複合技能，立即結算強化倍率、回血、護盾與額外星光
+      // 若有使用「智慧藥水」或蓄力攻擊／複合技能，立即結算強化倍率、回血、護盾與額外星光
       const primed = primedSkillId ? battleSkills.find((s) => s.skill.id === primedSkillId) : null;
-      if (primed && next.lastOutcome) {
+      const potionMult = wisdomPotionActive ? 2 : 1;
+      if (wisdomPotionActive) {
+        setWisdomPotionActive(false);
+      }
+      if (hourglassActive) {
+        setHourglassActive(false);
+      }
+      if ((primed || potionMult > 1) && next.lastOutcome) {
         const baseDmg = next.lastOutcome.damageDealt;
+        const skillMult = primed ? primed.damageMultiplier : 1;
+        const critBoost = primed?.skill.guaranteedCrit && !next.lastOutcome.isCrit ? 1.25 : 1;
         const boostedDmg = Math.max(
           baseDmg + 5,
-          Math.round(baseDmg * primed.damageMultiplier * (primed.skill.guaranteedCrit && !next.lastOutcome.isCrit ? 1.25 : 1)),
+          Math.round(baseDmg * skillMult * potionMult * critBoost),
         );
         const extraDmg = boostedDmg - baseDmg;
         const nextMonsterHp = Math.max(0, next.monsterHp - extraDmg);
-        const healAmt = primed.healPct > 0 ? Math.round(next.heroMaxHp * primed.healPct) : 0;
+        const healAmt = primed && primed.healPct > 0 ? Math.round(next.heroMaxHp * primed.healPct) : 0;
         const nextHeroHp = Math.min(next.heroMaxHp, next.heroHp + healAmt);
         const nextStatus =
           nextMonsterHp <= 0 && next.answeredCount >= next.minQuestionsRequired ? 'victory' : next.status;
@@ -279,26 +344,37 @@ export function BattleView({
           lastOutcome: {
             ...next.lastOutcome,
             damageDealt: boostedDmg,
-            isCrit: next.lastOutcome.isCrit || Boolean(primed.skill.guaranteedCrit),
+            isCrit: next.lastOutcome.isCrit || Boolean(primed?.skill.guaranteedCrit) || potionMult > 1,
           },
         };
 
-        if (primed.shieldPct > 0) {
+        if (primed && primed.shieldPct > 0) {
           setActiveShield({ pct: primed.shieldPct, turns: 2 });
         }
-        if (primed.bonusCoins > 0) {
+        if (primed && primed.bonusCoins > 0) {
           void appStore.updateProgress(
             (prev) => ({ ...prev, coins: prev.coins + primed.bonusCoins, updatedAt: new Date().toISOString() }),
             `skill_bonus_coins_${primed.skill.id}`,
           );
         }
-        nextCooldowns[primed.skill.id] = primed.skill.cooldownTurns;
-        setPrimedSkillId(null);
+        if (primed) {
+          nextCooldowns[primed.skill.id] = primed.skill.cooldownTurns;
+          setPrimedSkillId(null);
+        }
+        const prefix = primed ? `${primed.skill.emoji} 施放【${primed.skill.name}】` : '🧪 智慧藥水爆發！';
         setSkillBanner(
-          `${primed.skill.emoji} 施放【${primed.skill.name}】打出 ${boostedDmg} 傷害${healAmt > 0 ? `＋回血 ${healAmt}` : ''}${primed.bonusCoins > 0 ? `＋星光 ${primed.bonusCoins}` : ''}！`,
+          `${prefix}${potionMult > 1 && primed ? '＋智慧藥水×2' : ''}打出 ${boostedDmg} 傷害${healAmt > 0 ? `＋回血 ${healAmt}` : ''}${primed && primed.bonusCoins > 0 ? `＋星光 ${primed.bonusCoins}` : ''}！`,
         );
       } else {
         setSkillBanner('');
+      }
+
+      if (raidContext && next.lastOutcome) {
+        raidTotalDamageRef.current += next.lastOutcome.damageDealt;
+        // 接力戰答滿 6 題（或直接擊破頭目）即完成本次接力出擊
+        if (next.answeredCount >= next.minQuestionsRequired || next.monsterHp <= 0) {
+          next = { ...next, status: 'victory' };
+        }
       }
 
       setSkillCooldowns(nextCooldowns);
@@ -309,7 +385,7 @@ export function BattleView({
       } else {
         setLeafyLine(getNpcLine('single_correct'));
       }
-      if (next.lastOutcome?.isCrit || primed) {
+      if (next.lastOutcome?.isCrit || primed || potionMult > 1) {
         soundVfx.playCrit();
         setCue({ id: Date.now(), type: 'hero_crit', damage: next.lastOutcome?.damageDealt ?? 0 });
       } else {
@@ -317,8 +393,20 @@ export function BattleView({
         setCue({ id: Date.now(), type: 'hero_attack', damage: next.lastOutcome?.damageDealt ?? 0 });
       }
     } else {
-      // 答錯時若有護盾，減免本次迷霧反噬傷害
-      if (activeShield && activeShield.turns > 0 && next.lastOutcome && next.lastOutcome.damageTaken > 0) {
+      // 優先檢查「守護葉片」：完全抵擋一次答錯扣血！
+      if (guardianLeafActive && next.lastOutcome && next.lastOutcome.damageTaken > 0) {
+        const savedHp = next.lastOutcome.damageTaken;
+        const nextHeroHp = Math.min(next.heroMaxHp, next.heroHp + savedHp);
+        next = {
+          ...next,
+          heroHp: nextHeroHp,
+          status: nextHeroHp > 0 && next.status === 'defeat' ? 'showing_explanation' : next.status,
+          lastOutcome: { ...next.lastOutcome, damageTaken: 0 },
+        };
+        setGuardianLeafActive(false);
+        setSkillBanner(`🍃 守護葉片發光！完全抵擋了本次 ${savedHp} 點迷霧反噬傷害！`);
+      } else if (activeShield && activeShield.turns > 0 && next.lastOutcome && next.lastOutcome.damageTaken > 0) {
+        // 答錯時若有護盾，減免本次迷霧反噬傷害
         const reduced = Math.max(1, Math.round(next.lastOutcome.damageTaken * (1 - activeShield.pct)));
         const savedHp = next.lastOutcome.damageTaken - reduced;
         const nextHeroHp = Math.min(next.heroMaxHp, next.heroHp + savedHp);
@@ -339,6 +427,49 @@ export function BattleView({
       soundVfx.playWrong();
       setCue({ id: Date.now(), type: 'monster_attack', damage: next.lastOutcome?.damageTaken ?? 0 });
     }
+  }
+
+  function handleUseTacticalItem(itemId: TacticalItemId) {
+    if (!battle || battle.status !== 'answering') return;
+    if ((tacticalCounts[itemId] ?? 0) <= 0) return;
+
+    if (itemId === 'tac_magnifier') {
+      if (!currentQuestion || currentQuestion.type !== 'choice' || eliminatedOpt) {
+        setSkillBanner('🔍 破霧放大鏡僅能於選擇題（尚未排除選項時）使用喔！');
+        return;
+      }
+      const wrongOptions = currentQuestion.options.filter((opt) => opt !== currentQuestion.answer);
+      if (wrongOptions.length === 0) return;
+      const picked = wrongOptions[Math.floor(Math.random() * wrongOptions.length)];
+      setEliminatedOpt(picked);
+      setSkillBanner('🔍 使用背包【破霧放大鏡】！成功排除一個錯誤選項！');
+      setLeafyLine(getNpcLine('magnifier_used'));
+    } else if (itemId === 'tac_wisdom_potion') {
+      if (wisdomPotionActive) return;
+      setWisdomPotionActive(true);
+      setSkillBanner('🧪 喝下【智慧藥水】！下一題答對傷害 ×2 倍！');
+      setLeafyLine({ id: `tac-${Date.now()}`, text: '智慧藥水發光了！下一題答對直接雙倍重擊！', mood: 'battle' });
+    } else if (itemId === 'tac_guardian_leaf') {
+      if (guardianLeafActive) return;
+      setGuardianLeafActive(true);
+      setSkillBanner('🍃 啟動【守護葉片】！若接下來答錯將完全抵擋扣血一次！');
+      setLeafyLine({ id: `tac-${Date.now()}`, text: '有我的守護葉片罩著，放心動腦作答吧！', mood: 'glow' });
+    } else if (itemId === 'tac_hourglass') {
+      if (hourglassActive) return;
+      setHourglassActive(true);
+      questionStartRef.current = Date.now();
+      setSkillBanner('⏳ 啟動【時光沙漏】！本題思考時間已重置延長，冷靜作答吧！');
+      setLeafyLine({ id: `tac-${Date.now()}`, text: '時間慢下來啦～深呼吸把題目看清楚喔！', mood: 'glow' });
+    }
+
+    soundVfx.playLoot();
+    void appStore.updateProgress(
+      (prev) => {
+        const res = consumeTacticalItem(prev, itemId);
+        return res.ok && res.nextProgress ? res.nextProgress : prev;
+      },
+      `use_tactical_${itemId}`,
+    );
   }
 
   function handleUseMagnifier() {
@@ -448,6 +579,7 @@ export function BattleView({
         monster={battle.monster}
         activePet={petEnabled ? getActivePet(progress) : null}
         equippedMountId={mountEnabled ? (getEquippedMount(progress)?.mountId ?? null) : null}
+        bgAssetId={raidContext ? 'bg-raid' : undefined}
         cue={cue}
       />
 
@@ -505,6 +637,46 @@ export function BattleView({
                   {skillBanner}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* 戰術道具快捷列（打怪 5% 掉落／巡邏獲得／小隊交換） */}
+          {Object.values(tacticalCounts).some((n) => n > 0) && (
+            <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-slate-100">
+              <span className="text-[11px] font-extrabold text-amber-800">🎒 戰術道具：</span>
+              {TACTICAL_ITEMS.map((item) => {
+                const count = tacticalCounts[item.id] ?? 0;
+                if (count <= 0) return null;
+                const iconUrl = getAssetUrl('tactical', item.id);
+                const isActive =
+                  (item.id === 'tac_wisdom_potion' && wisdomPotionActive) ||
+                  (item.id === 'tac_guardian_leaf' && guardianLeafActive) ||
+                  (item.id === 'tac_hourglass' && hourglassActive);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    disabled={isActive}
+                    onClick={() => handleUseTacticalItem(item.id)}
+                    title={item.description}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold border-2 transition cursor-pointer ${
+                      isActive
+                        ? 'bg-emerald-100 border-emerald-400 text-emerald-900'
+                        : 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'
+                    }`}
+                  >
+                    {iconUrl ? (
+                      <img src={iconUrl} alt={item.name} className="w-4 h-4 object-contain" />
+                    ) : (
+                      <span>{item.emoji}</span>
+                    )}
+                    <span>{item.name}</span>
+                    <span className="px-1.5 py-0.2 rounded-full bg-amber-200/80 text-[10px]">
+                      {isActive ? '生效中' : `×${count}`}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -737,7 +909,31 @@ export function BattleView({
             </div>
           )}
 
-          {savedRewards.floorAdvanced && (
+          {savedRewards.tacticalDrop && (
+            <div className="rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 border-2 border-emerald-300 p-4 max-w-md mx-auto">
+              <div className="text-xs font-extrabold text-emerald-700">🎒 獲得戰術物資！（打怪掉落 5%）</div>
+              <div className="text-base font-extrabold text-slate-800 mt-1">
+                獲得【{savedRewards.tacticalDrop.itemName}】× 1
+              </div>
+              <div className="text-xs text-slate-600 mt-0.5">
+                已放入背包，可於戰鬥中施放或前往「守望者小隊」物資架與隊友交換互助！
+              </div>
+            </div>
+          )}
+
+          {raidContext && (
+            <div className="rounded-2xl bg-indigo-50 border-2 border-indigo-300 p-4 max-w-md mx-auto">
+              <div className="text-xs font-extrabold text-indigo-700">
+                🛡️ 守望者小隊接力同步（{raidContext.squadName}）
+              </div>
+              <div className="text-sm font-extrabold text-slate-900 mt-1">
+                本場接力累積輸出：{raidTotalDamageRef.current} 點傷害！
+              </div>
+              {raidSyncNote && <div className="text-xs font-bold text-indigo-800 mt-1">{raidSyncNote}</div>}
+            </div>
+          )}
+
+          {savedRewards.floorAdvanced && !raidContext && (
             <p className="text-sm font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl py-2 px-4 inline-block">
               🏰 恭喜通關第 {battle.floor} 層！已解鎖【第 {battle.floor + 1} 層】（下層怪物血量將進一步提升！）
             </p>

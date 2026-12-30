@@ -47,7 +47,7 @@ const RARITY_BADGE: Record<ItemRarity, string> = {
 
 const HIGH_RARITY_PROTECTED = new Set<ItemRarity>(['epic', 'legendary', 'mythic', 'eternal']);
 
-type FilterTab = 'all' | 'equipment' | 'pet' | 'island';
+type FilterTab = 'all' | 'equipment' | 'tactical' | 'pet' | 'island';
 
 interface BackpackRow {
   meta: ResolvedBackpackItem;
@@ -80,10 +80,11 @@ export function BackpackView({ progress, onBack, onOpenShop }: BackpackViewProps
     }
     const order: Record<BackpackCategory, number> = {
       equipment: 0,
-      pet_food: 1,
-      pet_cosmetic: 2,
-      island_furniture: 3,
-      island_theme: 4,
+      tactical: 1,
+      pet_food: 2,
+      pet_cosmetic: 3,
+      island_furniture: 4,
+      island_theme: 5,
     };
     return list.sort((a, b) => {
       if (order[a.meta.category] !== order[b.meta.category]) {
@@ -96,6 +97,7 @@ export function BackpackView({ progress, onBack, onOpenShop }: BackpackViewProps
   const filteredRows = rows.filter((r) => {
     if (filter === 'all') return true;
     if (filter === 'equipment') return r.meta.category === 'equipment';
+    if (filter === 'tactical') return r.meta.category === 'tactical';
     if (filter === 'pet') return r.meta.category === 'pet_food' || r.meta.category === 'pet_cosmetic';
     return r.meta.category === 'island_furniture' || r.meta.category === 'island_theme';
   });
@@ -280,12 +282,16 @@ export function BackpackView({ progress, onBack, onOpenShop }: BackpackViewProps
       )}
 
       {/* 分類篩選頁籤 */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-100 p-1.5 rounded-2xl">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 bg-slate-100 p-1.5 rounded-2xl">
         {[
           { id: 'all' as const, label: `全部物品 (${rows.length})` },
           {
             id: 'equipment' as const,
             label: `裝備武器 (${rows.filter((r) => r.meta.category === 'equipment').length})`,
+          },
+          {
+            id: 'tactical' as const,
+            label: `戰術道具 (${rows.filter((r) => r.meta.category === 'tactical').length})`,
           },
           {
             id: 'pet' as const,
@@ -385,11 +391,13 @@ export function BackpackView({ progress, onBack, onOpenShop }: BackpackViewProps
                     {(() => {
                       const iconUrl = gear
                         ? getGearIconUrl(gear)
-                        : meta.category === 'pet_food' || meta.category === 'pet_cosmetic'
-                          ? getAssetUrl('pet-cosmetics', meta.id)
-                          : meta.category === 'island_furniture' || meta.category === 'island_theme'
-                            ? getAssetUrl('island', meta.id)
-                            : null;
+                        : meta.category === 'tactical'
+                          ? getAssetUrl('tactical', meta.id)
+                          : meta.category === 'pet_food' || meta.category === 'pet_cosmetic'
+                            ? getAssetUrl('pet-cosmetics', meta.id)
+                            : meta.category === 'island_furniture' || meta.category === 'island_theme'
+                              ? getAssetUrl('island', meta.id)
+                              : null;
                       return iconUrl ? (
                         <img
                           src={iconUrl}
@@ -486,11 +494,13 @@ export function BackpackView({ progress, onBack, onOpenShop }: BackpackViewProps
                     </div>
                   ) : (
                     <div className="text-[11px] font-semibold text-slate-400 text-center py-1">
-                      {meta.isStarter
-                        ? '新手專屬物品（不可賣出）'
-                        : inUseCount > 0
-                          ? '目前裝備／擺放中（卸下後才可賣出）'
-                          : '永久收藏品（不可賣出）'}
+                      {meta.category === 'tactical'
+                        ? '戰鬥輔助道具（可於「守望者小隊」物資架交換／贈送）'
+                        : meta.isStarter
+                          ? '新手專屬物品（不可賣出）'
+                          : inUseCount > 0
+                            ? '目前裝備／擺放中（卸下後才可賣出）'
+                            : '永久收藏品（不可賣出）'}
                     </div>
                   )}
                 </div>
