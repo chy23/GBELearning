@@ -9,6 +9,7 @@ import {
   PET_SPECIES_BY_ID,
 } from '@data/catalogs/petCatalog';
 import { soundVfx } from '@modules/sound-vfx';
+import { getAssetUrl } from '@data/assets/assetManifest';
 import {
   adoptPet,
   buyOrEquipPetCosmetic,
@@ -266,13 +267,27 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
                             onClick={() => void handleFeed(food.id)}
                             className="clay-btn text-left p-3 rounded-xl bg-white border-2 border-amber-200 border-b-amber-400 disabled:opacity-50"
                           >
-                            <div className="flex items-center justify-between">
-                              <span className="font-extrabold text-xs text-slate-800">{food.name}</span>
-                              <span className="text-xs font-display font-extrabold text-amber-700">
-                                {food.coinPrice} 金幣
-                              </span>
+                            <div className="flex items-center gap-2.5">
+                              {(() => {
+                                const iconUrl = getAssetUrl('pet-cosmetics', food.id);
+                                return iconUrl ? (
+                                  <img
+                                    src={iconUrl}
+                                    alt={food.name}
+                                    className="w-10 h-10 rounded-lg bg-amber-50 border border-amber-200/70 p-0.5 object-contain shrink-0"
+                                  />
+                                ) : null;
+                              })()}
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="font-extrabold text-xs text-slate-800">{food.name}</span>
+                                  <span className="text-xs font-display font-extrabold text-amber-700 shrink-0">
+                                    {food.coinPrice} 金幣
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-slate-500 mt-0.5">{food.description}</p>
+                              </div>
                             </div>
-                            <p className="text-[11px] text-slate-500 mt-1">{food.description}</p>
                           </button>
                         ))}
                       </div>
@@ -438,8 +453,22 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
                       style={{ backgroundColor: item.color }}
                     />
                   </div>
-                  <h4 className="font-display font-extrabold text-slate-900">{item.name}</h4>
-                  <p className="text-xs text-slate-500">{item.description}</p>
+                  <div className="flex items-center gap-2.5">
+                    {(() => {
+                      const iconUrl = getAssetUrl('pet-cosmetics', item.id);
+                      return iconUrl ? (
+                        <img
+                          src={iconUrl}
+                          alt={item.name}
+                          className="w-12 h-12 rounded-xl bg-white/85 border border-slate-200/80 p-1 object-contain shrink-0"
+                        />
+                      ) : null;
+                    })()}
+                    <div className="min-w-0">
+                      <h4 className="font-display font-extrabold text-slate-900">{item.name}</h4>
+                      <p className="text-xs text-slate-500">{item.description}</p>
+                    </div>
+                  </div>
                   <div className="flex flex-wrap gap-1 text-[11px] font-extrabold">
                     <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700">攻+{item.atk}</span>
                     <span className="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700">防+{item.def}</span>

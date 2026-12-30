@@ -92,6 +92,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.12.1',
+    date: '2026-12-30',
+    headline: '全面實裝 28 張裝備、寵物服飾點心與四大職業 Nano Banana 3 精繪圖示',
+    items: [
+      {
+        category: '美術',
+        title: '商店、背包、裝備與寵物介面全面升級 Nano Banana 3 原生透明道具圖示',
+        details:
+          '透過 Nano Banana 3 生成 28 張 256×256 原生透明精繪圖示：10 張寵物服裝／配件／點心圖示、14 張全職業與四部位進階裝備代表圖示、以及 4 張四大職業精繪徽章，全面實裝於 ShopView、BackpackView、EquipmentView 與 PetStudioView。',
+      },
+    ],
+  },
+  {
     version: 'v1.12.0',
     date: '2026-12-30',
     headline: '大型內容擴充！稀有以下寵物／坐騎 3 倍化（+14 精繪夥伴）與史詩裝備 3 倍化（+14 件）',

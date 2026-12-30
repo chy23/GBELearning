@@ -37,7 +37,18 @@ export const REGISTERED_ASSETS: Record<AssetCategory, readonly string[]> = {
     'pet_dragon',
     'pet_phoenix',
   ],
-  'pet-cosmetics': [],
+  'pet-cosmetics': [
+    'pet_outfit_scarf',
+    'pet_outfit_cape',
+    'pet_outfit_scholar',
+    'pet_outfit_knight',
+    'pet_acc_ribbon',
+    'pet_acc_glasses',
+    'pet_acc_crown',
+    'pet_acc_halo',
+    'food_cookie',
+    'food_star_treat',
+  ],
   mounts: [
     'mnt_corgi',
     'mnt_scooter',
@@ -52,8 +63,23 @@ export const REGISTERED_ASSETS: Record<AssetCategory, readonly string[]> = {
     'mnt_pegasus',
     'mnt_mechadragon',
   ],
-  'hero-classes': [],
-  'gear-icons': [],
+  'hero-classes': ['class_swordsman', 'class_mage', 'class_archer', 'class_rogue'],
+  'gear-icons': [
+    'gear_sw_basic',
+    'gear_sw_epic',
+    'gear_mg_basic',
+    'gear_mg_epic',
+    'gear_ar_basic',
+    'gear_ar_epic',
+    'gear_rg_basic',
+    'gear_rg_epic',
+    'gear_armor_basic',
+    'gear_armor_epic',
+    'gear_outfit_basic',
+    'gear_outfit_epic',
+    'gear_acc_basic',
+    'gear_acc_epic',
+  ],
   island: [
     'isl_bg_meadow',
     'isl_bg_beach',
@@ -100,4 +126,33 @@ export function getAssetUrl(category: AssetCategory, id: string): string | null 
   const base = (import.meta.env.BASE_URL || './').replace(/\/?$/, '/');
   const ext = category === 'audio' ? 'mp3' : 'png';
   return `${base}assets/${category}/${id}.${ext}`;
+}
+
+/**
+ * 取得裝備卡片專用 Nano Banana 精繪圖示（先找專屬 ID，找不到則依部位、職業與階級自動對應精繪代表款）
+ */
+export function getGearIconUrl(item: {
+  id: string;
+  slot: 'weapon' | 'armor' | 'outfit' | 'accessory';
+  classReq: 'swordsman' | 'mage' | 'archer' | 'rogue' | 'all';
+  rarity: string;
+}): string | null {
+  const direct = getAssetUrl('gear-icons', item.id);
+  if (direct) return direct;
+  const isHighTier = ['epic', 'legendary', 'mythic', 'eternal'].includes(item.rarity);
+  const tier = isHighTier ? 'epic' : 'basic';
+  if (item.slot === 'weapon') {
+    const clsKey =
+      item.classReq === 'mage'
+        ? 'mg'
+        : item.classReq === 'archer'
+          ? 'ar'
+          : item.classReq === 'rogue'
+            ? 'rg'
+            : 'sw';
+    return getAssetUrl('gear-icons', `gear_${clsKey}_${tier}`);
+  }
+  if (item.slot === 'armor') return getAssetUrl('gear-icons', `gear_armor_${tier}`);
+  if (item.slot === 'outfit') return getAssetUrl('gear-icons', `gear_outfit_${tier}`);
+  return getAssetUrl('gear-icons', `gear_acc_${tier}`);
 }

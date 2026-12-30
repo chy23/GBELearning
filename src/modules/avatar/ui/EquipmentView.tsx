@@ -16,6 +16,7 @@ import {
   switchHeroClass,
 } from '@modules/economy-shop';
 import { soundVfx } from '@modules/sound-vfx';
+import { getAssetUrl, getGearIconUrl } from '@data/assets/assetManifest';
 import { AvatarPreview } from './AvatarPreview';
 import {
   ArrowLeft,
@@ -218,8 +219,18 @@ export function EquipmentView({
                         : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
                     }`}
                   >
-                    <div className="text-xs font-extrabold">{info.name}</div>
-                    <div className="text-[10px] text-slate-500 mt-0.5 leading-snug">{info.tagline}</div>
+                    <div className="flex items-center gap-2">
+                      {(() => {
+                        const embUrl = getAssetUrl('hero-classes', `class_${cls}`);
+                        return embUrl ? (
+                          <img src={embUrl} alt={info.name} className="w-9 h-9 object-contain shrink-0" />
+                        ) : null;
+                      })()}
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold">{info.name}</div>
+                        <div className="text-[10px] text-slate-500 mt-0.5 leading-snug">{info.tagline}</div>
+                      </div>
+                    </div>
                   </button>
                 );
               })}
@@ -272,12 +283,26 @@ export function EquipmentView({
                         </span>
                       ) : null}
                     </div>
-                    <h4 className="font-display font-extrabold text-slate-900 text-sm">{item.name}</h4>
-                    <div className="flex flex-wrap gap-1.5 text-[11px] font-extrabold pt-0.5">
-                      {item.atk > 0 && <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700">攻+{item.atk}</span>}
-                      {item.def > 0 && <span className="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700">防+{item.def}</span>}
-                      {item.luck > 0 && <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">幸+{item.luck}</span>}
-                      {item.hp > 0 && <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800">血+{item.hp}</span>}
+                    <div className="flex items-center gap-2.5 pt-0.5">
+                      {(() => {
+                        const iconUrl = getGearIconUrl(item);
+                        return iconUrl ? (
+                          <img
+                            src={iconUrl}
+                            alt={item.name}
+                            className="w-11 h-11 rounded-xl bg-white/85 border border-slate-200/80 p-1 object-contain shrink-0"
+                          />
+                        ) : null;
+                      })()}
+                      <div className="min-w-0">
+                        <h4 className="font-display font-extrabold text-slate-900 text-sm">{item.name}</h4>
+                        <div className="flex flex-wrap gap-1.5 text-[11px] font-extrabold pt-0.5">
+                          {item.atk > 0 && <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700">攻+{item.atk}</span>}
+                          {item.def > 0 && <span className="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700">防+{item.def}</span>}
+                          {item.luck > 0 && <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">幸+{item.luck}</span>}
+                          {item.hp > 0 && <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800">血+{item.hp}</span>}
+                        </div>
+                      </div>
                     </div>
                   </div>
 

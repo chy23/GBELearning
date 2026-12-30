@@ -3,6 +3,7 @@ import type { PlayerProgress } from '@core/types';
 import { appStore } from '@core/store';
 import { EQUIPMENT_BY_ID, getClassLabel } from '@data/catalogs/equipmentCatalog';
 import type { ItemRarity } from '@data/catalogs/equipmentCatalog';
+import { getAssetUrl, getGearIconUrl } from '@data/assets/assetManifest';
 import { equipGearItem } from '../logic/statsCalculator';
 import {
   bulkSellItems,
@@ -317,9 +318,27 @@ export function BackpackView({ progress, onBack, onOpenShop }: BackpackViewProps
                     </div>
                   </div>
 
-                  <div>
-                    <h3 className="text-base font-extrabold text-slate-800">{meta.name}</h3>
-                    <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{meta.description}</p>
+                  <div className="flex items-start gap-3">
+                    {(() => {
+                      const iconUrl = gear
+                        ? getGearIconUrl(gear)
+                        : meta.category === 'pet_food' || meta.category === 'pet_cosmetic'
+                          ? getAssetUrl('pet-cosmetics', meta.id)
+                          : meta.category === 'island_furniture' || meta.category === 'island_theme'
+                            ? getAssetUrl('island', meta.id)
+                            : null;
+                      return iconUrl ? (
+                        <img
+                          src={iconUrl}
+                          alt={meta.name}
+                          className="w-12 h-12 rounded-xl bg-slate-50 border border-slate-200/80 p-1 object-contain shrink-0"
+                        />
+                      ) : null;
+                    })()}
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-base font-extrabold text-slate-800">{meta.name}</h3>
+                      <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{meta.description}</p>
+                    </div>
                   </div>
 
                   {meta.statsSummary.length > 0 && (

@@ -13,6 +13,7 @@ import {
 import type { GearItem, GearSlot, ItemRarity } from '@data/catalogs/equipmentCatalog';
 import { PET_COSMETICS, PET_FOODS } from '@data/catalogs/petCatalog';
 import { ISLAND_FURNITURE } from '@data/catalogs/islandCatalog';
+import { getAssetUrl, getGearIconUrl } from '@data/assets/assetManifest';
 import {
   computeCombatStats,
   equipGearItem,
@@ -379,8 +380,22 @@ export function ShopView({ progress, onBack, onOpenBackpack }: ShopViewProps) {
                     </div>
                   </div>
 
-                  <h3 className="text-base font-extrabold text-slate-800">{item.name}</h3>
-                  <p className="text-xs text-slate-500 leading-relaxed">{item.description}</p>
+                  <div className="flex items-start gap-3">
+                    {(() => {
+                      const iconUrl = getGearIconUrl(item);
+                      return iconUrl ? (
+                        <img
+                          src={iconUrl}
+                          alt={item.name}
+                          className="w-12 h-12 rounded-xl bg-white/80 border border-slate-200/80 p-1 object-contain shrink-0 shadow-xs"
+                        />
+                      ) : null;
+                    })()}
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-base font-extrabold text-slate-800">{item.name}</h3>
+                      <p className="text-xs text-slate-500 leading-relaxed">{item.description}</p>
+                    </div>
+                  </div>
 
                   <div className="flex flex-wrap gap-1.5 pt-1 text-[11px] font-extrabold">
                     {item.atk > 0 && <span className="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700">攻 +{item.atk}</span>}
@@ -453,8 +468,22 @@ export function ShopView({ progress, onBack, onOpenBackpack }: ShopViewProps) {
                       </span>
                     )}
                   </div>
-                  <h3 className="text-base font-extrabold text-slate-800">{food.name}</h3>
-                  <p className="text-xs text-slate-500">{food.description}</p>
+                  <div className="flex items-start gap-3">
+                    {(() => {
+                      const iconUrl = getAssetUrl('pet-cosmetics', food.id);
+                      return iconUrl ? (
+                        <img
+                          src={iconUrl}
+                          alt={food.name}
+                          className="w-12 h-12 rounded-xl bg-pink-50/70 border border-pink-200/70 p-1 object-contain shrink-0"
+                        />
+                      ) : null;
+                    })()}
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-base font-extrabold text-slate-800">{food.name}</h3>
+                      <p className="text-xs text-slate-500">{food.description}</p>
+                    </div>
+                  </div>
                   <div className="text-[11px] font-extrabold text-pink-700 bg-pink-50 px-2 py-0.5 rounded-lg w-fit">
                     親密度 +{food.affectionGain}
                   </div>
@@ -485,8 +514,22 @@ export function ShopView({ progress, onBack, onOpenBackpack }: ShopViewProps) {
                       </span>
                     )}
                   </div>
-                  <h3 className="text-base font-extrabold text-slate-800">{cos.name}</h3>
-                  <p className="text-xs text-slate-500">{cos.description}</p>
+                  <div className="flex items-start gap-3">
+                    {(() => {
+                      const iconUrl = getAssetUrl('pet-cosmetics', cos.id);
+                      return iconUrl ? (
+                        <img
+                          src={iconUrl}
+                          alt={cos.name}
+                          className="w-12 h-12 rounded-xl bg-purple-50/70 border border-purple-200/70 p-1 object-contain shrink-0"
+                        />
+                      ) : null;
+                    })()}
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-base font-extrabold text-slate-800">{cos.name}</h3>
+                      <p className="text-xs text-slate-500">{cos.description}</p>
+                    </div>
+                  </div>
                   <div className="flex flex-wrap gap-1 text-[11px] font-extrabold">
                     {cos.atk > 0 && <span className="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700">攻 +{cos.atk}</span>}
                     {cos.def > 0 && <span className="px-2 py-0.5 rounded-lg bg-sky-50 text-sky-700">防 +{cos.def}</span>}
@@ -525,8 +568,22 @@ export function ShopView({ progress, onBack, onOpenBackpack }: ShopViewProps) {
                       </span>
                     )}
                   </div>
-                  <h3 className="text-base font-extrabold text-slate-800">{furn.name}</h3>
-                  <p className="text-xs text-slate-500">{furn.description}</p>
+                  <div className="flex items-start gap-3">
+                    {(() => {
+                      const iconUrl = getAssetUrl('island', furn.id);
+                      return iconUrl ? (
+                        <img
+                          src={iconUrl}
+                          alt={furn.name}
+                          className="w-12 h-12 rounded-xl bg-teal-50/70 border border-teal-200/70 p-1 object-contain shrink-0"
+                        />
+                      ) : null;
+                    })()}
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-base font-extrabold text-slate-800">{furn.name}</h3>
+                      <p className="text-xs text-slate-500">{furn.description}</p>
+                    </div>
+                  </div>
                   <div className="text-[11px] font-extrabold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-lg w-fit">
                     舒適度 +{furn.comfort}
                   </div>
