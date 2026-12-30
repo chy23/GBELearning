@@ -2,43 +2,56 @@ import { describe, expect, it } from 'vitest';
 import {
   ALL_STORY_SWITCHED_MODULES,
   DEFAULT_STORY_CONFIG,
+  STORY_PACKS,
   getStoryPackById,
   parseStoryConfig,
   resolveStoryName,
   resolveStorySwitchPlan,
 } from './storyCatalog';
+import { STORY_WORLDS_DATA, getStoryWorldRuntime } from './storyWorldsData';
 
 describe('story-theme/logic/storyCatalog', () => {
-  it('registers learning_realm as the sole default active story covering all 9 modules', () => {
-    const pack = getStoryPackById('learning_realm');
-    expect(pack.id).toBe('learning_realm');
-    expect(pack.name).toContain('霧影秘境');
-    expect(pack.switchedModules).toHaveLength(ALL_STORY_SWITCHED_MODULES.length);
-    expect(pack.switchedModules).toHaveLength(9);
+  it('registers all 4 complete story worlds covering all 9 switched modules', () => {
+    expect(STORY_PACKS.map((p) => p.id)).toEqual([
+      'learning_realm',
+      'job_life_island',
+      'rhythm_planet',
+      'knowledge_monopoly',
+    ]);
+    for (const pack of STORY_PACKS) {
+      expect(pack.switchedModules).toHaveLength(ALL_STORY_SWITCHED_MODULES.length);
+      expect(STORY_WORLDS_DATA[pack.id]).toBeDefined();
+      expect(getStoryWorldRuntime(pack.id).chapters).toHaveLength(4);
+    }
+    expect(getStoryPackById('learning_realm').name).toContain('霧影秘境');
+    expect(getStoryWorldRuntime('job_life_island').npc.name).toBe('阿凱店長');
+    expect(getStoryWorldRuntime('rhythm_planet').npc.name).toBe('嘟嘟');
+    expect(getStoryWorldRuntime('knowledge_monopoly').npc.name).toBe('金幣先生');
   });
 
   it('keeps activeProfileId when continuing records and isolates profile when starting fresh', () => {
-    const continued = resolveStorySwitchPlan(DEFAULT_STORY_CONFIG, 'future_space', true);
-    // unknown id safely falls back to learning_realm while keeping profile slot
+    const continued = resolveStorySwitchPlan(DEFAULT_STORY_CONFIG, 'job_life_island', true);
+    expect(continued.activeStoryId).toBe('job_life_island');
     expect(continued.activeProfileId).toBe('default');
     expect(continued.continueProgress).toBe(true);
 
-    const customCurrent = {
-      activeStoryId: 'learning_realm',
-      activeProfileId: 'custom_slot',
-      continueProgress: false,
-    };
-    const keepCustom = resolveStorySwitchPlan(customCurrent, 'learning_realm', true);
-    expect(keepCustom.activeProfileId).toBe('custom_slot');
+    const freshJob = resolveStorySwitchPlan(DEFAULT_STORY_CONFIG, 'job_life_island', false);
+    expect(freshJob.activeStoryId).toBe('job_life_island');
+    expect(freshJob.activeProfileId).toBe('job_life_island');
+    expect(freshJob.continueProgress).toBe(false);
 
-    const restoreDefault = resolveStorySwitchPlan(customCurrent, 'learning_realm', false);
+    const restoreDefault = resolveStorySwitchPlan(freshJob, 'learning_realm', false);
+    expect(restoreDefault.activeStoryId).toBe('learning_realm');
     expect(restoreDefault.activeProfileId).toBe('default');
     expect(restoreDefault.continueProgress).toBe(false);
   });
 
   it('parses story config safely and resolves fallback names', () => {
-    const parsed = parseStoryConfig(JSON.stringify({ activeStoryId: 'learning_realm', activeProfileId: 'slot_b', continueProgress: false }));
-    expect(parsed.activeProfileId).toBe('slot_b');
+    const parsed = parseStoryConfig(
+      JSON.stringify({ activeStoryId: 'rhythm_planet', activeProfileId: 'rhythm_planet', continueProgress: false }),
+    );
+    expect(parsed.activeStoryId).toBe('rhythm_planet');
+    expect(parsed.activeProfileId).toBe('rhythm_planet');
     expect(parsed.continueProgress).toBe(false);
     expect(parseStoryConfig('invalid-json').activeStoryId).toBe('learning_realm');
     expect(resolveStoryName('learning_realm', 'currency', '星光碎片')).toBe('星光碎片');

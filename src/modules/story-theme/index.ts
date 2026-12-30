@@ -18,3 +18,11 @@ export type {
   StoryPackManifest,
   StorySwitchedModuleId,
 } from './logic/storyCatalog';
+export { STORY_WORLDS_DATA, getStoryWorldRuntime } from './logic/storyWorldsData';
+export type {
+  StoryChapterSpec,
+  StoryDialogueLine,
+  StoryEventKey,
+  StoryMood,
+  StoryWorldRuntime,
+} from './logic/storyWorldsData';

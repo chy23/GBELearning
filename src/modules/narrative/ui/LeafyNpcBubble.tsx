@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { LEAFY_NPC } from '../data/loreData';
+import { getStoryWorldRuntime } from '@modules/story-theme';
 import type { LeafyDialogueLine, LeafyMood } from '../data/loreData';
 
 interface LeafyNpcBubbleProps {
   line: LeafyDialogueLine;
   compact?: boolean;
+  storyId?: string;
   onNextLine?: () => void;
 }
 
@@ -59,16 +60,17 @@ const MOOD_RING: Record<LeafyMood, string> = {
   sweat: 'border-sky-300 shadow-[0_0_18px_rgba(125,211,252,0.42)]',
 };
 
-const MOOD_TAG: Record<LeafyMood, { label: string; cls: string }> = {
-  glow: { label: '葉芽・共鳴發光', cls: 'text-emerald-300' },
-  battle: { label: '葉芽・破霧應援', cls: 'text-amber-300' },
-  sweat: { label: '葉芽・暖心擋招', cls: 'text-sky-300' },
+const MOOD_TAG_CLS: Record<LeafyMood, string> = {
+  glow: 'text-emerald-300',
+  battle: 'text-amber-300',
+  sweat: 'text-sky-300',
 };
 
 /**
- * 毛玻璃引路人「葉芽 (Leafy)」對話氣泡元件（支援打字機特效與 reduced-motion）
+ * 毛玻璃引路人 NPC 對話氣泡元件（支援依目前故事模組自動切換葉芽／阿凱店長／嘟嘟／金幣先生）
  */
-export function LeafyNpcBubble({ line, compact = false, onNextLine }: LeafyNpcBubbleProps) {
+export function LeafyNpcBubble({ line, compact = false, storyId, onNextLine }: LeafyNpcBubbleProps) {
+  const world = getStoryWorldRuntime(storyId);
   const [displayed, setDisplayed] = useState(line.text);
   const [typing, setTyping] = useState(false);
 
@@ -99,17 +101,21 @@ export function LeafyNpcBubble({ line, compact = false, onNextLine }: LeafyNpcBu
     return () => window.clearInterval(timer);
   }, [line.id, line.text]);
 
-  const tag = MOOD_TAG[line.mood];
-
   return (
     <div className="flex items-end gap-3 w-full">
       <button
         type="button"
         onClick={onNextLine}
-        title={`${LEAFY_NPC.profile.name}（${LEAFY_NPC.profile.title}）`}
+        title={`${world.npc.name}（${world.npc.title}）`}
         className={`w-14 h-14 rounded-full shrink-0 flex items-center justify-center bg-slate-900/90 border-2 transition cursor-pointer hover:scale-105 ${MOOD_RING[line.mood]}`}
       >
-        <LeafyAvatarSvg mood={line.mood} />
+        {world.id === 'learning_realm' ? (
+          <LeafyAvatarSvg mood={line.mood} />
+        ) : (
+          <span className="text-3xl select-none" role="img" aria-label={world.npc.name}>
+            {world.npc.avatarEmoji}
+          </span>
+        )}
       </button>
 
       <div
@@ -118,14 +124,16 @@ export function LeafyNpcBubble({ line, compact = false, onNextLine }: LeafyNpcBu
         }`}
       >
         <div className="flex items-center justify-between gap-2 mb-1">
-          <span className={`text-[11px] font-extrabold tracking-wide ${tag.cls}`}>{tag.label}</span>
+          <span className={`text-[11px] font-extrabold tracking-wide ${MOOD_TAG_CLS[line.mood]}`}>
+            {world.npc.moodLabels[line.mood]}
+          </span>
           {onNextLine && (
             <button
               type="button"
               onClick={onNextLine}
               className="text-[11px] font-bold text-slate-300 hover:text-white transition cursor-pointer"
             >
-              點小芽聊聊 ▸
+              {world.npc.chatCta}
             </button>
           )}
         </div>

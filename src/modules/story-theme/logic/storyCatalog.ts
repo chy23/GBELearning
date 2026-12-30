@@ -48,9 +48,11 @@ export const STORY_PROFILE_KEY = 'active_story_profile_id';
 const LOCAL_STORY_CONFIG_KEY = 'gbe_story_config_v1';
 
 /**
- * 目前僅註冊預設故事模組「霧影秘境：真理之樹」。
- * 未來新增全新故事時，只需於此陣列擴充新的 StoryPackManifest，
- * 教師後台下拉選單與學生端表現層即會自動支援切換！
+ * 已註冊之故事（遊戲情境）模組清單（教師後台下拉選單自動讀取）：
+ * 1. learning_realm — 霧影秘境：真理之樹（預設奇幻冒險）
+ * 2. job_life_island — 夢想打工島：職人進化論（職場模擬）
+ * 3. rhythm_planet — 律動星系：節拍練習生（偶像節奏）
+ * 4. knowledge_monopoly — 知識大富翁：億萬地產王（桌遊策略）
  */
 export const STORY_PACKS: StoryPackManifest[] = [
   {
@@ -62,6 +64,39 @@ export const STORY_PACKS: StoryPackManifest[] = [
     currencyName: '星光碎片',
     worldName: '啟蒙大陸・真理之樹',
     npcGuideName: '葉芽',
+    switchedModules: ALL_STORY_SWITCHED_MODULES.map((m) => m.id),
+  },
+  {
+    id: 'job_life_island',
+    name: '夢想打工島：職人進化論',
+    subtitle: '職場委託與店面創業',
+    description:
+      '現實職場模擬世界觀：跟著熱血的「阿凱店長」接案打工、化解奧客難題、累積好評與薪資，合資蓋起全班夢幻觀光大樓！',
+    currencyName: '打工薪資（元）',
+    worldName: '夢想小鎮・四大商圈',
+    npcGuideName: '阿凱店長',
+    switchedModules: ALL_STORY_SWITCHED_MODULES.map((m) => m.id),
+  },
+  {
+    id: 'rhythm_planet',
+    name: '律動星系：節拍練習生',
+    subtitle: '偶像巡演與舞台應援',
+    description:
+      '熱血偶像養成世界觀：跟著耳機精靈製作人「嘟嘟」答題踩準完美節拍，驅散走音雜訊與大跑調魔王，點亮巨蛋萬人燈海！',
+    currencyName: '粉絲應援光（Like）',
+    worldName: '律動星・巡迴巨蛋',
+    npcGuideName: '嘟嘟 (Dudu)',
+    switchedModules: ALL_STORY_SWITCHED_MODULES.map((m) => m.id),
+  },
+  {
+    id: 'knowledge_monopoly',
+    name: '知識大富翁：億萬地產王',
+    subtitle: '桌遊策略與地標爭霸',
+    description:
+      '機智策略大富翁世界觀：與管家「金幣先生」擲出知識神骰，合法收購四大環線地段、擊敗黑心炒房團，成為知識首富！',
+    currencyName: '富豪幣（$）',
+    worldName: '富豪群島・中央廣場',
+    npcGuideName: '金幣先生 (Mr. Coin)',
     switchedModules: ALL_STORY_SWITCHED_MODULES.map((m) => m.id),
   },
 ];

@@ -92,6 +92,25 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.21.0',
+    date: '2026-12-30',
+    headline: '正式上線三大全新故事世界觀（夢想打工島／律動星系／知識大富翁），全站 NPC・怪物・名詞・關卡即時切換！',
+    items: [
+      {
+        category: '功能',
+        title: '新增「夢想打工島：職人進化論」、「律動星系：節拍練習生」、「知識大富翁：億萬地產王」三大完整故事模組',
+        details:
+          '建立 storyWorldsData 完整世界觀資料庫，連同「霧影秘境：真理之樹」共 4 套故事模組正式開放於教師後台下拉選單。每套皆內建專屬橫幅配色、階級稱號、四章節劇情、貨幣／經驗／錯題本／每日任務／全班共同目標名詞、三大領域關卡、痛點怪物池、戰術道具、安全撤退文案與引路人 NPC 9 大事件台詞（葉芽／阿凱店長／嘟嘟／金幣先生）。',
+      },
+      {
+        category: '美術',
+        title: '預留故事專屬美術與配樂覆寫管線（STORY_ASSET_OVERRIDES）',
+        details:
+          '升級 assetManifest.ts 支援 public/assets/stories/<storyId>/ 覆寫路徑；未繪製專屬資源時自動無縫回退至預設精繪 PNG 與配樂，零破圖即可先體驗全套故事切換！',
+      },
+    ],
+  },
+  {
     version: 'v1.20.1',
     date: '2026-12-30',
     headline: '故事（遊戲情境）模組正式更名為「霧影秘境：真理之樹」',

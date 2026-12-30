@@ -6,6 +6,7 @@ export {
   getNpcLine,
   getScholarTitle,
   getStageIntroLine,
+  getStoryChapters,
   getThemedMonsterName,
   LEAFY_NPC,
   STORY_CHAPTERS,

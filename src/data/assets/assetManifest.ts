@@ -146,18 +146,46 @@ const ASSET_SET: Record<AssetCategory, Set<string>> = {
   audio: new Set(REGISTERED_ASSETS.audio),
 };
 
+/**
+ * 各故事模組專屬美術／配樂覆寫註冊表（未來為夢想打工島／律動星系／知識大富翁生成
+ * Nano Banana 3 圖片或 Google Lyria 3.5 配樂後，只需放在 public/assets/stories/<storyId>/<category>/<id>.png|mp3
+ * 並登記於此，未覆寫的項目會自動回退至預設資源，零破圖！）。
+ */
+export const STORY_ASSET_OVERRIDES: Record<string, Partial<Record<AssetCategory, readonly string[]>>> = {
+  job_life_island: {},
+  rhythm_planet: {},
+  knowledge_monopoly: {},
+};
+
+function readActiveStoryIdSafe(): string {
+  try {
+    if (typeof localStorage === 'undefined') return 'learning_realm';
+    const raw = localStorage.getItem('gbe_story_config_v1');
+    if (!raw) return 'learning_realm';
+    const parsed = JSON.parse(raw) as { activeStoryId?: string };
+    return parsed.activeStoryId || 'learning_realm';
+  } catch {
+    return 'learning_realm';
+  }
+}
+
 export function hasCustomAsset(category: AssetCategory, id: string): boolean {
   return ASSET_SET[category].has(id);
 }
 
 /**
- * 取得相容 GitHub Pages 子路徑（import.meta.env.BASE_URL）的圖片網址；
- * 若該 ID 尚未有精繪 PNG，回傳 null 以啟用 SVG 自動降級。
+ * 取得相容 GitHub Pages 子路徑（import.meta.env.BASE_URL）的圖片／音訊網址；
+ * 會優先查找目前啟用故事模組的覆寫資源，若尚未繪製則優雅回退至預設資源。
  */
-export function getAssetUrl(category: AssetCategory, id: string): string | null {
-  if (!hasCustomAsset(category, id)) return null;
+export function getAssetUrl(category: AssetCategory, id: string, storyId?: string): string | null {
   const base = (import.meta.env.BASE_URL || './').replace(/\/?$/, '/');
   const ext = category === 'audio' ? 'mp3' : 'png';
+  const activeStory = storyId ?? readActiveStoryIdSafe();
+  const overrideList = STORY_ASSET_OVERRIDES[activeStory]?.[category];
+  if (overrideList && overrideList.includes(id)) {
+    return `${base}assets/stories/${activeStory}/${category}/${id}.${ext}`;
+  }
+  if (!hasCustomAsset(category, id)) return null;
   return `${base}assets/${category}/${id}.${ext}`;
 }
 

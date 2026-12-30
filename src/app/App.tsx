@@ -31,9 +31,9 @@ import {
   getCurrentStoryChapter,
   getNpcLine,
   getScholarTitle,
+  getStoryChapters,
   LeafyNpcBubble,
   LoreArchiveModal,
-  STORY_CHAPTERS,
 } from '@modules/narrative';
 import type { LeafyDialogueLine } from '@modules/narrative';
 import { CHANGELOG_ENTRIES, ChangelogModal, CURRENT_APP_VERSION } from '@modules/changelog';
@@ -45,6 +45,7 @@ import {
 } from '@modules/question-bank-manager';
 import {
   getStoryPackById,
+  getStoryWorldRuntime,
   loadLocalStoryConfig,
   parseStoryConfig,
   saveLocalStoryConfig,
@@ -295,12 +296,20 @@ export function App() {
   const modSessionSafety = isModuleEnabled(moduleToggles, 'session-safety');
   const combatStats = computeCombatStats(progress);
   const demonUnlocked = isDemonRealmUnlocked(progress);
+  // 當教師切換故事模組時，即時切換大廳引路人 NPC 開場台詞
+  useEffect(() => {
+    setLobbyLeafy(getNpcLine('first_meet', storyConfig.activeStoryId));
+  }, [storyConfig.activeStoryId]);
+
+  const activeWorld = getStoryWorldRuntime(storyConfig.activeStoryId);
   const currentClassInfo = HERO_CLASSES[progress.heroClass ?? 'swordsman'];
+  const activeClassLabel = activeWorld.classLabels[progress.heroClass ?? 'swordsman'] ?? currentClassInfo;
   const activePet = getActivePet(progress);
   const equippedMount = getEquippedMount(progress);
-  const scholarTitle = getScholarTitle(progress.level);
+  const scholarTitle = getScholarTitle(progress.level, storyConfig.activeStoryId);
   const truthTree = computeTruthTreeProgress(progress);
-  const currentChapterObj = STORY_CHAPTERS[getCurrentStoryChapter(progress) - 1] ?? STORY_CHAPTERS[0];
+  const storyChapters = getStoryChapters(storyConfig.activeStoryId);
+  const currentChapterObj = storyChapters[getCurrentStoryChapter(progress) - 1] ?? storyChapters[0];
   const unlockedLoreCount = CONTINENT_LORE_CARDS.filter((c) => c.isUnlocked(progress)).length;
   const claimablePatrolCount = getDailyPatrolQuests(progress).filter((q) => q.completed && !q.claimed).length;
   const availableSkillPts = getAvailableSkillPoints(progress);
@@ -384,7 +393,7 @@ export function App() {
           <div className="flex items-center gap-1.5 sm:gap-2">
             <div
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-100 border-2 border-amber-300 text-amber-900 text-xs sm:text-sm font-display font-extrabold shadow-xs"
-              title="星光碎片（可用於購買裝備、寵物與坐騎）"
+              title={`${activeWorld.terms.currencyName}（${activeWorld.terms.currencyUnit}）`}
             >
               <Coins className="w-4 h-4 text-amber-600" />
               {progress.coins}
@@ -509,7 +518,7 @@ export function App() {
                   }}
                   className="clay-btn relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500 border-indigo-700 text-white text-xs font-extrabold"
                 >
-                  <BarChart3 className="w-3.5 h-3.5" /> 巡邏任務
+                  <BarChart3 className="w-3.5 h-3.5" /> {activeWorld.terms.dailyQuestName}
                   {claimablePatrolCount > 0 && (
                     <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-amber-300 text-slate-900 text-[10px] font-extrabold">
                       {claimablePatrolCount}
@@ -527,7 +536,7 @@ export function App() {
                   }}
                   className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500 border-rose-700 text-white text-xs font-extrabold"
                 >
-                  <BookMarked className="w-3.5 h-3.5" /> 弱點解析 ({wrongCount})
+                  <BookMarked className="w-3.5 h-3.5" /> {activeWorld.terms.wrongBookName} ({wrongCount})
                 </button>
               )}
             </div>
@@ -716,7 +725,7 @@ export function App() {
 
       {screen.view === 'lobby' && (
         <main className="max-w-6xl mx-auto px-4 py-8 space-y-8">
-          <section className="rounded-[26px] p-6 text-white bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 border-2 border-blue-400/50 border-b-4 border-b-indigo-900/60 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-6">
+          <section className={`rounded-[26px] p-6 text-white bg-gradient-to-r ${activeWorld.bannerGradient} border-2 border-white/30 border-b-4 border-b-black/30 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-6`}>
             <div className="flex items-center gap-4 w-full sm:w-auto">
               <div className="flex items-end gap-2 shrink-0">
                 <div className="w-28 h-32 rounded-2xl bg-white/18 backdrop-blur border-2 border-white/35 flex items-center justify-center p-1 shadow-inner">
@@ -754,7 +763,7 @@ export function App() {
                     {scholarTitle.title}
                   </span>
                   <span className="inline-flex items-center gap-1 text-xs font-display font-extrabold bg-white/20 border border-white/30 px-3 py-0.5 rounded-full">
-                    Lv.{progress.level} {currentClassInfo.name}
+                    Lv.{progress.level} {activeClassLabel.name}
                   </span>
                   <span className="inline-flex items-center gap-1 text-xs font-display font-extrabold bg-amber-400 text-slate-900 px-3 py-0.5 rounded-full shadow-xs">
                     <Sparkles className="w-3.5 h-3.5" /> 戰力 CP {combatStats.combatPower}
@@ -765,7 +774,7 @@ export function App() {
                 </h2>
                 <div className="max-w-xs">
                   <div className="flex justify-between text-[11px] font-bold text-blue-100 mb-1">
-                    <span>智慧共鳴（{scholarTitle.nextHint}）</span>
+                    <span>{activeWorld.terms.expLabel}（{scholarTitle.nextHint}）</span>
                     <span>
                       {progress.exp} / {progress.level * 100}
                     </span>
@@ -829,11 +838,12 @@ export function App() {
             <div className="lg:col-span-2 flex items-center">
               <LeafyNpcBubble
                 line={lobbyLeafy}
+                storyId={storyConfig.activeStoryId}
                 onNextLine={() => {
                   soundVfx.playClick();
                   const events = ['first_meet', 'replay_patrol', 'combo_3'] as const;
                   const picked = events[Math.floor(Math.random() * events.length)];
-                  setLobbyLeafy(getNpcLine(picked));
+                  setLobbyLeafy(getNpcLine(picked, storyConfig.activeStoryId));
                 }}
               />
             </div>
@@ -843,8 +853,8 @@ export function App() {
                 <div className="flex items-center justify-between text-xs font-extrabold">
                   <span className="text-emerald-700">
                     {classTree
-                      ? `全班真理之樹（${classTree.activeGuardians} 位守望者）`
-                      : '真理之樹・淨化光能'}
+                      ? `${activeWorld.terms.classGoalTitle}（${classTree.activeGuardians} 人）`
+                      : activeWorld.terms.classGoalTitle}
                   </span>
                   <span className="font-display text-blue-700">
                     {classTree ? classTree.percent : truthTree.percent}%
@@ -858,8 +868,8 @@ export function App() {
                 </div>
                 <p className="text-[11px] font-bold text-slate-600">
                   {classTree
-                    ? `全班合力淨化 ${classTree.totalFloorsCleared}/${classTree.targetClassFloors} 關（你貢獻了 ${truthTree.clearedTotal} 關）`
-                    : `目前章節：${currentChapterObj.name}（${truthTree.clearedTotal}/${truthTree.targetTotal} 關）`}
+                    ? `全班合力達成 ${classTree.totalFloorsCleared}/${classTree.targetClassFloors} ${activeWorld.terms.classGoalUnit}（你貢獻了 ${truthTree.clearedTotal}）`
+                    : `目前章節：${currentChapterObj.name}（${truthTree.clearedTotal}/${truthTree.targetTotal}）`}
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -882,7 +892,7 @@ export function App() {
                     }}
                     className="clay-btn py-2 rounded-xl bg-indigo-500 border-indigo-700 text-white text-[11px] font-extrabold"
                   >
-                    巡邏任務{claimablePatrolCount > 0 ? ` (${claimablePatrolCount})` : ''}
+                    {activeWorld.terms.dailyQuestName}{claimablePatrolCount > 0 ? ` (${claimablePatrolCount})` : ''}
                   </button>
                 )}
               </div>
@@ -893,9 +903,9 @@ export function App() {
             <section>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <h2 className="font-display text-lg font-extrabold text-slate-800">
-                  啟蒙大陸・三大知識領域（點選展開守護者巡邏）
+                  {getStoryPackById(storyConfig.activeStoryId).worldName}・三大領域（點選出發挑戰）
                 </h2>
-                <span className="text-xs text-slate-500">涵蓋是非題・選擇題・簡答題｜觸發迷霧反噬自動收錄「弱點解析」</span>
+                <span className="text-xs text-slate-500">涵蓋是非題・選擇題・簡答題｜答錯自動收錄「{activeWorld.terms.wrongBookName}」</span>
               </div>
             <div className="grid md:grid-cols-3 gap-5">
               {SUBJECT_CARDS.map((card) => {
@@ -903,6 +913,7 @@ export function App() {
                 const rawFloor = progress.floors?.[card.id] ?? 1;
                 const battleFloor = Math.min(MAX_SUBJECT_FLOOR, rawFloor);
                 const stage = getChallengeStageInfo(Math.max(0, rawFloor - 1));
+                const storyCardText = activeWorld.subjectCards[card.id];
                 return (
                   <button
                     key={card.id}
@@ -924,8 +935,8 @@ export function App() {
                       </div>
                     </div>
                     <div className="mt-4">
-                      <h3 className="font-display text-xl font-extrabold">{card.title}</h3>
-                      <p className="text-xs text-white/90 mt-1 leading-relaxed">{card.desc}</p>
+                      <h3 className="font-display text-xl font-extrabold">{storyCardText.title}</h3>
+                      <p className="text-xs text-white/90 mt-1 leading-relaxed">{storyCardText.desc}</p>
                     </div>
                     <div className="mt-4 w-full space-y-2.5">
                       <div>
@@ -968,11 +979,9 @@ export function App() {
                       </span>
                     </div>
                     <h3 className="font-display text-xl font-extrabold flex items-center gap-2">
-                      <Flame className="w-5 h-5 text-amber-400" /> 終極挑戰：魔界・混沌深淵魔王
+                      <Flame className="w-5 h-5 text-amber-400" /> 終極挑戰：{activeWorld.terms.hiddenRealmTitle}
                     </h3>
-                    <p className="text-xs text-purple-200">
-                      隨機混合國語、數學、社會三科題目！打倒魔王並答滿 8 題，即有機會掉落全七階（一般～永恆）與四大職業所有裝備！
-                    </p>
+                    <p className="text-xs text-purple-200">{activeWorld.terms.hiddenRealmDesc}</p>
                   </div>
                   <span className="shrink-0 px-5 py-3 rounded-2xl bg-amber-400 text-slate-900 font-extrabold text-sm inline-flex items-center gap-1.5 shadow-md">
                     <Swords className="w-4 h-4" /> 踏入魔界挑戰

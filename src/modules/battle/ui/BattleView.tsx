@@ -15,6 +15,7 @@ import { soundVfx } from '@modules/sound-vfx';
 import { getActivePet } from '@modules/pet';
 import { getEquippedMount } from '@modules/mount';
 import { filterQuestionsByScope, loadLocalQuestionScope } from '@modules/question-bank-manager';
+import { getStoryWorldRuntime } from '@modules/story-theme';
 import { getUnlockedBattleSkills } from '@modules/skills';
 import type { SkillComputedStats } from '@modules/skills';
 import {
@@ -57,10 +58,9 @@ interface BattleViewProps {
 }
 
 function getModeLabel(mode: BattleMode): string {
-  if (mode === 'demon') return '迷霧之塔（魔界混戰）';
-  if (mode === 'mandarin') return '文字迷宮・國語';
-  if (mode === 'math') return '計算峽谷・數學';
-  return '時空群島・社會';
+  const world = getStoryWorldRuntime();
+  if (mode === 'demon') return world.terms.hiddenRealmTitle;
+  return world.subjectCards[mode].title;
 }
 
 export function BattleView({
@@ -87,6 +87,7 @@ export function BattleView({
   const [activeShield, setActiveShield] = useState<{ pct: number; turns: number } | null>(null);
   const [skillBanner, setSkillBanner] = useState<string>('');
   const battleSkills = getUnlockedBattleSkills(progress);
+  const activeWorld = getStoryWorldRuntime();
   const [leafyLine, setLeafyLine] = useState<LeafyDialogueLine>(() => ({
     id: `intro-${subject}`,
     text: getStageIntroLine(subject, Math.max(1, progress.floors?.[subject] ?? 1), isReviewMode),
@@ -571,7 +572,7 @@ export function BattleView({
                   className="clay-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-100 border-2 border-amber-300 border-b-amber-500 text-amber-900 text-xs font-extrabold disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   <Search className="w-3.5 h-3.5" />
-                  破霧放大鏡（排除 1 個錯誤選項・剩餘 {magnifierLeft}）
+                  {activeWorld.terms.magnifierName}（排除 1 個錯誤選項・剩餘 {magnifierLeft}）
                 </button>
               </div>
               <div className="grid sm:grid-cols-2 gap-3.5">
@@ -668,7 +669,7 @@ export function BattleView({
 
           <div className="rounded-2xl bg-amber-50 border-2 border-amber-200 p-4 text-sm text-amber-950 leading-relaxed">
             <div className="font-extrabold text-amber-800 mb-1 flex items-center gap-1.5">
-              <BookOpenCheck className="w-4 h-4" /> 弱點解析（看穿魔物偽裝，下次造成雙倍傷害）
+              <BookOpenCheck className="w-4 h-4" /> {activeWorld.terms.wrongBookName}（看穿陷阱，下次加倍奉還）
             </div>
             <MathRichText
               text={battle.lastOutcome.question.explanation}
@@ -699,8 +700,8 @@ export function BattleView({
           <div>
             <h3 className="font-display text-2xl font-extrabold text-slate-900">
               {battle.status === 'victory'
-                ? '淨化成功！遺忘之霧散開了！'
-                : '情報撤退！已記下魔物弱點，整備後再戰！'}
+                ? '挑戰大成功！所有難題都搞定了！'
+                : `${activeWorld.terms.retreatTitle}！${activeWorld.terms.retreatLabel}`}
             </h3>
             <p className="text-sm text-slate-500 mt-1">
               本場成功淨化 {battle.logs.filter((l) => l.isCorrect).length} / {battle.logs.length} 題・最高連擊 {battle.maxCombo}・冒險紀錄已自動同步至雲端
@@ -709,11 +710,11 @@ export function BattleView({
 
           <div className="grid grid-cols-3 gap-3 max-w-md mx-auto">
             <div className="rounded-2xl bg-amber-50 border-2 border-amber-200 p-3">
-              <div className="text-xs text-amber-700 font-bold">星光碎片</div>
+              <div className="text-xs text-amber-700 font-bold">{activeWorld.terms.currencyName}</div>
               <div className="font-display text-xl font-extrabold text-amber-800">+{savedRewards.coinsEarned}</div>
             </div>
             <div className="rounded-2xl bg-sky-50 border-2 border-sky-200 p-3">
-              <div className="text-xs text-sky-700 font-bold">智慧共鳴</div>
+              <div className="text-xs text-sky-700 font-bold">{activeWorld.terms.expLabel}</div>
               <div className="font-display text-xl font-extrabold text-sky-800">+{savedRewards.expEarned}</div>
             </div>
             <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-200 p-3">

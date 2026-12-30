@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Question, Subject, WrongBookEntry } from '@core/types';
 import { repository } from '@core/repository';
 import { MathRichText } from '@core/zhuyin/MathRichText';
+import { getStoryWorldRuntime } from '@modules/story-theme';
 import { getQuestionTypeLabel, getSubjectLabel } from '../logic/questionSelector';
 import { BookMarked, Swords, CheckCircle2, ArrowLeft, AlertCircle } from 'lucide-react';
 
@@ -61,7 +62,7 @@ export function WrongBookView({
           </button>
           <div>
             <h2 className="text-xl font-extrabold text-slate-800 flex items-center gap-2">
-              <BookMarked className="w-5 h-5 text-rose-500" /> 我的錯題本
+              <BookMarked className="w-5 h-5 text-rose-500" /> {getStoryWorldRuntime().terms.wrongBookName}
             </h2>
             <p className="text-xs text-slate-500">
               答錯的題目都會自動收錄在這裡！透過「錯題複習戰」答對即可消除錯題並獲得雙倍獎勵。

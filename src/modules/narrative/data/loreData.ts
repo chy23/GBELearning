@@ -1,4 +1,5 @@
 import type { BattleMode, PlayerProgress } from '@core/types';
+import { getStoryWorldRuntime } from '@modules/story-theme';
 
 export type LeafyMood = 'glow' | 'battle' | 'sweat';
 
@@ -117,36 +118,32 @@ export const LEAFY_NPC = {
   } satisfies Record<LeafyEventKey, LeafyDialogueLine[]>,
 };
 
-export function getNpcLine(eventKey: LeafyEventKey): LeafyDialogueLine {
-  const pool = LEAFY_NPC.dialogues[eventKey];
-  return pool[Math.floor(Math.random() * pool.length)] ?? LEAFY_NPC.dialogues.first_meet[0];
+export function getNpcLine(eventKey: LeafyEventKey, storyId?: string): LeafyDialogueLine {
+  const world = getStoryWorldRuntime(storyId);
+  const pool = world.npc.dialogues[eventKey] ?? world.npc.dialogues.first_meet;
+  return pool[Math.floor(Math.random() * pool.length)] ?? world.npc.dialogues.first_meet[0];
 }
 
-/** 智慧共鳴稱號進階：見習學者 → 破霧旅人 → 領域騎士 → 真理守護者 */
-export function getScholarTitle(level: number): { title: string; nextHint: string } {
+/** 依當前故事世界觀回傳角色階級稱號（如：見習學者→真理守護者 ／ 實習生→創辦人） */
+export function getScholarTitle(level: number, storyId?: string): { title: string; nextHint: string } {
+  const [r1, r2, r3, r4] = getStoryWorldRuntime(storyId).rankTitles;
   if (level >= 16) {
-    return { title: '真理守護者', nextHint: '已達最高守望者階級' };
+    return { title: r4, nextHint: `已達最高階級「${r4}」` };
   }
   if (level >= 11) {
-    return { title: '領域騎士', nextHint: `Lv.16 晉升「真理守護者」` };
+    return { title: r3, nextHint: `Lv.16 晉升「${r4}」` };
   }
   if (level >= 6) {
-    return { title: '破霧旅人', nextHint: `Lv.11 晉升「領域騎士」` };
+    return { title: r2, nextHint: `Lv.11 晉升「${r3}」` };
   }
-  return { title: '見習學者', nextHint: `Lv.6 晉升「破霧旅人」` };
+  return { title: r1, nextHint: `Lv.6 晉升「${r2}」` };
 }
 
-/** 依領域與樓層回傳具象化學習痛點的魔物稱號 */
-export function getThemedMonsterName(mode: BattleMode, floor: number): string {
+/** 依當前故事世界觀、領域與樓層回傳具象化學習痛點的怪物／難題名稱 */
+export function getThemedMonsterName(mode: BattleMode, floor: number, storyId?: string): string {
   const safeFloor = Math.max(1, Math.floor(floor));
-  const pools: Record<BattleMode, string[]> = {
-    mandarin: ['無點史萊姆', '鬼畫符妖精', '張冠李戴獸', '文墨靈狐'],
-    math: ['漏算哥布林', '度量衡幻影', '繞口令石像', '幾何星核魔像'],
-    social: ['時光迷航蟹', '年代錯置幽靈', '古道迷霧獸', '時光羅盤幼龍'],
-    demon: ['粗心大意魔王・混淆領主', '混沌深淵魔王・遺忘之主'],
-  };
-  const list = pools[mode];
-  // 每逢 5 的倍數樓層由領域大頭目鎮守，其餘樓層輪替趣味痛點魔物
+  const list = getStoryWorldRuntime(storyId).monsterPools[mode];
+  // 每逢 5 的倍數樓層由領域大頭目鎮守，其餘樓層輪替趣味痛點怪物
   const picked =
     mode !== 'demon' && safeFloor % 5 === 0
       ? list[list.length - 1]
@@ -154,21 +151,23 @@ export function getThemedMonsterName(mode: BattleMode, floor: number): string {
   return `第 ${safeFloor} 層・${picked}`;
 }
 
-/** 進關前的 50 字內簡短劇情提示 */
-export function getStageIntroLine(mode: BattleMode, floor: number, isReviewMode: boolean): string {
+/** 進關前的簡短故事過場提示 */
+export function getStageIntroLine(
+  mode: BattleMode,
+  floor: number,
+  isReviewMode: boolean,
+  storyId?: string,
+): string {
+  const world = getStoryWorldRuntime(storyId);
   if (isReviewMode) {
-    return '遺忘之霧凝聚成舊題殘影！展開「弱點解析」，看穿魔物偽裝就能造成雙倍淨化傷害！';
+    return world.stageIntros.review(floor);
   }
-  if (mode === 'demon') {
-    return `迷霧之塔第 ${floor} 層！由各種粗心陷阱合體而成的「混淆領主」現身，展現全科實力吧！`;
-  }
-  if (mode === 'mandarin') {
-    return `踏入文字迷宮第 ${floor} 層，無點史萊姆與鬼畫符妖精正偷走課文字句，快用智慧共鳴淨化牠們！`;
-  }
-  if (mode === 'math') {
-    return `抵達計算峽谷第 ${floor} 層，漏算哥布林藏起算式關鍵，仔細看清數字與單位就能一擊破霧！`;
-  }
-  return `航向時空群島第 ${floor} 層，歷史羅盤被迷霧遮蔽了，用你的觀察力找回臺灣與世界的線索！`;
+  return world.stageIntros[mode](floor);
+}
+
+/** 依當前故事世界觀回傳四章節劇情 */
+export function getStoryChapters(storyId?: string): StoryChapter[] {
+  return getStoryWorldRuntime(storyId).chapters;
 }
 
 export interface StoryChapter {
