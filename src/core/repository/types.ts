@@ -183,6 +183,13 @@ export interface IRepository {
     usernames: string[],
     token: string,
   ): Promise<{ ok: boolean; deletedCount: number; error?: string }>;
+  fetchStudentPasswords?(
+    token: string,
+  ): Promise<{ ok: boolean; passwords: Record<string, string>; error?: string }>;
+  saveStudentPasswords?(
+    passwords: Record<string, string>,
+    token: string,
+  ): Promise<{ ok: boolean; error?: string }>;
   updateTeacherCredentials(newUsername: string, newPassword: string, token: string): Promise<{ ok: boolean; error?: string }>;
   importQuestions(
     subject: Subject,

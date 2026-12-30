@@ -45,12 +45,6 @@ import type { QuestionScopeConfig } from '@modules/question-bank-manager';
 import { StudentSlipsModal } from './StudentSlipsModal';
 import { StudentReportCardsModal } from './StudentReportCardsModal';
 import { TeacherSquadAdminTab } from '@modules/coop-squad';
-import {
-  decryptPasswordVault,
-  encryptPasswordVault,
-  TEACHER_VAULT_KEY,
-} from '../logic/passwordVault';
-import type { PasswordVaultMap } from '../logic/passwordVault';
 import gasCodeRaw from '../../../../gas/Code.gs?raw';
 import {
   ArrowLeft,
@@ -172,12 +166,7 @@ export function TeacherDashboard({
   const [uniformPasswordDraft, setUniformPasswordDraft] = useState('');
   const [addStudentCount, setAddStudentCount] = useState<number>(5);
   const [createMessage, setCreateMessage] = useState('');
-  const [vaultCiphertext, setVaultCiphertext] = useState('');
-  const [vaultPassphraseInput, setVaultPassphraseInput] = useState('');
-  const [unlockedVaultKey, setUnlockedVaultKey] = useState<string | null>(null);
-  const [vaultMap, setVaultMap] = useState<PasswordVaultMap>({});
-  const [vaultBusy, setVaultBusy] = useState(false);
-  const [vaultNotice, setVaultNotice] = useState('');
+  const [serverPwdCount, setServerPwdCount] = useState<number>(0);
   const [showSlips, setShowSlips] = useState(false);
   const [showReportCards, setShowReportCards] = useState(false);
   const [worldBossForceOpen, setWorldBossForceOpen] = useState(false);
@@ -386,9 +375,12 @@ export function TeacherDashboard({
   useEffect(() => {
     let active = true;
     void (async () => {
-      const [settings, rows] = await Promise.all([
+      const [settings, rows, pwdRes] = await Promise.all([
         repository.getAppSettings(token),
         repository.fetchClassSummary(token),
+        repository.fetchStudentPasswords
+          ? repository.fetchStudentPasswords(token)
+          : Promise.resolve({ ok: false, passwords: {} as Record<string, string> }),
       ]);
       if (!active) return;
       if (settings.public_site_url) {
@@ -411,13 +403,12 @@ export function TeacherDashboard({
         setScopeConfig(parsedScope);
         saveLocalQuestionScope(parsedScope);
       }
-      if (settings[TEACHER_VAULT_KEY]) {
-        setVaultCiphertext(settings[TEACHER_VAULT_KEY]);
-      }
       setWorldBossForceOpen(settings.world_boss_force_open === '1');
       setSummaryRows(rows);
+      const serverPwds = pwdRes.ok ? pwdRes.passwords : {};
+      setServerPwdCount(Object.keys(serverPwds).length);
       if (rows.length > 0) {
-        mergeSheetRowsIntoDraft(rows);
+        mergeSheetRowsIntoDraft(rows, serverPwds);
       }
     })();
     return () => {
@@ -425,7 +416,10 @@ export function TeacherDashboard({
     };
   }, [token]);
 
-  function mergeSheetRowsIntoDraft(rows: ClassSummaryRow[]) {
+  function mergeSheetRowsIntoDraft(
+    rows: ClassSummaryRow[],
+    serverPasswords?: Record<string, string>,
+  ) {
     const sorted = [...rows].sort((a, b) => {
       const na = Number(a.seatNo);
       const nb = Number(b.seatNo);
@@ -447,12 +441,16 @@ export function TeacherDashboard({
         }
       }
 
-      return sorted.map((r) => ({
-        seatNo: r.seatNo ?? '',
-        displayName: r.displayName,
-        username: r.username,
-        password: cachedPwdMap.get(r.username.trim().toLowerCase()) ?? '',
-      }));
+      return sorted.map((r) => {
+        const uname = r.username.trim().toLowerCase();
+        const serverPwd = serverPasswords?.[uname]?.trim() ?? '';
+        return {
+          seatNo: r.seatNo ?? '',
+          displayName: r.displayName,
+          username: r.username,
+          password: serverPwd || cachedPwdMap.get(uname) || '',
+        };
+      });
     });
   }
 
@@ -460,12 +458,22 @@ export function TeacherDashboard({
     setSyncingRoster(true);
     setCreateMessage('');
     try {
-      const rows = await repository.fetchClassSummary(token);
+      const [rows, pwdRes] = await Promise.all([
+        repository.fetchClassSummary(token),
+        repository.fetchStudentPasswords
+          ? repository.fetchStudentPasswords(token)
+          : Promise.resolve({ ok: false, passwords: {} as Record<string, string> }),
+      ]);
+      const serverPwds = pwdRes.ok ? pwdRes.passwords : {};
+      const loadedPwdCount = Object.keys(serverPwds).length;
+      setServerPwdCount(loadedPwdCount);
       setSummaryRows(rows);
       if (rows.length > 0) {
-        mergeSheetRowsIntoDraft(rows);
+        mergeSheetRowsIntoDraft(rows, serverPwds);
         setCreateMessage(
-          `✅ 已從試算表同步最新 ${rows.length} 位學生名單（為保障資安，試算表僅儲存加密密碼；密碼欄留空代表維持原密碼，若需印通知單可點「全部隨機產生」或手動輸入新密碼）。`,
+          loadedPwdCount > 0
+            ? `✅ 已從試算表同步最新 ${rows.length} 位學生名單，並自動載入 ${loadedPwdCount} 位學生的明碼密碼！`
+            : `✅ 已從試算表同步最新 ${rows.length} 位學生名單（尚無雲端備份明碼；輸入或隨機產生密碼後按「✨ 智慧同步至試算表」，未來換電腦登入即會自動顯示）。`,
         );
       } else {
         setCreateMessage('ℹ️ 試算表目前尚無學生帳號，請點選「一鍵產生 1～25 號帳密」或「匯入學生 CSV」建立名單。');
@@ -662,93 +670,18 @@ export function TeacherDashboard({
     setCreateMessage(`🔑 已將清單中全體學生密碼統一改為「${pwd}」（若帳號已存在，請按「同步更新密碼至試算表」生效）！`);
   }
 
-  async function syncVaultWithRows(rows: StudentCreateInput[], passphraseOverride?: string) {
-    const key = (passphraseOverride ?? unlockedVaultKey ?? '').trim();
-    if (!key) return false;
-    const merged: PasswordVaultMap = { ...vaultMap };
+  async function backupPasswordsToServer(rows: StudentCreateInput[]) {
+    if (!repository.saveStudentPasswords) return;
+    const map: Record<string, string> = {};
     for (const r of rows) {
       const u = r.username.trim().toLowerCase();
       const p = r.password.trim();
-      if (u && p) merged[u] = p;
+      if (u && p) map[u] = p;
     }
-    const cipher = await encryptPasswordVault(merged, key);
-    const saveRes = await repository.saveAppSettings({ [TEACHER_VAULT_KEY]: cipher }, token);
-    if (saveRes.ok) {
-      setVaultMap(merged);
-      setVaultCiphertext(cipher);
-      return true;
-    }
-    return false;
-  }
-
-  async function handleUnlockVault() {
-    const key = vaultPassphraseInput.trim();
-    if (!key) {
-      setVaultNotice('⚠️ 請輸入保險箱密鑰！');
-      return;
-    }
-    setVaultBusy(true);
-    setVaultNotice('');
-    try {
-      if (vaultCiphertext) {
-        const dec = await decryptPasswordVault(vaultCiphertext, key);
-        if (!dec.ok) {
-          setVaultNotice(`⚠️ ${dec.error}`);
-          return;
-        }
-        setUnlockedVaultKey(key);
-        setVaultMap(dec.map);
-        setVaultPassphraseInput('');
-        setDraftStudents((prev) =>
-          prev.map((row) => {
-            const u = row.username.trim().toLowerCase();
-            return dec.map[u] ? { ...row, password: dec.map[u] } : row;
-          }),
-        );
-        const count = Object.keys(dec.map).length;
-        setVaultNotice(`🔓 保險箱已解鎖！已解密並顯示 ${count} 位學生的明碼密碼（關閉分頁即自動鎖定）。`);
-      } else {
-        // 首次啟用保險箱：直接將目前有填密碼的學生加密寫入試算表
-        const ok = await syncVaultWithRows(draftStudents, key);
-        if (!ok) {
-          setVaultNotice('⚠️ 寫入雲端加密保險箱失敗，請確認試算表連線正常！');
-          return;
-        }
-        setUnlockedVaultKey(key);
-        setVaultPassphraseInput('');
-        const savedCnt = draftStudents.filter((s) => s.username.trim() && s.password.trim()).length;
-        setVaultNotice(
-          savedCnt > 0
-            ? `🔐 已啟用 AES-256 密碼保險箱，並加密備份 ${savedCnt} 位學生密碼至試算表！未來換別台電腦輸入此密鑰即可解密查看。`
-            : '🔐 已啟用 AES-256 密碼保險箱！接下來只要建立或更新學生密碼，都會自動加密同步到雲端保險箱。',
-        );
-      }
-    } finally {
-      setVaultBusy(false);
-    }
-  }
-
-  function handleLockVault() {
-    setUnlockedVaultKey(null);
-    setVaultMap({});
-    setVaultPassphraseInput('');
-    setDraftStudents((prev) => prev.map((row) => ({ ...row, password: '' })));
-    setVaultNotice('🔒 已鎖定保險箱並隱藏畫面上所有學生明碼密碼。');
-  }
-
-  async function handleManualBackupVault() {
-    if (!unlockedVaultKey) return;
-    setVaultBusy(true);
-    setVaultNotice('');
-    try {
-      const ok = await syncVaultWithRows(draftStudents);
-      setVaultNotice(
-        ok
-          ? '✅ 已將目前名單中的所有密碼重新以 AES-256 加密備份至 Google 試算表！'
-          : '⚠️ 加密備份失敗，請稍後再試。',
-      );
-    } finally {
-      setVaultBusy(false);
+    if (Object.keys(map).length === 0) return;
+    const res = await repository.saveStudentPasswords(map, token);
+    if (res.ok) {
+      setServerPwdCount((prev) => Math.max(prev, Object.keys(map).length));
     }
   }
 
@@ -768,11 +701,9 @@ export function TeacherDashboard({
         token,
       );
       if (res.ok) {
-        const vaultSynced = unlockedVaultKey ? await syncVaultWithRows(rows) : false;
+        await backupPasswordsToServer(rows);
         setCreateMessage(
-          `✅ 已成功於試算表更新 ${res.updatedCount} 位既有學生的登入密碼！${
-            vaultSynced ? '（已同步加密存入教師密碼保險箱）' : ''
-          }（別忘了按「匯出個人小通知單」印發新密碼）`,
+          `✅ 已成功於試算表更新 ${res.updatedCount} 位既有學生的登入密碼，並自動同步跨電腦明碼備份！（別忘了按「匯出個人小通知單」印發新密碼）`,
         );
       } else {
         setCreateMessage(`⚠️ 更新密碼失敗：${res.error ?? '請確認 GAS 核心已同步最新'}`);
@@ -869,13 +800,15 @@ export function TeacherDashboard({
       }
 
       void loadSummary();
-      const vaultSynced = unlockedVaultKey && withPwd.length > 0 ? await syncVaultWithRows(withPwd) : false;
+      if (withPwd.length > 0) {
+        await backupPasswordsToServer(withPwd);
+      }
 
       if (repository.mode === 'google_sheets') {
         setCreateMessage(
           `✅ 智慧同步完成（上傳雲端資料）！新建 ${createdCount} 位、更新 ${updatedCount} 位${
             deletedCount > 0 ? `、刪除 ${deletedCount} 位` : ''
-          }學生資料！${vaultSynced ? '（已同步加密存入教師密碼保險箱）' : ''}`,
+          }學生資料，並已自動同步跨電腦明碼備份！`,
         );
       } else {
         setCreateMessage(
@@ -1252,73 +1185,16 @@ export function TeacherDashboard({
           </div>
 
           {/* 教師專屬 AES-256 加密密碼保險箱（跨電腦查看學生明碼） */}
-          <div className="rounded-2xl bg-indigo-50/85 border border-indigo-200 p-3.5 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-extrabold text-indigo-950 flex items-center gap-1.5">
-                <KeyRound className="w-4 h-4 text-indigo-600" />
-                教師專屬加密密碼保險箱（AES-256-GCM・試算表僅存密文・換電腦輸入密鑰即可查明碼）
-              </div>
-              {unlockedVaultKey && (
-                <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-                  🔓 已解鎖（已自動同步加密）
-                </span>
-              )}
+          <div className="rounded-xl bg-indigo-50/80 border border-indigo-200 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="font-bold text-indigo-950 flex items-center gap-1.5">
+              <KeyRound className="w-4 h-4 text-indigo-600 shrink-0" />
+              <span>
+                已綁定教師 GAS 登入自動顯示明碼密碼（跨電腦免二次解鎖；試算表內仍以密文儲存、學生端無法讀取）
+              </span>
             </div>
-
-            {unlockedVaultKey ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={vaultBusy}
-                  onClick={() => void handleManualBackupVault()}
-                  className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer"
-                >
-                  {vaultBusy ? '加密中…' : '💾 立即將目前明碼加密存入雲端保險箱'}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleLockVault}
-                  className="px-3 py-1.5 rounded-xl bg-white border border-indigo-300 hover:bg-indigo-100 text-indigo-900 text-xs font-extrabold cursor-pointer"
-                >
-                  🔒 鎖定並隱藏明碼
-                </button>
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="password"
-                  value={vaultPassphraseInput}
-                  onChange={(e) => setVaultPassphraseInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') void handleUnlockVault();
-                  }}
-                  placeholder={
-                    vaultCiphertext
-                      ? '輸入保險箱密鑰以解密顯示全班學生明碼…'
-                      : '首次設定保險箱密鑰（建議與教師密碼相同或自訂暗號）…'
-                  }
-                  className="flex-1 min-w-[240px] px-3 py-1.5 rounded-xl border border-indigo-300 bg-white text-xs"
-                />
-                <button
-                  type="button"
-                  disabled={vaultBusy || !vaultPassphraseInput.trim()}
-                  onClick={() => void handleUnlockVault()}
-                  className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
-                >
-                  {vaultBusy
-                    ? '處理中…'
-                    : vaultCiphertext
-                      ? '🔓 解鎖並顯示學生明碼'
-                      : '🔐 啟用 AES-256 密碼保險箱'}
-                </button>
-              </div>
-            )}
-
-            {vaultNotice && (
-              <div className="text-xs font-bold text-indigo-900 bg-white/80 border border-indigo-200 rounded-xl px-3 py-1.5">
-                {vaultNotice}
-              </div>
-            )}
+            <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0">
+              ☁️ 雲端已備份 {serverPwdCount} 位密碼
+            </span>
           </div>
 
           {createMessage && (
