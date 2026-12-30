@@ -1,19 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { migrateProgress } from '@core/types';
 import type { BattleMode, PlayerProgress, UserProfile } from '@core/types';
 import { repository } from '@core/repository';
 import type { ClassTruthTreeStatus } from '@core/repository';
 import { useAppStore } from '@core/store/useAppStore';
 import { appStore, TEACHER_PREVIEW_STORAGE_KEY } from '@core/store';
-import {
-  AuthGate,
-  IdentityConfirmModal,
-  IDLE_TIMEOUT_MS,
-  IDLE_WARNING_MS,
-  setLogoutNotice,
-  startOrResumeEyeCareSession,
-  tickEyeCareSession,
-} from '@modules/auth-account';
+import { AuthGate, IdentityConfirmModal, SessionSafetyGuard } from '@modules/auth-account';
 import { AvatarPreview, AvatarStudio, EquipmentView } from '@modules/avatar';
 import {
   canChooseClassAdvancement,
@@ -140,9 +132,11 @@ export function App() {
   const [moduleToggles, setModuleToggles] = useState<ModuleToggleMap>(() => loadLocalModuleToggles());
   const [refreshing, setRefreshing] = useState(false);
   const [refreshToast, setRefreshToast] = useState('');
-  const [idleWarnSeconds, setIdleWarnSeconds] = useState<number | null>(null);
-  const [showEyeCare30Modal, setShowEyeCare30Modal] = useState(false);
-  const lastActivityRef = useRef<number>(Date.now());
+
+  const handleForceLogout = useCallback(() => {
+    setScreen({ view: 'lobby' });
+    appStore.logout();
+  }, []);
 
   const handleManualRefresh = useCallback(async () => {
     if (!token || refreshing) return;
@@ -167,89 +161,6 @@ export function App() {
       setRefreshing(false);
     }
   }, [token, refreshing]);
-
-  // 待機 15 分鐘自動登出機制（教師模擬檢視模式除外）
-  useEffect(() => {
-    if (!user || isTeacherPreview) {
-      setIdleWarnSeconds(null);
-      return;
-    }
-    lastActivityRef.current = Date.now();
-    let lastTouchWrite = 0;
-    const markActive = () => {
-      const now = Date.now();
-      if (now - lastTouchWrite < 1500) return;
-      lastTouchWrite = now;
-      lastActivityRef.current = now;
-      setIdleWarnSeconds(null);
-    };
-
-    const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'];
-    events.forEach((ev) => window.addEventListener(ev, markActive, { passive: true }));
-
-    const timer = window.setInterval(() => {
-      const idleMs = Date.now() - lastActivityRef.current;
-      if (idleMs >= IDLE_TIMEOUT_MS) {
-        soundVfx.stopBgm();
-        setLogoutNotice({ reason: 'idle', username: user.username, at: Date.now() });
-        setIdleWarnSeconds(null);
-        setScreen({ view: 'lobby' });
-        appStore.logout();
-      } else if (idleMs >= IDLE_WARNING_MS) {
-        setIdleWarnSeconds(Math.max(1, Math.ceil((IDLE_TIMEOUT_MS - idleMs) / 1000)));
-      } else {
-        setIdleWarnSeconds(null);
-      }
-    }, 1000);
-
-    return () => {
-      events.forEach((ev) => window.removeEventListener(ev, markActive));
-      window.clearInterval(timer);
-    };
-  }, [user, isTeacherPreview]);
-
-  // 護眼機制：連續使用 30 分鐘提醒休息；連續遊玩 60 分鐘強制登出休息 10 分鐘
-  useEffect(() => {
-    if (!user || isTeacherPreview || user.role !== 'student') {
-      setShowEyeCare30Modal(false);
-      return;
-    }
-
-    const initCheck = startOrResumeEyeCareSession(user.username);
-    if (initCheck.blocked) {
-      soundVfx.stopBgm();
-      setLogoutNotice({
-        reason: 'eye_care',
-        username: user.username,
-        lockUntil: initCheck.lockUntil,
-        at: Date.now(),
-      });
-      setScreen({ view: 'lobby' });
-      appStore.logout();
-      return;
-    }
-
-    const eyeTimer = window.setInterval(() => {
-      const tick = tickEyeCareSession(user.username);
-      if (tick.action === 'remind_30') {
-        soundVfx.playPetHappy();
-        setShowEyeCare30Modal(true);
-      } else if (tick.action === 'force_rest_60') {
-        soundVfx.stopBgm();
-        setShowEyeCare30Modal(false);
-        setLogoutNotice({
-          reason: 'eye_care',
-          username: user.username,
-          lockUntil: tick.lockUntil ?? Date.now() + 10 * 60 * 1000,
-          at: Date.now(),
-        });
-        setScreen({ view: 'lobby' });
-        appStore.logout();
-      }
-    }, 5000);
-
-    return () => window.clearInterval(eyeTimer);
-  }, [user, isTeacherPreview]);
 
   useEffect(() => {
     if (!token) return;
@@ -299,7 +210,7 @@ export function App() {
       battle: 'battle',
       wrong_book: 'question-bank',
       avatar_studio: 'avatar',
-      equipment: 'avatar',
+      equipment: 'equipment',
       skills: 'skills',
       shop: 'economy-shop',
       backpack: 'economy-shop',
@@ -344,12 +255,14 @@ export function App() {
   const modBattle = isModuleEnabled(moduleToggles, 'battle');
   const modQuestions = isModuleEnabled(moduleToggles, 'question-bank');
   const modAvatar = isModuleEnabled(moduleToggles, 'avatar');
+  const modEquipment = isModuleEnabled(moduleToggles, 'equipment');
   const modSkills = isModuleEnabled(moduleToggles, 'skills');
   const modPet = isModuleEnabled(moduleToggles, 'pet');
   const modMount = isModuleEnabled(moduleToggles, 'mount');
   const modShop = isModuleEnabled(moduleToggles, 'economy-shop');
   const modIsland = isModuleEnabled(moduleToggles, 'island');
   const modAnalytics = isModuleEnabled(moduleToggles, 'learning-analytics');
+  const modSessionSafety = isModuleEnabled(moduleToggles, 'session-safety');
   const combatStats = computeCombatStats(progress);
   const demonUnlocked = isDemonRealmUnlocked(progress);
   const currentClassInfo = HERO_CLASSES[progress.heroClass ?? 'swordsman'];
@@ -474,29 +387,29 @@ export function App() {
               )}
 
               {modAvatar && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundVfx.playClick();
-                      setScreen({ view: 'avatar_studio' });
-                    }}
-                    className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs font-extrabold"
-                  >
-                    <Palette className="w-3.5 h-3.5" /> 捏臉
-                  </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setScreen({ view: 'avatar_studio' });
+                  }}
+                  className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs font-extrabold"
+                >
+                  <Palette className="w-3.5 h-3.5" /> 捏臉
+                </button>
+              )}
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundVfx.playClick();
-                      setScreen({ view: 'equipment' });
-                    }}
-                    className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500 border-sky-700 text-white text-xs font-extrabold"
-                  >
-                    <Shield className="w-3.5 h-3.5" /> 裝備
-                  </button>
-                </>
+              {modEquipment && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setScreen({ view: 'equipment' });
+                  }}
+                  className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500 border-sky-700 text-white text-xs font-extrabold"
+                >
+                  <Shield className="w-3.5 h-3.5" /> 裝備
+                </button>
               )}
 
               {modSkills && (
@@ -678,55 +591,12 @@ export function App() {
         </div>
       )}
 
-      {/* 待機即將自動登出預警（滿 14 分鐘時顯示） */}
-      {idleWarnSeconds !== null && (
-        <div className="max-w-6xl mx-auto px-4 pt-3 print:hidden">
-          <div className="rounded-2xl bg-amber-50 border-2 border-amber-300 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-amber-900 flex flex-wrap items-center justify-between gap-2 shadow-xs">
-            <span>⏱️ 你已經待機超過 14 分鐘囉！將於 {idleWarnSeconds} 秒後自動安全登出，點擊畫面即可繼續冒險。</span>
-            <button
-              type="button"
-              onClick={() => {
-                lastActivityRef.current = Date.now();
-                setIdleWarnSeconds(null);
-              }}
-              className="px-3 py-1 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-900 text-xs font-extrabold cursor-pointer"
-            >
-              我還在！繼續冒險
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 連續遊玩 30 分鐘護眼提醒彈窗 */}
-      {showEyeCare30Modal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="clay-card max-w-md w-full p-6 text-center space-y-4">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-3xl">
-              👀
-            </div>
-            <h3 className="font-display text-xl font-extrabold text-slate-900">
-              護眼休息小提醒（已連續冒險 30 分鐘）
-            </h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              葉芽提醒你：已經專心挑戰 30 分鐘囉！記得先<strong>眺望遠方 20 秒</strong>、眨眨眼睛、伸展一下肩膀並喝口水喔！
-              <br />
-              <span className="text-xs text-emerald-700 font-bold">
-                （小提示：連續遊玩滿 60 分鐘時，系統會自動登出並安排 10 分鐘護眼休息時間。）
-              </span>
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                soundVfx.playClick();
-                setShowEyeCare30Modal(false);
-              }}
-              className="clay-btn w-full py-3 rounded-xl bg-emerald-500 border-emerald-700 text-white text-sm font-extrabold cursor-pointer"
-            >
-              我知道了，稍微休息後繼續冒險！
-            </button>
-          </div>
-        </div>
-      )}
+      {/* 獨立模組：護眼休息與 15 分鐘待機安全登出保護 */}
+      <SessionSafetyGuard
+        user={user}
+        enabled={modSessionSafety && !isTeacherPreview}
+        onForceLogout={handleForceLogout}
+      />
 
       {screen.view === 'battle' && (
         <BattleView
@@ -735,6 +605,9 @@ export function App() {
           user={user}
           token={token}
           progress={progress}
+          skillsEnabled={modSkills}
+          petEnabled={modPet}
+          mountEnabled={modMount}
           onExit={() => setScreen({ view: 'lobby' })}
         />
       )}
@@ -742,6 +615,8 @@ export function App() {
       {screen.view === 'wrong_book' && (
         <WrongBookView
           wrongBook={progress.wrongBook}
+          token={token}
+          battleEnabled={modBattle}
           onStartReviewBattle={(subject) => setScreen({ view: 'battle', subject, isReviewMode: true })}
           onBack={() => setScreen({ view: 'lobby' })}
         />
@@ -750,6 +625,7 @@ export function App() {
       {screen.view === 'avatar_studio' && (
         <AvatarStudio
           progress={progress}
+          equipmentEnabled={modEquipment}
           onBack={() => setScreen({ view: 'lobby' })}
           onOpenEquipment={() => setScreen({ view: 'equipment' })}
         />
@@ -758,6 +634,8 @@ export function App() {
       {screen.view === 'equipment' && (
         <EquipmentView
           progress={progress}
+          avatarEnabled={modAvatar}
+          shopEnabled={modShop}
           onBack={() => setScreen({ view: 'lobby' })}
           onOpenShop={() => setScreen({ view: 'shop' })}
           onOpenAvatar={() => setScreen({ view: 'avatar_studio' })}
@@ -793,7 +671,12 @@ export function App() {
       )}
 
       {screen.view === 'island' && (
-        <IslandHomeView progress={progress} onBack={() => setScreen({ view: 'lobby' })} />
+        <IslandHomeView
+          progress={progress}
+          petEnabled={modPet}
+          mountEnabled={modMount}
+          onBack={() => setScreen({ view: 'lobby' })}
+        />
       )}
 
       {screen.view === 'analytics' && (
@@ -877,25 +760,25 @@ export function App() {
               </div>
             </div>
 
-            {(modAvatar || modShop) && (
+            {(modAvatar || modEquipment || modShop) && (
               <div className="flex flex-wrap sm:flex-col gap-2 shrink-0 w-full sm:w-auto">
                 {modAvatar && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setScreen({ view: 'avatar_studio' })}
-                      className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-amber-400 border-amber-600 text-slate-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
-                    >
-                      <Palette className="w-4 h-4" /> 主角捏臉造型
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setScreen({ view: 'equipment' })}
-                      className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-sky-400 border-sky-600 text-slate-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
-                    >
-                      <Shield className="w-4 h-4" /> 穿戴裝備＆轉職
-                    </button>
-                  </>
+                  <button
+                    type="button"
+                    onClick={() => setScreen({ view: 'avatar_studio' })}
+                    className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-amber-400 border-amber-600 text-slate-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
+                  >
+                    <Palette className="w-4 h-4" /> 主角捏臉造型
+                  </button>
+                )}
+                {modEquipment && (
+                  <button
+                    type="button"
+                    onClick={() => setScreen({ view: 'equipment' })}
+                    className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-sky-400 border-sky-600 text-slate-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
+                  >
+                    <Shield className="w-4 h-4" /> 穿戴裝備＆配置
+                  </button>
                 )}
                 {modShop && (
                   <button
@@ -1139,7 +1022,7 @@ export function App() {
             {[
               { id: 'lobby' as const, label: '大廳', icon: Home, badge: 0, enabled: true },
               { id: 'skills' as const, label: '技能', icon: Zap, badge: canAdvanceClass ? 1 : availableSkillPts, enabled: modSkills },
-              { id: 'equipment' as const, label: '裝備', icon: Shield, badge: 0, enabled: modAvatar },
+              { id: 'equipment' as const, label: '裝備', icon: Shield, badge: 0, enabled: modEquipment },
               { id: 'shop' as const, label: '商店', icon: ShoppingBag, badge: 0, enabled: modShop },
               { id: 'backpack' as const, label: '背包', icon: Backpack, badge: 0, enabled: modShop },
               { id: 'pets' as const, label: '寵物', icon: PawPrint, badge: 0, enabled: modPet },

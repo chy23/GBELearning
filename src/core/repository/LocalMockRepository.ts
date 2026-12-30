@@ -113,7 +113,7 @@ export class LocalMockRepository implements IRepository {
     return { ok: true };
   }
 
-  async fetchQuestions(subject: Subject): Promise<Question[]> {
+  async fetchQuestions(subject: Subject, _token?: string): Promise<Question[]> {
     return SAMPLE_QUESTIONS.filter((q) => q.subject === subject);
   }
 

@@ -39,6 +39,7 @@ const SHEET_DEFS = {
       '每日挑戰數 (daily_battle_json)',
       '樓層進度 (floors_json)',
       '職業 (hero_class)',
+      '技能與轉職 (skills_json)',
     ],
   },
   Q_MANDARIN: {
@@ -256,7 +257,7 @@ function handleGetAppSettings_(body) {
   const settings = {};
   for (let i = 1; i < rows.length; i++) {
     const k = String(rows[i][0] || '').trim();
-    if (k) settings[k] = String(rows[i][1] || '');
+    if (k && k.indexOf('_internal_') !== 0) settings[k] = String(rows[i][1] || '');
   }
   return { ok: true, settings: settings };
 }
@@ -267,7 +268,9 @@ function handleSaveAppSettings_(body) {
     return { ok: false, error: '僅限教師修改系統設定' };
   }
   const incoming = body.settings && typeof body.settings === 'object' ? body.settings : {};
-  const keys = Object.keys(incoming);
+  const keys = Object.keys(incoming).filter(function (k) {
+    return k && k.indexOf('_internal_') !== 0;
+  });
   if (keys.length === 0) return { ok: true };
 
   return withLock_(function () {
@@ -383,7 +386,31 @@ function handleSaveProgress_(body) {
     return { ok: false, error: '無權限修改他人進度' };
   }
   return withLock_(function () {
-    saveProgressRow_(SpreadsheetApp.getActiveSpreadsheet(), body.progress);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const existing = loadProgressRow_(ss, session.userId);
+    const incoming = body.progress;
+
+    // 伺服器端防竄改檢核：
+    // 1. 已正式轉職鎖定（classLocked === true）後，禁止再更改職業或解除鎖定
+    if (existing && existing.classLocked) {
+      incoming.classLocked = true;
+      incoming.heroClass = existing.heroClass;
+    }
+    // 2. 限制單次存檔異常數值暴增（防 DevTools 封包竄改）
+    const prevCoins = existing ? Number(existing.coins || 0) : 100;
+    const prevLevel = existing ? Number(existing.level || 1) : 1;
+    const nextCoins = Math.max(0, Number(incoming.coins || 0));
+    const nextLevel = Math.max(1, Math.min(99, Math.floor(Number(incoming.level || 1))));
+    if (nextCoins - prevCoins > 25000) {
+      return { ok: false, error: '偵測到異常金幣變動，已拒絕寫入' };
+    }
+    if (nextLevel - prevLevel > 10) {
+      return { ok: false, error: '偵測到異常等級變動，已拒絕寫入' };
+    }
+    incoming.coins = nextCoins;
+    incoming.level = nextLevel;
+
+    saveProgressRow_(ss, incoming);
     return { ok: true };
   });
 }
@@ -391,6 +418,10 @@ function handleSaveProgress_(body) {
 /* ==================== 題庫與作答紀錄 ==================== */
 
 function handleFetchQuestions_(body) {
+  const session = verifyToken_(body.token);
+  if (!session) {
+    return { ok: false, error: '請先登入後再讀取題庫' };
+  }
   const map = {
     mandarin: SHEET_DEFS.Q_MANDARIN,
     math: SHEET_DEFS.Q_MATH,
@@ -437,11 +468,11 @@ function handleAppendAnswerLogs_(body) {
     const sheet = getSheet_(ss, SHEET_DEFS.LOGS);
     const values = logs.map(function (l) {
       return [
-        String(l.logId || 'log-' + Date.now()),
+        sanitizeCell_(String(l.logId || 'log-' + Date.now())),
         session.userId,
-        String(l.subject || ''),
-        String(l.questionId || ''),
-        String(l.selectedAnswer || ''),
+        sanitizeCell_(String(l.subject || '')),
+        sanitizeCell_(String(l.questionId || '')),
+        sanitizeCell_(String(l.selectedAnswer || '')),
         Boolean(l.isCorrect),
         Number(l.timeSpentSec || 0),
         String(l.createdAt || new Date().toISOString()),
@@ -524,7 +555,16 @@ function handleBatchCreateStudents_(body) {
       }
 
       const userId = 'stu-' + Date.now() + '-' + createdCount;
-      usersSheet.appendRow([userId, 'student', username, hashPassword_(password), displayName, seatNo, now, '']);
+      usersSheet.appendRow([
+        userId,
+        'student',
+        sanitizeCell_(username),
+        hashPassword_(password),
+        sanitizeCell_(displayName),
+        sanitizeCell_(seatNo),
+        now,
+        '',
+      ]);
       saveProgressRow_(ss, createDefaultProgress_(userId));
       existingUsernames[username] = true;
       createdCount++;
@@ -599,20 +639,20 @@ function handleImportQuestions_(body) {
       if (mode === 'append' && existingIds[qid]) continue;
       const opts = Array.isArray(q.options) ? q.options : [];
       toWrite.push([
-        qid,
-        String(q.unit || '綜合單元'),
-        String(q.type || 'choice'),
-        String(q.stem || ''),
+        sanitizeCell_(qid),
+        sanitizeCell_(String(q.unit || '綜合單元')),
+        sanitizeCell_(String(q.type || 'choice')),
+        sanitizeCell_(String(q.stem || '')),
         q.zhuyinTokens ? JSON.stringify(q.zhuyinTokens) : '',
-        String(q.imageUrl || ''),
-        String(opts[0] || ''),
-        String(opts[1] || ''),
-        String(opts[2] || ''),
-        String(opts[3] || ''),
-        String(q.answer || ''),
-        String(q.explanation || ''),
+        sanitizeCell_(String(q.imageUrl || '')),
+        sanitizeCell_(String(opts[0] || '')),
+        sanitizeCell_(String(opts[1] || '')),
+        sanitizeCell_(String(opts[2] || '')),
+        sanitizeCell_(String(opts[3] || '')),
+        sanitizeCell_(String(q.answer || '')),
+        sanitizeCell_(String(q.explanation || '')),
         Number(q.difficulty || 1),
-        Array.isArray(q.acceptedAnswers) ? q.acceptedAnswers.join('|') : '',
+        sanitizeCell_(Array.isArray(q.acceptedAnswers) ? q.acceptedAnswers.join('|') : ''),
       ]);
       existingIds[qid] = true;
     }
@@ -678,6 +718,9 @@ function loadProgressRow_(ss, userId) {
         dailyBattleCounts: safeParseJson_(r[14], fallback.dailyBattleCounts),
         floors: safeParseJson_(r[15], fallback.floors),
         heroClass: String(r[16] || fallback.heroClass),
+        classLocked: Boolean(safeParseJson_(r[17], {}).classLocked),
+        skillLevels: safeParseJson_(r[17], {}).skillLevels || {},
+        spentSkillPoints: Number(safeParseJson_(r[17], {}).spentSkillPoints || 0),
       };
     }
   }
@@ -687,6 +730,11 @@ function loadProgressRow_(ss, userId) {
 function saveProgressRow_(ss, progress) {
   const sheet = getSheet_(ss, SHEET_DEFS.PROGRESS);
   const rows = sheet.getDataRange().getValues();
+  const skillsPayload = {
+    classLocked: Boolean(progress.classLocked),
+    skillLevels: progress.skillLevels || {},
+    spentSkillPoints: Number(progress.spentSkillPoints || 0),
+  };
   const rowData = [
     progress.userId,
     progress.schemaVersion || CONFIG.SAVE_SCHEMA_VERSION,
@@ -705,6 +753,7 @@ function saveProgressRow_(ss, progress) {
     JSON.stringify(progress.dailyBattleCounts || {}),
     JSON.stringify(progress.floors || { mandarin: 1, math: 1, social: 1, demon: 1 }),
     String(progress.heroClass || 'swordsman'),
+    JSON.stringify(skillsPayload),
   ];
 
   for (let i = 1; i < rows.length; i++) {
@@ -771,9 +820,66 @@ function hashPassword_(plain) {
   }).join('');
 }
 
+/** 防止 Google 試算表公式注入（=、+、-、@ 開頭加上單引號跳脫） */
+function sanitizeCell_(value) {
+  const str = String(value == null ? '' : value);
+  if (!str) return '';
+  if (/^[=+\-@\t\r]/.test(str)) {
+    return "'" + str;
+  }
+  return str;
+}
+
+/** 取得每個試算表獨一無二的隨機 Token 簽章密鑰（自動生成並永久保存，絕不外洩於公開倉庫） */
+function getTokenSecret_() {
+  try {
+    if (typeof PropertiesService !== 'undefined' && PropertiesService) {
+      const props = PropertiesService.getScriptProperties();
+      let sec = props.getProperty('GBE_TOKEN_SECRET');
+      if (!sec) {
+        sec = Utilities.getUuid() + '-' + Utilities.getUuid();
+        props.setProperty('GBE_TOKEN_SECRET', sec);
+      }
+      return sec;
+    }
+  } catch (e) {
+    // fallback to hidden AppConfig row
+  }
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = getSheet_(ss, SHEET_DEFS.APP_CONFIG);
+  const rows = sheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0] || '').trim() === '_internal_token_secret' && rows[i][1]) {
+      return String(rows[i][1]).trim();
+    }
+  }
+  const generated = Utilities.getUuid() + '-' + Utilities.getUuid();
+  sheet.appendRow(['_internal_token_secret', generated, new Date().toISOString()]);
+  return generated;
+}
+
+function signTokenPayload_(payload) {
+  const secret = getTokenSecret_();
+  const bytes = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    secret + ':' + payload,
+    Utilities.Charset.UTF_8,
+  );
+  return bytes
+    .map(function (b) {
+      const v = (b < 0 ? b + 256 : b).toString(16);
+      return v.length === 1 ? '0' + v : v;
+    })
+    .join('')
+    .slice(0, 24);
+}
+
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 小時有效
+
 function makeSessionToken_(userId, role) {
-  const payload = userId + '|' + role;
-  const sig = hashPassword_(payload).slice(0, 16);
+  const exp = Date.now() + SESSION_TTL_MS;
+  const payload = userId + '|' + role + '|' + exp;
+  const sig = signTokenPayload_(payload);
   return Utilities.base64EncodeWebSafe(payload + '|' + sig);
 }
 
@@ -782,9 +888,12 @@ function verifyToken_(token) {
   try {
     const decoded = Utilities.newBlob(Utilities.base64DecodeWebSafe(String(token))).getDataAsString();
     const parts = decoded.split('|');
-    if (parts.length !== 3) return null;
-    const expectedSig = hashPassword_(parts[0] + '|' + parts[1]).slice(0, 16);
-    if (parts[2] !== expectedSig) return null;
+    if (parts.length !== 4) return null;
+    const exp = Number(parts[2]);
+    if (!exp || Date.now() > exp) return null;
+    const payload = parts[0] + '|' + parts[1] + '|' + parts[2];
+    const expectedSig = signTokenPayload_(payload);
+    if (parts[3] !== expectedSig) return null;
     return { userId: parts[0], role: parts[1] };
   } catch (e) {
     return null;

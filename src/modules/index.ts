@@ -3,12 +3,14 @@ export type ModuleId =
   | 'question-bank'
   | 'battle'
   | 'avatar'
+  | 'equipment'
   | 'skills'
   | 'pet'
   | 'mount'
   | 'island'
   | 'economy-shop'
   | 'learning-analytics'
+  | 'session-safety'
   | 'teacher-admin'
   | 'sound-vfx';
 
@@ -22,15 +24,17 @@ export interface ModuleDescriptor {
 
 export const MODULE_REGISTRY: ModuleDescriptor[] = [
   { id: 'auth-account', name: '帳號與雲端同步', phase: 0, description: '學生帳密登入、自動載入與儲存至 Google 試算表' },
-  { id: 'question-bank', name: '三大領域題庫', phase: 1, description: '國語、數學、社會抽題引擎、直式注音與錯題本' },
+  { id: 'question-bank', name: '錯題本與弱點解析', phase: 1, description: '學生錯題本介面、詳解複習與錯題特訓入口（關閉不影響戰鬥抽題）' },
   { id: 'battle', name: '回合制答題戰鬥', phase: 1, description: 'Phaser 3 戰鬥演出、答題攻擊、技能與獎勵結算' },
-  { id: 'avatar', name: '主角捏臉與裝扮', phase: 1, description: 'SVG 紙娃娃捏臉、服裝配色設計、裝備與飾品' },
+  { id: 'avatar', name: '主角捏臉造型室', phase: 1, description: '256+ 連續色盤捏臉、精繪立繪即時染色與魔法光環' },
+  { id: 'equipment', name: '裝備配置與職業換裝', phase: 1, description: '穿戴武器、防具、衣服與飾品，含行走／跑步／360° 旋轉／出招展示台' },
   { id: 'skills', name: '技能與職業轉職', phase: 1, description: '新手回血／攻擊技、Lv.10 正式轉職鎖定、五階職業技能樹與技能點升級（預留 3～5 人組隊定位）' },
   { id: 'pet', name: '寵物養成與換裝', phase: 1, description: '寵物領養、餵食升級、寵物專屬服裝配件與助戰屬性加成' },
   { id: 'mount', name: '坐騎收集系統', phase: 1, description: '坐騎解鎖、召喚騎乘展示與戰力／掉寶幸運加成' },
-  { id: 'economy-shop', name: '商店與背包', phase: 1, description: '金幣與三領域徽章交易、道具與裝扮管理' },
-  { id: 'island', name: '個人小島家園', phase: 1, description: '8×5 互動網格家園編輯器，購買並自由擺放家具提升舒適度與幸運' },
+  { id: 'economy-shop', name: '商店與背包', phase: 1, description: '金幣與三領域徽章交易、批量買賣與跨職業裝備管理' },
+  { id: 'island', name: '個人小島家園', phase: 1, description: '無縫實景 2.5D 家園、四時段光影微粒與點擊建築互動' },
   { id: 'learning-analytics', name: '學習歷程與每日巡邏', phase: 1, description: '三科熟練度星等、守護者每日巡邏任務領獎與圖鑑收集度' },
+  { id: 'session-safety', name: '護眼休息與待機保護', phase: 1, description: '15 分鐘待機自動登出、30 分鐘護眼提醒與 60 分鐘強制休息 10 分鐘倒數' },
   { id: 'teacher-admin', name: '老師管理後台', phase: 1, description: '全班 25 人進度總覽、高頻錯題統計與題庫管理', teacherOnly: true },
   { id: 'sound-vfx', name: '音效與打擊手感', phase: 1, description: '答對特效與音效控制（支援教室一鍵靜音）' },
 ];
@@ -47,12 +51,14 @@ export const DEFAULT_MODULE_TOGGLES: ModuleToggleMap = {
   'question-bank': true,
   battle: true,
   avatar: true,
+  equipment: true,
   skills: true,
   pet: true,
   mount: true,
   island: true,
   'economy-shop': true,
   'learning-analytics': true,
+  'session-safety': true,
   'teacher-admin': true,
   'sound-vfx': true,
 };

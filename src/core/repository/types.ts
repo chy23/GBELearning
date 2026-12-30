@@ -74,7 +74,7 @@ export interface IRepository {
   register(payload: RegisterPayload): Promise<AuthResult>;
   loadProgress(userId: string, token: string): Promise<PlayerProgress>;
   saveProgress(progress: PlayerProgress, token: string): Promise<{ ok: boolean; error?: string }>;
-  fetchQuestions(subject: Subject): Promise<Question[]>;
+  fetchQuestions(subject: Subject, token?: string): Promise<Question[]>;
   appendAnswerLogs(logs: AnswerLog[], token: string): Promise<{ ok: boolean }>;
   fetchClassSummary(token: string): Promise<ClassSummaryRow[]>;
   fetchStudentSnapshot(targetUserId: string, token: string): Promise<StudentSnapshotResult>;

@@ -92,6 +92,31 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.19.0',
+    date: '2026-12-30',
+    headline: '全面資安加固（獨立密鑰＋12小時憑證＋題庫鑑權＋防竄改＋公式跳脫）、補齊技能雲端欄位與獨立模組開關修補',
+    items: [
+      {
+        category: '修正',
+        title: 'GAS 雲端全面資安強化：每份試算表獨立隨機密鑰、12 小時憑證效期、題庫強制登入鑑權與公式注入防護',
+        details:
+          '升級 gas/core.js 與 gas/Code.gs：改由 PropertiesService（或隱藏設定列）自動生成各試算表獨一無二簽章密鑰；Session Token 加入 12 小時效期；fetchQuestions 強制驗證登入 Token；saveProgress 加入轉職鎖定保護與異常金幣／等級變動防呆；寫入儲存格加入 sanitizeCell_ 公式注入跳脫；並補上第 18 欄「技能與轉職 (skills_json)」確保跨裝置存檔不遺失。',
+      },
+      {
+        category: '優化',
+        title: '教師端名單草稿改存 sessionStorage 並於登出自動清空，通知單加上個人登入碼保密警語',
+        details:
+          '避免公用電腦殘留學生明文密碼草稿，改用分頁關閉即清除的 sessionStorage 並自動清除舊版 localStorage 草稿；個人小通知單加上妥善保管警語。',
+      },
+      {
+        category: '優化',
+        title: '全面修補跨模組關閉相容性，並新增「裝備配置」與「護眼待機保護」獨立開關',
+        details:
+          '抽出獨立元件 SessionSafetyGuard，於教師後台新增「裝備配置與職業換裝 (equipment)」與「護眼休息與待機保護 (session-safety)」獨立開關；關閉技能／商店／戰鬥／寵物／坐騎時同步隱藏跨頁殘留按鈕與戰鬥／小島夥伴顯示。',
+      },
+    ],
+  },
+  {
     version: 'v1.18.2',
     date: '2026-12-30',
     headline: '背包賣出史詩級以上裝備新增二次防呆提醒（提示未來組隊可交換）',

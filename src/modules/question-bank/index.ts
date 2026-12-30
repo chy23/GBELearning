@@ -11,6 +11,6 @@ export { WrongBookView } from './ui/WrongBookView';
  * 100% 讀取使用者（教師）Google 試算表中的雲端題庫；
  * 公開網站專案中不內建任何題庫資料。
  */
-export async function loadSubjectQuestions(subject: Subject): Promise<Question[]> {
-  return repository.fetchQuestions(subject);
+export async function loadSubjectQuestions(subject: Subject, token?: string): Promise<Question[]> {
+  return repository.fetchQuestions(subject, token);
 }

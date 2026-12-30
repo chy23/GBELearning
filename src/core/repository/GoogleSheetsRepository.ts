@@ -115,8 +115,11 @@ export class GoogleSheetsRepository implements IRepository {
     }
   }
 
-  async fetchQuestions(subject: Subject): Promise<Question[]> {
-    const res = await this.post<{ ok: boolean; questions?: Question[] }>('fetchQuestions', { subject });
+  async fetchQuestions(subject: Subject, token?: string): Promise<Question[]> {
+    const res = await this.post<{ ok: boolean; questions?: Question[] }>('fetchQuestions', {
+      subject,
+      token: token ?? '',
+    });
     return res.questions ?? [];
   }
 

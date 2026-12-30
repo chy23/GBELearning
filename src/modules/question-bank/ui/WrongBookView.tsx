@@ -7,27 +7,35 @@ import { BookMarked, Swords, CheckCircle2, ArrowLeft, AlertCircle } from 'lucide
 
 interface WrongBookViewProps {
   wrongBook: Record<string, WrongBookEntry>;
+  token?: string;
+  battleEnabled?: boolean;
   onStartReviewBattle: (subject: Subject) => void;
   onBack: () => void;
 }
 
-export function WrongBookView({ wrongBook, onStartReviewBattle, onBack }: WrongBookViewProps) {
+export function WrongBookView({
+  wrongBook,
+  token,
+  battleEnabled = true,
+  onStartReviewBattle,
+  onBack,
+}: WrongBookViewProps) {
   const [filter, setFilter] = useState<'all' | Subject>('all');
   const [cloudQuestions, setCloudQuestions] = useState<Question[]>([]);
 
   useEffect(() => {
     let active = true;
     void Promise.all([
-      repository.fetchQuestions('mandarin'),
-      repository.fetchQuestions('math'),
-      repository.fetchQuestions('social'),
+      repository.fetchQuestions('mandarin', token),
+      repository.fetchQuestions('math', token),
+      repository.fetchQuestions('social', token),
     ]).then(([m, ma, s]) => {
       if (active) setCloudQuestions([...m, ...ma, ...s]);
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [token]);
 
   const questionMap = new Map<string, Question>(cloudQuestions.map((q) => [q.id, q]));
   const entries = Object.values(wrongBook)
@@ -62,18 +70,24 @@ export function WrongBookView({ wrongBook, onStartReviewBattle, onBack }: WrongB
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {(['mandarin', 'math', 'social'] as const).map((subj) => (
-            <button
-              key={subj}
-              type="button"
-              disabled={countBySubject[subj] === 0}
-              onClick={() => onStartReviewBattle(subj)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold shadow-xs transition"
-            >
-              <Swords className="w-3.5 h-3.5" />
-              {getSubjectLabel(subj)}錯題複習戰 ({countBySubject[subj]})
-            </button>
-          ))}
+          {battleEnabled ? (
+            (['mandarin', 'math', 'social'] as const).map((subj) => (
+              <button
+                key={subj}
+                type="button"
+                disabled={countBySubject[subj] === 0}
+                onClick={() => onStartReviewBattle(subj)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold shadow-xs transition"
+              >
+                <Swords className="w-3.5 h-3.5" />
+                {getSubjectLabel(subj)}錯題複習戰 ({countBySubject[subj]})
+              </button>
+            ))
+          ) : (
+            <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">
+              目前為純錯題閱讀模式（戰鬥模組已由教師暫停）
+            </span>
+          )}
         </div>
       </div>
 

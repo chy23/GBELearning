@@ -96,6 +96,11 @@ class AppStore {
   }
 
   logout(): void {
+    try {
+      sessionStorage.removeItem('gbe_teacher_slip_draft_v1');
+    } catch {
+      // ignore storage errors
+    }
     this.patch({
       user: null,
       token: null,

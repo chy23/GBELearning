@@ -23,6 +23,7 @@ import { ArrowLeft, Check, Dices, Palette, RotateCcw, Save, Shield } from 'lucid
 
 interface AvatarStudioProps {
   progress: PlayerProgress;
+  equipmentEnabled?: boolean;
   onBack: () => void;
   onOpenEquipment: () => void;
 }
@@ -36,7 +37,7 @@ function pickRandom<T>(arr: T[]): T {
  * 專注於膚色、髮型、髮色、五官與服裝配色／花紋（支援 256+ 連續色盤）；
  * 穿戴武器／防具／衣服款式／飾品與切換職業已獨立至「裝備背包」。
  */
-export function AvatarStudio({ progress, onBack, onOpenEquipment }: AvatarStudioProps) {
+export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpenEquipment }: AvatarStudioProps) {
   const [avatar, setAvatar] = useState<AvatarConfig>(progress.avatar);
   const [tab, setTab] = useState<'face' | 'style'>('face');
   const [saving, setSaving] = useState(false);
@@ -102,16 +103,18 @@ export function AvatarStudio({ progress, onBack, onOpenEquipment }: AvatarStudio
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <button
-            type="button"
-            onClick={() => {
-              soundVfx.playClick();
-              onOpenEquipment();
-            }}
-            className="clay-btn min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 border-blue-800 text-white text-xs font-extrabold"
-          >
-            <Shield className="w-4 h-4" /> 前往裝備背包
-          </button>
+          {equipmentEnabled && (
+            <button
+              type="button"
+              onClick={() => {
+                soundVfx.playClick();
+                onOpenEquipment();
+              }}
+              className="clay-btn min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 border-blue-800 text-white text-xs font-extrabold"
+            >
+              <Shield className="w-4 h-4" /> 前往裝備背包
+            </button>
+          )}
           <button
             type="button"
             onClick={handleRandomizeFace}

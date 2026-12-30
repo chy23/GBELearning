@@ -37,6 +37,8 @@ import {
 
 interface EquipmentViewProps {
   progress: PlayerProgress;
+  avatarEnabled?: boolean;
+  shopEnabled?: boolean;
   onBack: () => void;
   onOpenShop: () => void;
   onOpenAvatar: () => void;
@@ -46,6 +48,8 @@ const SLOTS: GearSlot[] = ['weapon', 'armor', 'outfit', 'accessory'];
 
 export function EquipmentView({
   progress,
+  avatarEnabled = true,
+  shopEnabled = true,
   onBack,
   onOpenShop,
   onOpenAvatar,
@@ -155,26 +159,30 @@ export function EquipmentView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              soundVfx.playClick();
-              onOpenAvatar();
-            }}
-            className="clay-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs font-extrabold"
-          >
-            <Palette className="w-4 h-4" /> 前往捏臉造型
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              soundVfx.playClick();
-              onOpenShop();
-            }}
-            className="clay-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 border-blue-800 text-white text-xs font-extrabold"
-          >
-            <ShoppingBag className="w-4 h-4" /> 前往裝備商店
-          </button>
+          {avatarEnabled && (
+            <button
+              type="button"
+              onClick={() => {
+                soundVfx.playClick();
+                onOpenAvatar();
+              }}
+              className="clay-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs font-extrabold"
+            >
+              <Palette className="w-4 h-4" /> 前往捏臉造型
+            </button>
+          )}
+          {shopEnabled && (
+            <button
+              type="button"
+              onClick={() => {
+                soundVfx.playClick();
+                onOpenShop();
+              }}
+              className="clay-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 border-blue-800 text-white text-xs font-extrabold"
+            >
+              <ShoppingBag className="w-4 h-4" /> 前往裝備商店
+            </button>
+          )}
         </div>
       </div>
 

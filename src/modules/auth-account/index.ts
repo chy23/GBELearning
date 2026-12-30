@@ -1,5 +1,6 @@
 export { AuthGate } from './ui/AuthGate';
 export { IdentityConfirmModal } from './ui/IdentityConfirmModal';
+export { SessionSafetyGuard } from './ui/SessionSafetyGuard';
 export { buildQuickLoginUrl, parseQuickLoginFromSearch } from './logic/quickLoginLink';
 export {
   EYE_CARE_LIMIT_MS,

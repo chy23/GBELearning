@@ -49,6 +49,9 @@ interface BattleViewProps {
   user: UserProfile;
   token: string;
   progress: PlayerProgress;
+  skillsEnabled?: boolean;
+  petEnabled?: boolean;
+  mountEnabled?: boolean;
   onExit: () => void;
 }
 
@@ -59,7 +62,17 @@ function getModeLabel(mode: BattleMode): string {
   return '時空群島・社會';
 }
 
-export function BattleView({ subject, isReviewMode, user, token, progress, onExit }: BattleViewProps) {
+export function BattleView({
+  subject,
+  isReviewMode,
+  user,
+  token,
+  progress,
+  skillsEnabled = true,
+  petEnabled = true,
+  mountEnabled = true,
+  onExit,
+}: BattleViewProps) {
   const [battle, setBattle] = useState<BattleState | null>(null);
   const [loading, setLoading] = useState(true);
   const [shortInput, setShortInput] = useState('');
@@ -89,13 +102,13 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
       let allQuestions: Question[];
       if (subject === 'demon') {
         const [m, ma, s] = await Promise.all([
-          loadSubjectQuestions('mandarin'),
-          loadSubjectQuestions('math'),
-          loadSubjectQuestions('social'),
+          loadSubjectQuestions('mandarin', token),
+          loadSubjectQuestions('math', token),
+          loadSubjectQuestions('social', token),
         ]);
         allQuestions = [...m, ...ma, ...s];
       } else {
-        allQuestions = await loadSubjectQuestions(subject);
+        allQuestions = await loadSubjectQuestions(subject, token);
       }
       const deck = buildBattleDeck(allQuestions, {
         count: 24,
@@ -428,8 +441,8 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
         avatar={progress.avatar}
         equipment={progress.equipment}
         monster={battle.monster}
-        activePet={getActivePet(progress)}
-        equippedMountId={getEquippedMount(progress)?.mountId ?? null}
+        activePet={petEnabled ? getActivePet(progress) : null}
+        equippedMountId={mountEnabled ? (getEquippedMount(progress)?.mountId ?? null) : null}
         cue={cue}
       />
 
@@ -440,7 +453,7 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
       {battle.status === 'answering' && currentQuestion && (
         <div className="clay-card p-6 space-y-5">
           {/* 戰鬥技能快捷列 */}
-          {battleSkills.length > 0 && (
+          {skillsEnabled && battleSkills.length > 0 && (
             <div className="space-y-2 pb-3 border-b border-slate-100">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-extrabold text-slate-600">

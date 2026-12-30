@@ -104,6 +104,9 @@ export function StudentSlipsModal({ students, siteUrl, onClose }: StudentSlipsMo
                 <p className="text-[11px] text-slate-500 leading-snug pt-1">
                   掃描右側 QR Code 可直接登入！也可至網站輸入上方帳密登入。
                 </p>
+                <p className="text-[10px] font-bold text-amber-700 leading-snug">
+                  ⚠️ 本通知單含個人專屬登入碼，請妥善保管、切勿借他人拍照或轉傳。
+                </p>
                 <a
                   href={slip.loginUrl}
                   target="_blank"

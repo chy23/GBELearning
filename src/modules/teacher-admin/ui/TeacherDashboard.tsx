@@ -80,10 +80,11 @@ const SLIP_DRAFT_KEY = 'gbe_teacher_slip_draft_v1';
 
 function createInitialDraft(): StudentCreateInput[] {
   try {
-    const raw = localStorage.getItem(SLIP_DRAFT_KEY);
+    // 清除舊版寫入 localStorage 的明文密碼草稿，改用分頁關閉即自動清除的 sessionStorage
+    localStorage.removeItem(SLIP_DRAFT_KEY);
+    const raw = sessionStorage.getItem(SLIP_DRAFT_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as StudentCreateInput[];
-      // 過濾掉舊版預設範例名單（王小明／陳小美），改由雲端試算表自動同步真實名單
       const isLegacySample =
         parsed.length === 2 &&
         parsed[0]?.displayName === '王小明' &&
@@ -151,9 +152,9 @@ export function TeacherDashboard({
   async function refreshCloudQuestionCounts() {
     try {
       const [m, ma, s] = await Promise.all([
-        repository.fetchQuestions('mandarin'),
-        repository.fetchQuestions('math'),
-        repository.fetchQuestions('social'),
+        repository.fetchQuestions('mandarin', token),
+        repository.fetchQuestions('math', token),
+        repository.fetchQuestions('social', token),
       ]);
       setCloudQuestions({ mandarin: m, math: ma, social: s });
       setCloudCounts({ mandarin: m.length, math: ma.length, social: s.length });
@@ -239,7 +240,11 @@ export function TeacherDashboard({
   }
 
   useEffect(() => {
-    localStorage.setItem(SLIP_DRAFT_KEY, JSON.stringify(draftStudents));
+    try {
+      sessionStorage.setItem(SLIP_DRAFT_KEY, JSON.stringify(draftStudents));
+    } catch {
+      // ignore storage errors
+    }
   }, [draftStudents]);
 
   // 啟動時從雲端試算表讀取「遊戲網站公開網址」並自動同步試算表中的既有學生名單
@@ -353,6 +358,8 @@ export function TeacherDashboard({
         : {
             ...DEFAULT_MODULE_TOGGLES,
             avatar: false,
+            equipment: false,
+            skills: false,
             pet: false,
             mount: false,
             'economy-shop': false,

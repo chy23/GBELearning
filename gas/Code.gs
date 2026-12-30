@@ -45,9 +45,18 @@ function loadRemoteCore_(forceRefresh) {
     'Utilities',
     'ContentService',
     'Logger',
+    'PropertiesService',
     code + '\nreturn { setupSheets: setupSheets, handlePost: handlePost, handleGet: handleGet };',
   );
-  return factory(CONFIG, SpreadsheetApp, LockService, Utilities, ContentService, Logger);
+  return factory(
+    CONFIG,
+    SpreadsheetApp,
+    LockService,
+    Utilities,
+    ContentService,
+    Logger,
+    PropertiesService,
+  );
 }
 
 /** 首次授權與初始化 6 個試算表分頁 */

@@ -44,6 +44,8 @@ import {
 
 interface IslandHomeViewProps {
   progress: PlayerProgress;
+  petEnabled?: boolean;
+  mountEnabled?: boolean;
   onBack: () => void;
 }
 
@@ -146,7 +148,12 @@ interface FloatingFeedback {
   text: string;
 }
 
-export function IslandHomeView({ progress, onBack }: IslandHomeViewProps) {
+export function IslandHomeView({
+  progress,
+  petEnabled = true,
+  mountEnabled = true,
+  onBack,
+}: IslandHomeViewProps) {
   const [editMode, setEditMode] = useState(false);
   const [dayPhase, setDayPhase] = useState<DayPhase>(() => detectInitialDayPhase());
   const [selectedFurnitureId, setSelectedFurnitureId] = useState<string | null>(null);
@@ -164,8 +171,8 @@ export function IslandHomeView({ progress, onBack }: IslandHomeViewProps) {
   const activeTheme = ISLAND_THEME_BY_ID[progress.island?.themeId ?? 'sunny_meadow'] ?? ISLAND_THEMES[0];
   const themeBgUrl = getAssetUrl('island', activeTheme.assetId);
   const islandBonus = getIslandBonus(progress);
-  const activePet = getActivePet(progress);
-  const equippedMount = getEquippedMount(progress);
+  const activePet = petEnabled ? getActivePet(progress) : null;
+  const equippedMount = mountEnabled ? getEquippedMount(progress) : null;
   const mountFlies = isFlyingMount(equippedMount?.mountId);
   const petFlies = isFlyingPet(activePet?.speciesId);
 
