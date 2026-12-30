@@ -126,10 +126,28 @@ class SoundManager {
   private bgmTrack: BgmTrack | null = null;
   private bgmStep = 0;
   private activeAudioEl: HTMLAudioElement | null = null;
+  private unlockBound = false;
 
   constructor() {
     this.muted = typeof window !== 'undefined' && localStorage.getItem(MUTE_KEY) === '1';
-    this.bgmEnabled = typeof window !== 'undefined' && localStorage.getItem(BGM_KEY) === '1';
+    // 預設開啟背景音樂（僅當使用者手動關閉時才記為 '0'）
+    this.bgmEnabled = typeof window !== 'undefined' ? localStorage.getItem(BGM_KEY) !== '0' : true;
+    this.bindAutoplayUnlock();
+  }
+
+  private bindAutoplayUnlock(): void {
+    if (typeof window === 'undefined' || this.unlockBound) return;
+    this.unlockBound = true;
+    const unlock = () => {
+      if (this.muted || !this.bgmEnabled || !this.bgmTrack) return;
+      if (this.activeAudioEl && this.activeAudioEl.paused) {
+        void this.activeAudioEl.play().catch(() => {});
+      } else if (!this.activeAudioEl && this.bgmTimer === null) {
+        this.startBgm(this.bgmTrack);
+      }
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
   }
 
   isMuted(): boolean {
@@ -172,7 +190,10 @@ class SoundManager {
    * 2. 若尚未生成 MP3，自動無縫使用多軌和聲奇幻 RPG 合成器演奏。
    */
   startBgm(track: BgmTrack): void {
-    if (this.bgmTrack === track && (this.bgmTimer !== null || this.activeAudioEl !== null)) {
+    const isAlreadyPlayingSame =
+      this.bgmTrack === track &&
+      ((this.activeAudioEl !== null && !this.activeAudioEl.paused) || this.bgmTimer !== null);
+    if (isAlreadyPlayingSame) {
       return;
     }
     this.bgmTrack = track;
@@ -199,8 +220,8 @@ class SoundManager {
           }, 80);
         })
         .catch(() => {
-          this.activeAudioEl = null;
-          this.startPolyphonicSynth(track);
+          // 若因瀏覽器尚未收到使用者互動而被攔截，保留 activeAudioEl 等待首次點擊自動解鎖播放
+          audio.volume = 0.32;
         });
       return;
     }

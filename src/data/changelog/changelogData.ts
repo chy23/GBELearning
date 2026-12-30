@@ -92,6 +92,25 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.14.1',
+    date: '2026-12-30',
+    headline: '修正戰鬥背景音樂預設自動播放與主角精準坐進坐騎背鞍',
+    items: [
+      {
+        category: '修正',
+        title: '背景音樂改為預設開啟並支援首次點擊自動解鎖，進戰鬥立即響起 Lyria 3.5 配樂',
+        details:
+          '修正先前 SoundManager 預設 bgmEnabled 為關閉導致進入戰鬥無配樂的問題，改為預設開啟並加入瀏覽器自動播放防呆解鎖機制（點擊畫面任一處即自動淡入播放 Google Lyria 3.5 場景配樂）。',
+      },
+      {
+        category: '修正',
+        title: '校準全 12 款坐騎的背鞍騎乘座標，讓主角穩穩坐進鞍座不再懸空',
+        details:
+          '於 BattleScene 建立 12 款坐騎專屬背鞍座標（MOUNT_SADDLE_OFFSETS）並同步微調 2.5D 小島騎乘高度，消除主角腳底懸空感；另於魔物血量歸零但未滿 8 題時在血條右側清楚標示「已擊倒・封印中（還差 X 題）」。',
+      },
+    ],
+  },
+  {
     version: 'v1.14.0',
     date: '2026-12-30',
     headline: '實裝「真騎乘系統」、空中／陸地夥伴分層翱翔與電影級多段出招動畫',

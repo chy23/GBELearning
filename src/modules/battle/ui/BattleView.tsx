@@ -292,7 +292,9 @@ export function BattleView({ subject, isReviewMode, user, token, progress, onExi
           <div className="flex items-center justify-between text-xs font-extrabold mb-1.5">
             <span className="text-slate-800">{battle.monster.name}</span>
             <span className="font-display text-rose-600">
-              {battle.monsterHp} / {battle.monster.maxHp}
+              {battle.monsterHp <= 0 && battle.answeredCount < battle.minQuestionsRequired
+                ? `已擊倒・封印中（還差 ${battle.minQuestionsRequired - battle.answeredCount} 題）`
+                : `${battle.monsterHp} / ${battle.monster.maxHp}`}
             </span>
           </div>
           <div className="h-4 rounded-full bg-slate-200/80 p-0.5 overflow-hidden shadow-inner">

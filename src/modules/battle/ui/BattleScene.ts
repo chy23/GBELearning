@@ -9,6 +9,24 @@ import { getMountBattleTextureUrl } from '@modules/mount';
 import type { BattleVisualCue, MonsterProfile } from '../types';
 import { buildMonsterDataUrl } from './MonsterSvg';
 
+/**
+ * 各坐騎背鞍精準騎乘座標微調（讓主角腳部與臀部穩穩「坐進」背鞍位置，不懸空）
+ */
+const MOUNT_SADDLE_OFFSETS: Record<string, { x: number; y: number; heroW: number; heroH: number }> = {
+  mnt_deer: { x: -12, y: -12, heroW: 96, heroH: 106 },
+  mnt_wolf: { x: -10, y: -10, heroW: 96, heroH: 106 },
+  mnt_pegasus: { x: -8, y: -12, heroW: 94, heroH: 104 },
+  mnt_griffin: { x: -10, y: -10, heroW: 94, heroH: 104 },
+  mnt_mechadragon: { x: -8, y: -12, heroW: 92, heroH: 102 },
+  mnt_corgi: { x: -8, y: -10, heroW: 94, heroH: 104 },
+  mnt_turtle: { x: -4, y: -14, heroW: 94, heroH: 104 },
+  mnt_duck: { x: -6, y: -10, heroW: 92, heroH: 102 },
+  mnt_cloud: { x: -2, y: -18, heroW: 98, heroH: 108 },
+  mnt_broom: { x: -4, y: -14, heroW: 96, heroH: 106 },
+  mnt_scooter: { x: -2, y: -20, heroW: 96, heroH: 106 },
+  mnt_whale: { x: -4, y: -16, heroW: 94, heroH: 104 },
+};
+
 export interface BattleSceneInitData {
   subject: BattleMode;
   avatar: AvatarConfig;
@@ -223,8 +241,17 @@ export class BattleScene extends Phaser.Scene {
       this.heroTexKey = key;
       if (!this.riderContainer) return;
       if (hasMount) {
-        // 真正騎在坐騎背鞍上方（略偏上且比例協調）
-        this.heroSprite = this.add.image(-4, -30, key).setDisplaySize(104, 114);
+        const saddle = MOUNT_SADDLE_OFFSETS[this.initData.equippedMountId ?? ''] ?? {
+          x: -10,
+          y: -12,
+          heroW: 96,
+          heroH: 106,
+        };
+        // 主角重心穩坐於背鞍中央，微前傾 4 度呈現自然騎乘姿態
+        this.heroSprite = this.add
+          .image(saddle.x, saddle.y, key)
+          .setDisplaySize(saddle.heroW, saddle.heroH)
+          .setAngle(4);
       } else {
         this.heroSprite = this.add.image(0, 0, key).setDisplaySize(144, 158);
       }
@@ -237,8 +264,8 @@ export class BattleScene extends Phaser.Scene {
       this.loadImageTexture(mountUrl, `mount-${this.initData.equippedMountId}-${Date.now()}`, (key) => {
         this.mountTexKey = key;
         if (!this.riderContainer) return;
-        this.mountSprite = this.add.image(4, 18, key).setDisplaySize(134, 134);
-        this.riderContainer.addAt(this.mountSprite, 0); // 坐騎在下層，主角穩坐背上
+        this.mountSprite = this.add.image(4, 20, key).setDisplaySize(142, 142);
+        this.riderContainer.addAt(this.mountSprite, 0); // 坐騎在下層，主角穩坐背鞍上
       });
     }
 

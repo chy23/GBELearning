@@ -321,12 +321,12 @@ export function IslandHomeView({ progress, onBack }: IslandHomeViewProps) {
                     {equippedMount ? (
                       <div className="relative flex items-center justify-center">
                         <MountPreview mountId={equippedMount.mountId} className="w-16 h-14 sm:w-18 sm:h-16" />
-                        <div className="absolute -top-6 sm:-top-7 left-1/2 -translate-x-1/2">
+                        <div className="absolute -top-2.5 sm:-top-3 left-[44%] -translate-x-1/2 rotate-3">
                           <AvatarPreview
                             avatar={progress.avatar}
                             equipment={progress.equipment}
                             heroClass={progress.heroClass}
-                            className="w-11 h-12 sm:w-12 sm:h-14"
+                            className="w-10 h-11 sm:w-11 sm:h-12"
                           />
                         </div>
                       </div>
