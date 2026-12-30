@@ -92,6 +92,19 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.22.3',
+    date: '2026-12-30',
+    headline: '即時修復數學／社會看圖題 SVG 配圖破圖問題，免重傳試算表全部清晰顯示！',
+    items: [
+      {
+        category: '修正',
+        title: '修復看圖題 SVG 配圖（如比例尺地圖、幾何圖形）顯示破圖的問題',
+        details:
+          '新增 imageSanitizer 自動修復器，針對已匯入 Google 試算表的 Base64 SVG 看圖題中未加外層引號的 font-family 屬性即時轉為合規 XML Data URI，涵蓋戰鬥畫面、錯題本與教師後台預覽，老師無需重新匯入 CSV 即可立即顯示所有配圖。',
+      },
+    ],
+  },
+  {
     version: 'v1.22.2',
     date: '2026-12-30',
     headline: '強化 30 人同時在線承載快取、新增單一帳號防重複登入鎖定與異地 IP 防代打偵測！',

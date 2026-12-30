@@ -11,7 +11,7 @@ import type { ActiveSessionRow, ClassSummaryRow, ClassWrongStatRow, StudentCreat
 import { TEACHER_PREVIEW_STORAGE_KEY } from '@core/store';
 import { MathRichText } from '@core/zhuyin/MathRichText';
 import type { Question, Subject } from '@core/types';
-import { getQuestionTypeLabel, getSubjectLabel } from '@modules/question-bank';
+import { getQuestionTypeLabel, getSubjectLabel, resolveQuestionImageUrl } from '@modules/question-bank';
 import {
   CORE_REQUIRED_MODULES,
   DEFAULT_MODULE_TOGGLES,
@@ -1486,7 +1486,7 @@ export function TeacherDashboard({
                           </p>
                           {q.imageUrl && (
                             <img
-                              src={q.imageUrl}
+                              src={resolveQuestionImageUrl(q.imageUrl)}
                               alt="題目附圖"
                               className="max-h-40 rounded-xl border border-slate-200 bg-white p-1 object-contain"
                             />

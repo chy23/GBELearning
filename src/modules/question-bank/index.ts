@@ -5,6 +5,7 @@ export const QUESTION_BANK_MODULE_ID = 'question-bank' as const;
 
 export { checkQuestionAnswer, normalizeAnswer } from './logic/answerChecker';
 export { buildBattleDeck, getQuestionTypeLabel, getSubjectLabel } from './logic/questionSelector';
+export { repairSvgMarkup, resolveQuestionImageUrl } from './logic/imageSanitizer';
 export { WrongBookView } from './ui/WrongBookView';
 
 /**

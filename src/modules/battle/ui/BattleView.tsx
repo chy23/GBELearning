@@ -10,6 +10,7 @@ import {
   getQuestionTypeLabel,
   getSubjectLabel,
   loadSubjectQuestions,
+  resolveQuestionImageUrl,
 } from '@modules/question-bank';
 import { soundVfx } from '@modules/sound-vfx';
 import { getActivePet } from '@modules/pet';
@@ -709,9 +710,9 @@ export function BattleView({
 
           {currentQuestion.imageUrl && (
             <img
-              src={currentQuestion.imageUrl}
+              src={resolveQuestionImageUrl(currentQuestion.imageUrl)}
               alt="題目配圖"
-              className="max-h-52 rounded-xl border border-slate-200 mx-auto"
+              className="max-h-52 rounded-xl border border-slate-200 mx-auto bg-white p-1"
             />
           )}
 

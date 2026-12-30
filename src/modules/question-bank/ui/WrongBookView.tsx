@@ -4,6 +4,7 @@ import { repository } from '@core/repository';
 import { MathRichText } from '@core/zhuyin/MathRichText';
 import { getStoryWorldRuntime } from '@modules/story-theme';
 import { getQuestionTypeLabel, getSubjectLabel } from '../logic/questionSelector';
+import { resolveQuestionImageUrl } from '../logic/imageSanitizer';
 import { BookMarked, Swords, CheckCircle2, ArrowLeft, AlertCircle } from 'lucide-react';
 
 interface WrongBookViewProps {
@@ -146,7 +147,7 @@ export function WrongBookView({
 
                 {q.imageUrl && (
                   <img
-                    src={q.imageUrl}
+                    src={resolveQuestionImageUrl(q.imageUrl)}
                     alt="題目附圖"
                     className="max-h-56 rounded-xl border border-slate-200 bg-white p-1 object-contain"
                   />
