@@ -31,6 +31,8 @@ import {
 
 interface BackpackViewProps {
   progress: PlayerProgress;
+  shopEnabled?: boolean;
+  coopSquadEnabled?: boolean;
   onBack: () => void;
   onOpenShop: () => void;
 }
@@ -56,7 +58,13 @@ interface BackpackRow {
   maxSellable: number;
 }
 
-export function BackpackView({ progress, onBack, onOpenShop }: BackpackViewProps) {
+export function BackpackView({
+  progress,
+  shopEnabled = true,
+  coopSquadEnabled = true,
+  onBack,
+  onOpenShop,
+}: BackpackViewProps) {
   const [filter, setFilter] = useState<FilterTab>('all');
   const [sellCart, setSellCart] = useState<Record<string, number>>({});
   const [showHighRaritySellConfirm, setShowHighRaritySellConfirm] = useState(false);
@@ -265,13 +273,15 @@ export function BackpackView({ progress, onBack, onOpenShop }: BackpackViewProps
           <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-sm font-extrabold">
             <Coins className="w-4 h-4 text-amber-500" /> {progress.coins}
           </div>
-          <button
-            type="button"
-            onClick={onOpenShop}
-            className="clay-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-blue-600 border-blue-800 text-white text-xs sm:text-sm font-extrabold"
-          >
-            <ShoppingBag className="w-4 h-4" /> 前往商店（批量買入）
-          </button>
+          {shopEnabled && (
+            <button
+              type="button"
+              onClick={onOpenShop}
+              className="clay-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-blue-600 border-blue-800 text-white text-xs sm:text-sm font-extrabold"
+            >
+              <ShoppingBag className="w-4 h-4" /> 前往商店（批量買入）
+            </button>
+          )}
         </div>
       </div>
 
@@ -495,7 +505,9 @@ export function BackpackView({ progress, onBack, onOpenShop }: BackpackViewProps
                   ) : (
                     <div className="text-[11px] font-semibold text-slate-400 text-center py-1">
                       {meta.category === 'tactical'
-                        ? '戰鬥輔助道具（可於「守望者小隊」物資架交換／贈送）'
+                        ? coopSquadEnabled
+                          ? '戰鬥輔助道具（可於「守望者小隊」物資架交換／贈送）'
+                          : '戰鬥輔助道具（可於答題戰鬥中施放）'
                         : meta.isStarter
                           ? '新手專屬物品（不可賣出）'
                           : inUseCount > 0

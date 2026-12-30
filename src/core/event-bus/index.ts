@@ -3,6 +3,7 @@ import type { AnswerLog, PlayerProgress, Subject, SyncStatus, UserProfile } from
 export interface GameEventMap {
   'auth:logged_in': { user: UserProfile; progress: PlayerProgress };
   'auth:logged_out': void;
+  'auth:session_expired': { message: string };
   'battle:won': { subject: Subject; coinsEarned: number; expEarned: number; badgeEarned: number };
   'battle:lost': { subject: Subject };
   'question:answered': { log: AnswerLog };

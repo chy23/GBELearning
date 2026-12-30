@@ -16,10 +16,13 @@ import type {
   ClassSummaryRow,
   ClassTruthTreeStatus,
   ClassWrongStatRow,
+  HonorBoardData,
   IRepository,
   RegisterPayload,
   StudentCreateInput,
   StudentSnapshotResult,
+  WorldBossFetchResult,
+  WorldBossState,
 } from './types';
 
 import {
@@ -63,7 +66,13 @@ export class GoogleSheetsRepository implements IRepository {
           }
           throw new Error(`GAS API HTTP ${response.status}`);
         }
-        return (await response.json()) as T;
+        const json = (await response.json()) as T & { ok?: boolean; code?: string; error?: string };
+        if (json && json.ok === false && json.code === 'SESSION_EXPIRED') {
+          eventBus.emit('auth:session_expired', {
+            message: json.error ?? '登入憑證已失效或已被老師強制登出，請重新登入。',
+          });
+        }
+        return json;
       } catch (err) {
         lastError = err;
         if (attempt < maxRetries) {
@@ -494,6 +503,54 @@ export class GoogleSheetsRepository implements IRepository {
         offerId,
         token,
       });
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async fetchHonorBoard(token: string): Promise<{ ok: boolean; board: HonorBoardData | null; error?: string }> {
+    try {
+      return await this.post<{ ok: boolean; board: HonorBoardData | null; error?: string }>('fetchHonorBoard', {
+        token,
+      });
+    } catch (err) {
+      return { ok: false, board: null, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async fetchWorldBoss(token: string): Promise<WorldBossFetchResult> {
+    try {
+      return await this.post<WorldBossFetchResult>('fetchWorldBoss', { token });
+    } catch (err) {
+      return { ok: false, isOpen: false, boss: null, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async submitWorldBossHit(payload: { subject: Subject; damageDealt: number }, token: string) {
+    try {
+      return await this.post<{
+        ok: boolean;
+        appliedDamage?: number;
+        defeatedNow?: boolean;
+        boss?: WorldBossState;
+        error?: string;
+      }>('submitWorldBossHit', { ...payload, token });
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async claimWorldBossReward(token: string) {
+    try {
+      return await this.post<{
+        ok: boolean;
+        rewardCoins?: number;
+        rewardExp?: number;
+        tacticalNames?: string[];
+        progress?: PlayerProgress;
+        boss?: WorldBossState;
+        error?: string;
+      }>('claimWorldBossReward', { token });
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
     }

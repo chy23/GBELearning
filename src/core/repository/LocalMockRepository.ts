@@ -25,10 +25,13 @@ import type {
   BatchCreateResult,
   ClassSummaryRow,
   ClassWrongStatRow,
+  HonorBoardData,
   IRepository,
   RegisterPayload,
   StudentCreateInput,
   StudentSnapshotResult,
+  WorldBossFetchResult,
+  WorldBossState,
 } from './types';
 import { SAMPLE_QUESTIONS } from '@data/questions/sampleQuestions';
 
@@ -670,6 +673,150 @@ export class LocalMockRepository implements IRepository {
 
   async kickStudentSession(): Promise<{ ok: boolean; error?: string }> {
     return { ok: true };
+  }
+
+  async fetchHonorBoard(): Promise<{ ok: boolean; board: HonorBoardData | null; error?: string }> {
+    const users = this.getUsers().filter((u) => u.role === 'student');
+    const logs = readJson<AnswerLog[]>(LOGS_KEY, []);
+    const sevenDaysAgo = Date.now() - 7 * 24 * 3600 * 1000;
+    const rows = users.map((u) => {
+      const p = readJson<PlayerProgress | null>(PROGRESS_PREFIX + u.userId, null);
+      const uLogs = logs.filter((l) => l.userId === u.userId && Date.parse(l.createdAt) >= sevenDaysAgo);
+      const weeklyCorrect = uLogs.filter((l) => l.isCorrect).length;
+      const floors =
+        Math.max(0, (p?.floors?.mandarin ?? 1) - 1) +
+        Math.max(0, (p?.floors?.math ?? 1) - 1) +
+        Math.max(0, (p?.floors?.social ?? 1) - 1) +
+        Math.max(0, (p?.floors?.demon ?? 1) - 1);
+      return {
+        userId: u.userId,
+        displayName: u.displayName,
+        seatNo: u.seatNo ?? '',
+        level: p?.level ?? 1,
+        totalFloors: floors,
+        wrongRemaining: Object.keys(p?.wrongBook ?? {}).length,
+        weeklyAnswered: uLogs.length,
+        weeklyCorrect,
+        weeklyRate: uLogs.length > 0 ? Math.round((weeklyCorrect / uLogs.length) * 100) : 0,
+        growthScore: weeklyCorrect * 15 + uLogs.length * 5,
+      };
+    });
+    const squads = readJson<Squad[]>(SQUADS_KEY, []);
+    return {
+      ok: true,
+      board: {
+        updatedAt: new Date().toISOString(),
+        weeklyMostImproved: [...rows].sort((a, b) => b.growthScore - a.growthScore).slice(0, 12),
+        powerRankings: [...rows]
+          .map((r) => ({ ...r, score: r.level * 100 + r.totalFloors * 15 }))
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 12),
+        diligenceRankings: [...rows]
+          .sort((a, b) => b.weeklyRate - a.weeklyRate || b.weeklyAnswered - a.weeklyAnswered)
+          .slice(0, 12),
+        squadProgress: squads.map((sq) => {
+          const maxHp = Math.max(1, sq.boss.maxHp);
+          const brokenShields =
+            (sq.boss.shields.mandarin.current === 0 ? 1 : 0) +
+            (sq.boss.shields.math.current === 0 ? 1 : 0) +
+            (sq.boss.shields.social.current === 0 ? 1 : 0);
+          return {
+            squadId: sq.squadId,
+            name: sq.name,
+            memberCount: sq.memberIds.length,
+            raidTier: sq.raidTier,
+            bossName: sq.boss.name,
+            currentHp: sq.boss.currentHp,
+            maxHp,
+            progressPct: Math.min(100, Math.round(((maxHp - sq.boss.currentHp) / maxHp) * 100)),
+            brokenShields,
+            isWeakened: sq.boss.isWeakened,
+          };
+        }),
+      },
+    };
+  }
+
+  async fetchWorldBoss(): Promise<WorldBossFetchResult> {
+    const settings = await this.getAppSettings();
+    const forceOpen = settings.world_boss_force_open === '1';
+    const taipeiMs = Date.now() + 8 * 3600 * 1000;
+    const d = new Date(taipeiMs);
+    const day = d.getUTCDay();
+    const hour = d.getUTCHours();
+    const isScheduledOpen = (day === 6 || day === 0) && hour >= 8 && hour < 18;
+    const weekendId = new Date(taipeiMs + (day === 0 ? -1 : 6 - day) * 86400000).toISOString().slice(0, 10);
+    const boss = readJson<WorldBossState>('gbe_mock_world_boss_v1', {
+      weekendId,
+      bossName: '週末限時世界王・真理裂隙巨龍',
+      maxHp: 36000,
+      currentHp: 36000,
+      contributions: {},
+      recentHits: [],
+      rewardClaimedUserIds: [],
+      updatedAt: new Date().toISOString(),
+    });
+    return { ok: true, isOpen: isScheduledOpen || forceOpen, forceOpen, taipeiDay: day, taipeiHour: hour, boss };
+  }
+
+  async submitWorldBossHit(payload: { subject: Subject; damageDealt: number }, token: string) {
+    const me = this.getMockUserByToken(token);
+    if (!me) return { ok: false, error: '尚未登入' };
+    const wb = await this.fetchWorldBoss();
+    if (!wb.isOpen || !wb.boss) return { ok: false, error: '世界魔王戰目前未開放' };
+    const boss = wb.boss;
+    const prevHp = boss.currentHp;
+    const applied = Math.min(prevHp, Math.max(0, Math.round(payload.damageDealt)));
+    boss.currentHp = Math.max(0, prevHp - applied);
+    const prev = boss.contributions[me.userId] ?? { displayName: me.displayName, totalDamage: 0, hits: 0 };
+    boss.contributions[me.userId] = {
+      displayName: me.displayName,
+      totalDamage: prev.totalDamage + applied,
+      hits: prev.hits + 1,
+    };
+    boss.recentHits = [
+      {
+        id: `wb-${Date.now()}`,
+        userId: me.userId,
+        displayName: me.displayName,
+        subject: payload.subject,
+        damage: applied,
+        createdAt: new Date().toISOString(),
+      },
+      ...boss.recentHits,
+    ].slice(0, 25);
+    boss.updatedAt = new Date().toISOString();
+    localStorage.setItem('gbe_mock_world_boss_v1', JSON.stringify(boss));
+    return { ok: true, appliedDamage: applied, defeatedNow: prevHp > 0 && boss.currentHp === 0, boss };
+  }
+
+  async claimWorldBossReward(token: string) {
+    const me = this.getMockUserByToken(token);
+    if (!me) return { ok: false, error: '尚未登入' };
+    const wb = await this.fetchWorldBoss();
+    if (!wb.boss || wb.boss.currentHp > 0) return { ok: false, error: '世界魔王尚未被擊敗' };
+    if (wb.boss.rewardClaimedUserIds.includes(me.userId)) return { ok: false, error: '已領取過獎勵' };
+    const tac1 = pickRandomTacticalItem();
+    const tac2 = pickRandomTacticalItem();
+    const prog = await this.loadProgress(me.userId);
+    const nextProg: PlayerProgress = {
+      ...prog,
+      coins: prog.coins + 300,
+      exp: prog.exp + 200,
+      inventoryIds: [...prog.inventoryIds, tac1.id, tac2.id],
+      updatedAt: new Date().toISOString(),
+    };
+    await this.saveProgress(nextProg);
+    wb.boss.rewardClaimedUserIds.push(me.userId);
+    localStorage.setItem('gbe_mock_world_boss_v1', JSON.stringify(wb.boss));
+    return {
+      ok: true,
+      rewardCoins: 300,
+      rewardExp: 200,
+      tacticalNames: [tac1.name, tac2.name],
+      progress: nextProg,
+      boss: wb.boss,
+    };
   }
 
   async flushPendingQueue(): Promise<void> {

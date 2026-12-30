@@ -103,6 +103,9 @@ class AppStore {
     }
     try {
       sessionStorage.removeItem('gbe_teacher_slip_draft_v1');
+      // 清除公用電腦殘留之離線佇列（含舊 Session Token）
+      localStorage.removeItem('gbe_pending_progress_v1');
+      localStorage.removeItem('gbe_pending_logs_v1');
     } catch {
       // ignore storage errors
     }

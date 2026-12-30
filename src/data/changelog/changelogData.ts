@@ -92,6 +92,37 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.23.0',
+    date: '2026-12-30',
+    headline: '全新上線「每週進步王／雙軌榮譽榜」、「親師學習成長報告卡 (PDF)」、「週末限時世界魔王戰」並完成全站資安與模組拆分強化！',
+    items: [
+      {
+        category: '功能',
+        title: '新增班級「每週進步王」、「雙軌榮譽榜」與「小組攻略進度」獨立模組',
+        details:
+          '建立 src/modules/honor-board/ 與 GAS handleFetchHonorBoard_（45 秒快取），提供近 7 天每週進步王成長積分榜、雙軌榮譽榜（智慧總戰力＋精準勤學率）與全班守望者小組攻略進度榜，讓各程度學生都能獲得成就感。',
+      },
+      {
+        category: '功能',
+        title: '新增週末限時「全班世界魔王戰」（每週六、日 08:00～18:00 台灣時間）',
+        details:
+          '建立 src/modules/world-boss/ 與 GAS 週末世界魔王戰 (WorldBoss) 工作表，依全班人數動態計算世界王血量，每週六、日 08:00～18:00 準時開放全班共同集火討伐並領取週末限定大獎；教師後台亦提供「平日特別加場」測試開關。',
+      },
+      {
+        category: '功能',
+        title: '教師後台新增親師「學生個人學習成長報告卡（一鍵列印 PDF）」',
+        details:
+          '於「全班進度總覽」新增 StudentReportCardsModal，支援全班 A4 一人一頁或單一生列印／另存 PDF，內含三科熟練度星等、通關數、正確率、待解析弱點、自動正向導師評語與親師簽名欄。',
+      },
+      {
+        category: '修正',
+        title: '資安風險全面強化＋拆分「商店 (shop)」與「背包 (backpack)」為獨立開關',
+        details:
+          'GAS 端強化同階裝備交換伺服器二次稀有度與同小隊校驗、登入連錯 5 次冷卻 3 分鐘防暴力破解、存檔每 3 分鐘節流續約 ActiveSessions 並支援被踢即時自動登出；前端登出自動清除公用電腦離線佇列、SVG 額外過濾 <script>/on*=、拆分 shop/backpack 開關並補齊專注測驗模式與戰鬥停用連動。',
+      },
+    ],
+  },
+  {
     version: 'v1.22.3',
     date: '2026-12-30',
     headline: '即時修復數學／社會看圖題 SVG 配圖破圖問題，免重傳試算表全部清晰顯示！',

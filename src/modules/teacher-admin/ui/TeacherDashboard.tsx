@@ -43,6 +43,7 @@ import {
 } from '@modules/question-bank-manager';
 import type { QuestionScopeConfig } from '@modules/question-bank-manager';
 import { StudentSlipsModal } from './StudentSlipsModal';
+import { StudentReportCardsModal } from './StudentReportCardsModal';
 import { TeacherSquadAdminTab } from '@modules/coop-squad';
 import {
   decryptPasswordVault,
@@ -167,6 +168,9 @@ export function TeacherDashboard({
   const [vaultBusy, setVaultBusy] = useState(false);
   const [vaultNotice, setVaultNotice] = useState('');
   const [showSlips, setShowSlips] = useState(false);
+  const [showReportCards, setShowReportCards] = useState(false);
+  const [worldBossForceOpen, setWorldBossForceOpen] = useState(false);
+  const [savingWorldBossToggle, setSavingWorldBossToggle] = useState(false);
   const [questionSubject, setQuestionSubject] = useState<Subject>('mandarin');
   const [questionSearch, setQuestionSearch] = useState('');
   const [questionTypeFilter, setQuestionTypeFilter] = useState<'all' | 'true_false' | 'choice' | 'short_answer'>('all');
@@ -361,6 +365,7 @@ export function TeacherDashboard({
       if (settings[TEACHER_VAULT_KEY]) {
         setVaultCiphertext(settings[TEACHER_VAULT_KEY]);
       }
+      setWorldBossForceOpen(settings.world_boss_force_open === '1');
       setSummaryRows(rows);
       if (rows.length > 0) {
         mergeSheetRowsIntoDraft(rows);
@@ -457,12 +462,34 @@ export function TeacherDashboard({
             skills: false,
             pet: false,
             mount: false,
-            'economy-shop': false,
+            shop: false,
+            backpack: false,
             island: false,
+            'coop-squad': false,
+            'honor-board': false,
+            'world-boss': false,
             'sound-vfx': false,
           };
     const label = preset === 'all_on' ? '已開啟全部冒險功能模組' : '已切換為「專注測驗模式」（僅保留答題戰鬥、題庫錯題與學習歷程）';
     void persistModuleToggles(next, label);
+  }
+
+  async function handleToggleWorldBossForceOpen() {
+    setSavingWorldBossToggle(true);
+    try {
+      const nextVal = !worldBossForceOpen;
+      const res = await repository.saveAppSettings({ world_boss_force_open: nextVal ? '1' : '0' }, token);
+      if (res.ok) {
+        setWorldBossForceOpen(nextVal);
+        setModuleSaveMsg(
+          nextVal
+            ? '🔥 已手動開啟「全班世界魔王戰」特別加場（平日也能進場測試／同樂）！'
+            : '✅ 已恢復「全班世界魔王戰」為每週六、日 08:00～18:00 限時開放！',
+        );
+      }
+    } finally {
+      setSavingWorldBossToggle(false);
+    }
   }
 
   async function handleSaveSiteUrl() {
@@ -1318,13 +1345,23 @@ export function TeacherDashboard({
                 點擊任一學生姓名，即可在新分頁模擬該學生當下進入網站的完整遊戲畫面（唯讀模擬，不影響真實存檔）
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => void loadSummary()}
-              className="text-xs font-bold text-sky-600 hover:underline"
-            >
-              重新整理
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={summaryRows.length === 0}
+                onClick={() => setShowReportCards(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" /> 匯出親師成長報告卡 (PDF)
+              </button>
+              <button
+                type="button"
+                onClick={() => void loadSummary()}
+                className="text-xs font-bold text-sky-600 hover:underline cursor-pointer"
+              >
+                重新整理
+              </button>
+            </div>
           </div>
           {overviewMessage && (
             <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs font-semibold text-rose-700">
@@ -1704,6 +1741,29 @@ export function TeacherDashboard({
             )}
           </div>
 
+          <div className="bg-white rounded-3xl border border-orange-200 p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-extrabold text-orange-950">
+                🔥 週末限時「全班世界魔王戰」排程控制（預設：每週六、日 08:00～18:00）
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                若想於平日課堂測試或加開班級同樂場，可手動開啟「特別加場」；關閉後即自動回歸每週六、日 08:00～18:00 開放。
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={savingWorldBossToggle}
+              onClick={() => void handleToggleWorldBossForceOpen()}
+              className={`px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer ${
+                worldBossForceOpen
+                  ? 'bg-orange-500 hover:bg-orange-600 text-white'
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+              }`}
+            >
+              {worldBossForceOpen ? '🔥 特別加場開放中（點擊回歸週末排程）' : '目前依週末排程（點擊開啟平日加場）'}
+            </button>
+          </div>
+
           <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -2031,6 +2091,14 @@ export function TeacherDashboard({
           students={draftStudents}
           siteUrl={normalizePublicSiteUrl(siteUrl)}
           onClose={() => setShowSlips(false)}
+        />
+      )}
+
+      {showReportCards && (
+        <StudentReportCardsModal
+          token={token}
+          students={summaryRows}
+          onClose={() => setShowReportCards(false)}
         />
       )}
     </div>

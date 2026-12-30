@@ -15,6 +15,9 @@ import {
 import { BattleView, getChallengeStageInfo, MAX_SUBJECT_FLOOR } from '@modules/battle';
 import type { RaidBattleContext } from '@modules/battle/ui/BattleView';
 import { SquadHubView } from '@modules/coop-squad';
+import { HonorBoardView } from '@modules/honor-board';
+import { getWorldBossScheduleStatus, WorldBossView } from '@modules/world-boss';
+import { eventBus } from '@core/event-bus';
 import {
   BackpackView,
   computeCombatStats,
@@ -93,11 +96,12 @@ import {
   BarChart3,
   Zap,
   Users,
+  Trophy,
 } from 'lucide-react';
 
 type ActiveScreen =
   | { view: 'lobby' }
-  | { view: 'battle'; subject: BattleMode; isReviewMode: boolean; raidContext?: RaidBattleContext | null }
+  | { view: 'battle'; subject: BattleMode; isReviewMode: boolean; raidContext?: RaidBattleContext | null; returnTo?: 'lobby' | 'squad' | 'world_boss' }
   | { view: 'wrong_book' }
   | { view: 'avatar_studio' }
   | { view: 'equipment' }
@@ -108,7 +112,9 @@ type ActiveScreen =
   | { view: 'mounts' }
   | { view: 'island' }
   | { view: 'analytics' }
-  | { view: 'squad' };
+  | { view: 'squad' }
+  | { view: 'honor_board' }
+  | { view: 'world_boss' };
 
 const SUBJECT_CARDS = [
   {
@@ -151,10 +157,21 @@ export function App() {
   const [storyConfig, setStoryConfig] = useState<StoryConfigState>(() => loadLocalStoryConfig());
   const [refreshing, setRefreshing] = useState(false);
   const [refreshToast, setRefreshToast] = useState('');
+  const [worldBossForceOpen, setWorldBossForceOpen] = useState(false);
 
   const handleForceLogout = useCallback(() => {
     setScreen({ view: 'lobby' });
     appStore.logout();
+  }, []);
+
+  // 偵測到伺服器端工作階段被老師強制登出或過期時，立即提示並返回登入頁
+  useEffect(() => {
+    return eventBus.on('auth:session_expired', ({ message }) => {
+      if (appStore.getState().isTeacherPreview || !appStore.getState().user) return;
+      window.alert(message || '登入憑證已失效，請重新登入！');
+      setScreen({ view: 'lobby' });
+      appStore.logout();
+    });
   }, []);
 
   const handleManualRefresh = useCallback(async () => {
@@ -209,6 +226,7 @@ export function App() {
         if (settings[QUESTION_SCOPE_KEY]) {
           saveLocalQuestionScope(parseQuestionScope(settings[QUESTION_SCOPE_KEY]));
         }
+        setWorldBossForceOpen(settings.world_boss_force_open === '1');
       },
     );
     return () => {
@@ -230,7 +248,7 @@ export function App() {
     }
     if (screen.view === 'battle') {
       soundVfx.startBgm(screen.raidContext ? 'raid' : screen.subject === 'demon' ? 'demon' : 'battle');
-    } else if (screen.view === 'squad') {
+    } else if (screen.view === 'squad' || screen.view === 'world_boss') {
       soundVfx.startBgm('raid');
     } else if (screen.view === 'island') {
       soundVfx.startBgm('island');
@@ -249,13 +267,15 @@ export function App() {
       avatar_studio: 'avatar',
       equipment: 'equipment',
       skills: 'skills',
-      shop: 'economy-shop',
-      backpack: 'economy-shop',
+      shop: 'shop',
+      backpack: 'backpack',
       pets: 'pet',
       mounts: 'mount',
       island: 'island',
       analytics: 'learning-analytics',
       squad: 'coop-squad',
+      honor_board: 'honor-board',
+      world_boss: 'world-boss',
     };
     const modId = viewModuleMap[screen.view];
     if (modId && !isModuleEnabled(moduleToggles, modId)) {
@@ -302,11 +322,15 @@ export function App() {
   const modSkills = isModuleEnabled(moduleToggles, 'skills');
   const modPet = isModuleEnabled(moduleToggles, 'pet');
   const modMount = isModuleEnabled(moduleToggles, 'mount');
-  const modShop = isModuleEnabled(moduleToggles, 'economy-shop');
+  const modShop = isModuleEnabled(moduleToggles, 'shop');
+  const modBackpack = isModuleEnabled(moduleToggles, 'backpack');
   const modIsland = isModuleEnabled(moduleToggles, 'island');
   const modAnalytics = isModuleEnabled(moduleToggles, 'learning-analytics');
   const modCoopSquad = isModuleEnabled(moduleToggles, 'coop-squad');
+  const modHonorBoard = isModuleEnabled(moduleToggles, 'honor-board');
+  const modWorldBoss = isModuleEnabled(moduleToggles, 'world-boss');
   const modSessionSafety = isModuleEnabled(moduleToggles, 'session-safety');
+  const worldBossSched = getWorldBossScheduleStatus(Date.now(), worldBossForceOpen);
   const combatStats = computeCombatStats(progress);
   const demonUnlocked = isDemonRealmUnlocked(progress);
 
@@ -411,28 +435,28 @@ export function App() {
             {/* 桌機／橫向平板導覽列（手機與直向平板改由底部拇指導覽列操作） */}
             <div className="hidden lg:flex items-center gap-2">
               {modShop && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundVfx.playClick();
-                      setScreen({ view: 'shop' });
-                    }}
-                    className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 border-blue-800 text-white text-xs font-extrabold"
-                  >
-                    <ShoppingBag className="w-3.5 h-3.5" /> 商店
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundVfx.playClick();
-                      setScreen({ view: 'backpack' });
-                    }}
-                    className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-600 border-violet-800 text-white text-xs font-extrabold"
-                  >
-                    <Backpack className="w-3.5 h-3.5" /> 背包
-                  </button>
-                </>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setScreen({ view: 'shop' });
+                  }}
+                  className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 border-blue-800 text-white text-xs font-extrabold"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" /> 商店
+                </button>
+              )}
+              {modBackpack && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setScreen({ view: 'backpack' });
+                  }}
+                  className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-600 border-violet-800 text-white text-xs font-extrabold"
+                >
+                  <Backpack className="w-3.5 h-3.5" /> 背包
+                </button>
               )}
 
               {modAvatar && (
@@ -528,6 +552,36 @@ export function App() {
                   className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500 border-rose-700 text-white text-xs font-extrabold"
                 >
                   <Users className="w-3.5 h-3.5" /> 小隊
+                </button>
+              )}
+
+              {modHonorBoard && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setScreen({ view: 'honor_board' });
+                  }}
+                  className="clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 border-amber-700 text-white text-xs font-extrabold"
+                >
+                  <Trophy className="w-3.5 h-3.5" /> 榮譽榜
+                </button>
+              )}
+
+              {modWorldBoss && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundVfx.playClick();
+                    setScreen({ view: 'world_boss' });
+                  }}
+                  className={`clay-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-white text-xs font-extrabold ${
+                    worldBossSched.isOpen
+                      ? 'bg-orange-500 border-orange-700 animate-pulse'
+                      : 'bg-slate-600 border-slate-800'
+                  }`}
+                >
+                  <Flame className="w-3.5 h-3.5" /> 世界王
                 </button>
               )}
 
@@ -671,7 +725,15 @@ export function App() {
           petEnabled={modPet}
           mountEnabled={modMount}
           raidContext={screen.raidContext ?? null}
-          onExit={() => setScreen(screen.raidContext ? { view: 'squad' } : { view: 'lobby' })}
+          onExit={() =>
+            setScreen(
+              screen.returnTo === 'world_boss'
+                ? { view: 'world_boss' }
+                : screen.returnTo === 'squad' || screen.raidContext
+                  ? { view: 'squad' }
+                  : { view: 'lobby' },
+            )
+          }
         />
       )}
 
@@ -680,8 +742,25 @@ export function App() {
           user={user}
           token={token}
           progress={progress}
+          battleEnabled={modBattle}
           onStartRaidBattle={(subject, raidContext) =>
-            setScreen({ view: 'battle', subject, isReviewMode: false, raidContext })
+            setScreen({ view: 'battle', subject, isReviewMode: false, raidContext, returnTo: 'squad' })
+          }
+          onBack={() => setScreen({ view: 'lobby' })}
+        />
+      )}
+
+      {screen.view === 'honor_board' && (
+        <HonorBoardView user={user} token={token} onBack={() => setScreen({ view: 'lobby' })} />
+      )}
+
+      {screen.view === 'world_boss' && (
+        <WorldBossView
+          user={user}
+          token={token}
+          battleEnabled={modBattle}
+          onStartWorldBossBattle={(subject, raidContext) =>
+            setScreen({ view: 'battle', subject, isReviewMode: false, raidContext, returnTo: 'world_boss' })
           }
           onBack={() => setScreen({ view: 'lobby' })}
         />
@@ -725,13 +804,15 @@ export function App() {
         <ShopView
           progress={progress}
           onBack={() => setScreen({ view: 'lobby' })}
-          onOpenBackpack={() => setScreen({ view: 'backpack' })}
+          onOpenBackpack={modBackpack ? () => setScreen({ view: 'backpack' }) : undefined}
         />
       )}
 
       {screen.view === 'backpack' && (
         <BackpackView
           progress={progress}
+          shopEnabled={modShop}
+          coopSquadEnabled={modCoopSquad}
           onBack={() => setScreen({ view: 'lobby' })}
           onOpenShop={() => setScreen({ view: 'shop' })}
         />
@@ -1097,10 +1178,12 @@ export function App() {
             {[
               { id: 'lobby' as const, label: '大廳', icon: Home, badge: 0, enabled: true },
               { id: 'squad' as const, label: '小隊', icon: Users, badge: 0, enabled: modCoopSquad },
+              { id: 'honor_board' as const, label: '榮譽', icon: Trophy, badge: 0, enabled: modHonorBoard },
+              { id: 'world_boss' as const, label: '世界王', icon: Flame, badge: 0, enabled: modWorldBoss },
               { id: 'skills' as const, label: '技能', icon: Zap, badge: canAdvanceClass ? 1 : availableSkillPts, enabled: modSkills },
               { id: 'equipment' as const, label: '裝備', icon: Shield, badge: 0, enabled: modEquipment },
               { id: 'shop' as const, label: '商店', icon: ShoppingBag, badge: 0, enabled: modShop },
-              { id: 'backpack' as const, label: '背包', icon: Backpack, badge: 0, enabled: modShop },
+              { id: 'backpack' as const, label: '背包', icon: Backpack, badge: 0, enabled: modBackpack },
               { id: 'pets' as const, label: '寵物', icon: PawPrint, badge: 0, enabled: modPet },
               { id: 'mounts' as const, label: '坐騎', icon: Compass, badge: 0, enabled: modMount },
               { id: 'island' as const, label: '小島', icon: Palmtree, badge: 0, enabled: modIsland },

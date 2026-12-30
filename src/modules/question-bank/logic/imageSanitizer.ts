@@ -27,6 +27,9 @@ export function repairSvgMarkup(svg: string): string {
   );
   // 2. 修復 SVG 文字中未跳脫的孤立 & 符號
   fixed = fixed.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;');
+  // 3. 防禦縱深：剝除潛在惡意 <script> 與 inline on*= 事件屬性
+  fixed = fixed.replace(/<script[\s\S]*?<\/script>/gi, '');
+  fixed = fixed.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
   return fixed;
 }
 

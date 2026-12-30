@@ -31,6 +31,7 @@ interface SquadHubViewProps {
   user: UserProfile;
   token: string;
   progress: PlayerProgress;
+  battleEnabled?: boolean;
   onStartRaidBattle: (subject: Subject, raidContext: RaidBattleContext) => void;
   onBack: () => void;
 }
@@ -45,6 +46,7 @@ export function SquadHubView({
   user,
   token,
   progress,
+  battleEnabled = true,
   onStartRaidBattle,
   onBack,
 }: SquadHubViewProps) {
@@ -454,13 +456,17 @@ export function SquadHubView({
               <button
                 key={b.id}
                 type="button"
-                disabled={hitCap}
+                disabled={hitCap || !battleEnabled}
                 onClick={() => launchSubjectRelay(b.id)}
                 className={`clay-btn p-4 rounded-2xl text-white text-left space-y-1 disabled:bg-slate-300 disabled:border-slate-400 ${b.cls}`}
               >
                 <div className="font-display text-base font-extrabold">{b.label}</div>
                 <div className="text-xs opacity-90">
-                  {hitCap ? '今日能量已達上限，換隊友接力！' : b.sub}
+                  {!battleEnabled
+                    ? '戰鬥模組目前由老師暫停中（可照常使用物資交換架）'
+                    : hitCap
+                      ? '今日能量已達上限，換隊友接力！'
+                      : b.sub}
                 </div>
               </button>
             ))}

@@ -196,6 +196,20 @@ const SHEET_DEFS = {
       '先前IP (previous_ip)',
     ],
   },
+  WORLD_BOSS: {
+    name: '週末世界魔王戰 (WorldBoss)',
+    legacy: 'WorldBoss',
+    headers: [
+      '週末週期 (weekend_id)',
+      '魔王名稱 (boss_name)',
+      '總血量 (max_hp)',
+      '剩餘血量 (current_hp)',
+      '全班傷害紀錄 (contributions_json)',
+      '最新戰報 (recent_hits_json)',
+      '已領獎名單 (reward_claimed_json)',
+      '更新時間 (updated_at)',
+    ],
+  },
 };
 
 function setupSheets() {
@@ -212,6 +226,7 @@ function setupSheets() {
   ensureSheet_(ss, SHEET_DEFS.SQUAD_CONTRIBS);
   ensureSheet_(ss, SHEET_DEFS.TRADE_OFFERS);
   ensureSheet_(ss, SHEET_DEFS.ACTIVE_SESSIONS);
+  ensureSheet_(ss, SHEET_DEFS.WORLD_BOSS);
 
   const usersSheet = getSheet_(ss, SHEET_DEFS.USERS);
   if (usersSheet.getLastRow() === 1) {
@@ -299,6 +314,14 @@ function handlePost(body) {
       return jsonResponse_(handleAcceptTradeOffer_(body));
     case 'cancelTradeOffer':
       return jsonResponse_(handleCancelTradeOffer_(body));
+    case 'fetchHonorBoard':
+      return jsonResponse_(handleFetchHonorBoard_(body));
+    case 'fetchWorldBoss':
+      return jsonResponse_(handleFetchWorldBoss_(body));
+    case 'submitWorldBossHit':
+      return jsonResponse_(handleSubmitWorldBossHit_(body));
+    case 'claimWorldBossReward':
+      return jsonResponse_(handleClaimWorldBossReward_(body));
     default:
       return jsonResponse_({ ok: false, error: '未知的 API 指令：' + action });
   }
@@ -432,6 +455,19 @@ function handleLogin_(body) {
     return { ok: false, error: '請輸入帳號與密碼' };
   }
 
+  // 防止暴力猜密碼：單帳號 5 分鐘內連錯 5 次鎖定冷卻 3 分鐘
+  const failCache = CacheService.getScriptCache();
+  const failKey = 'login_fail_' + username.toLowerCase();
+  const lockKey = 'login_lock_' + username.toLowerCase();
+  const lockedUntil = Number(failCache.get(lockKey) || 0);
+  if (lockedUntil && Date.now() < lockedUntil) {
+    const remainSec = Math.max(1, Math.ceil((lockedUntil - Date.now()) / 1000));
+    return {
+      ok: false,
+      error: '此帳號密碼連續錯誤次數過多，請等待 ' + remainSec + ' 秒後再試，或請老師協助重設密碼。',
+    };
+  }
+
   return withLock_(function () {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = getSheet_(ss, SHEET_DEFS.USERS);
@@ -545,6 +581,8 @@ function handleLogin_(body) {
         }
         try {
           CacheService.getScriptCache().put('sess_' + user.userId, sid, 900);
+          failCache.remove(failKey);
+          failCache.remove(lockKey);
         } catch (e) {}
 
         sheet.getRange(i + 1, 8).setValue(now);
@@ -560,6 +598,13 @@ function handleLogin_(body) {
       }
     }
 
+    const prevFails = Number(failCache.get(failKey) || 0) + 1;
+    try {
+      failCache.put(failKey, String(prevFails), 300);
+      if (prevFails >= 5) {
+        failCache.put(lockKey, String(Date.now() + 180000), 180);
+      }
+    } catch (e) {}
     return { ok: false, error: '帳號或密碼錯誤，請再確認一次' };
   });
 }
@@ -685,7 +730,7 @@ function handleLoadProgress_(body) {
 
 function handleSaveProgress_(body) {
   const session = verifyToken_(body.token);
-  if (!session) return { ok: false, error: '登入憑證無效，請重新登入' };
+  if (!session) return { ok: false, code: 'SESSION_EXPIRED', error: '登入憑證已失效或已被老師登出，請重新登入' };
   if (!body.progress || body.progress.userId !== session.userId) {
     return { ok: false, error: '無權限修改他人進度' };
   }
@@ -715,6 +760,26 @@ function handleSaveProgress_(body) {
     incoming.level = nextLevel;
 
     saveProgressRow_(ss, incoming);
+
+    // 節流更新 ActiveSessions.last_seen_at（每 3 分鐘最多寫一次，確保連玩 > 15 分鐘不會被誤判離線）
+    if (session.role === 'student') {
+      try {
+        const hbCache = CacheService.getScriptCache();
+        const hbKey = 'hb_' + session.userId;
+        if (!hbCache.get(hbKey)) {
+          hbCache.put(hbKey, '1', 180);
+          if (session.sid) hbCache.put('sess_' + session.userId, session.sid, 900);
+          const sessSheet = ensureSheet_(ss, SHEET_DEFS.ACTIVE_SESSIONS);
+          const sRows = sessSheet.getDataRange().getValues();
+          for (let k = 1; k < sRows.length; k++) {
+            if (String(sRows[k][0]) === session.userId) {
+              sessSheet.getRange(k + 1, 7).setValue(new Date().toISOString());
+              break;
+            }
+          }
+        }
+      } catch (e) {}
+    }
     return { ok: true };
   });
 }
@@ -2149,6 +2214,18 @@ function handleAcceptTradeOffer_(body) {
     if (offer.status !== 'open') return { ok: false, error: '此交換單已成交或已過期' };
     if (offer.fromUserId === session.userId) return { ok: false, error: '不能領取自己上架的物品喔！' };
 
+    // 伺服器端驗證雙方屬於同一守望者小隊
+    const sqRows = ensureSheet_(ss, SHEET_DEFS.SQUADS).getDataRange().getValues().slice(1);
+    let inSameSquad = false;
+    for (let s = 0; s < sqRows.length; s++) {
+      const sq = rowToSquad_(sqRows[s]);
+      if (sq.squadId === offer.squadId && sq.memberIds.indexOf(session.userId) >= 0) {
+        inSameSquad = true;
+        break;
+      }
+    }
+    if (!inSameSquad) return { ok: false, error: '僅限同一守望者小隊的隊友進行交換' };
+
     const buyerProg = loadProgressRow_(ss, session.userId);
     const sellerProg = loadProgressRow_(ss, offer.fromUserId);
     if (!buyerProg || !sellerProg) return { ok: false, error: '找不到雙方玩家存檔' };
@@ -2183,6 +2260,16 @@ function handleAcceptTradeOffer_(body) {
     } else if (offer.requestedMode === 'same_rarity_any') {
       if (!counterItemId || SQUAD_STARTER_GEAR_.indexOf(counterItemId) >= 0) {
         return { ok: false, error: '請選擇一件同階級的非新手裝備進行交換' };
+      }
+      // 伺服器端二次校驗同稀有度（依裝備 ID 階層標記比對，防封包竄改以低換高）
+      const rarityMatch = function (id) {
+        const m = String(id).match(/(common|uncommon|rare|epic|legendary|mythic|eternal)/);
+        return m ? m[1] : '';
+      };
+      const expectedRarity = offer.offeredRarity || rarityMatch(offer.offeredItemId);
+      const counterRarity = rarityMatch(counterItemId);
+      if (expectedRarity && counterRarity && expectedRarity !== counterRarity) {
+        return { ok: false, error: '伺服器檢核失敗：僅限使用相同稀有度的裝備進行公平交換！' };
       }
       const pos = buyerInv.indexOf(counterItemId);
       if (pos === -1) return { ok: false, error: '你的背包裡沒有這件裝備' };
@@ -2237,6 +2324,386 @@ function handleCancelTradeOffer_(body) {
     saveProgressRow_(ss, prog);
     sheet.getRange(rowIdx, 10).setValue('cancelled');
     return { ok: true, progress: prog };
+  });
+}
+
+/* ==================== 每週進步王・雙軌榮譽榜・小組攻略進度 (Honor Board) ==================== */
+
+function handleFetchHonorBoard_(body) {
+  const session = verifyToken_(body.token);
+  if (!session) return { ok: false, code: 'SESSION_EXPIRED', error: '登入憑證已失效' };
+
+  const cache = CacheService.getScriptCache();
+  try {
+    const cached = cache.get('honor_board_v1');
+    if (cached) {
+      const parsed = safeParseJson_(cached, null);
+      if (parsed) return { ok: true, board: parsed };
+    }
+  } catch (e) {}
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const userRows = getSheet_(ss, SHEET_DEFS.USERS).getDataRange().getValues().slice(1);
+  const students = {};
+  for (let i = 0; i < userRows.length; i++) {
+    if (String(userRows[i][1]) !== 'student') continue;
+    const uid = String(userRows[i][0] || '');
+    if (!uid) continue;
+    students[uid] = {
+      userId: uid,
+      displayName: String(userRows[i][4] || userRows[i][2] || uid),
+      seatNo: String(userRows[i][5] || ''),
+      level: 1,
+      totalFloors: 0,
+      wrongRemaining: 0,
+      weeklyAnswered: 0,
+      weeklyCorrect: 0,
+    };
+  }
+
+  const progRows = getSheet_(ss, SHEET_DEFS.PROGRESS).getDataRange().getValues().slice(1);
+  const profileId = getActiveStoryProfileId_(ss);
+  for (let i = 0; i < progRows.length; i++) {
+    const rawKey = String(progRows[i][0] || '');
+    let uid = rawKey;
+    if (profileId && profileId !== 'default') {
+      const suffix = '::' + profileId;
+      if (rawKey.indexOf(suffix) === -1) continue;
+      uid = rawKey.slice(0, rawKey.length - suffix.length);
+    } else if (rawKey.indexOf('::') >= 0) {
+      continue;
+    }
+    const st = students[uid];
+    if (!st) continue;
+    const floors = safeParseJson_(progRows[i][15], { mandarin: 1, math: 1, social: 1, demon: 1 });
+    const cleared =
+      Math.max(0, Number(floors.mandarin || 1) - 1) +
+      Math.max(0, Number(floors.math || 1) - 1) +
+      Math.max(0, Number(floors.social || 1) - 1) +
+      Math.max(0, Number(floors.demon || 1) - 1);
+    st.level = Math.max(1, Number(progRows[i][2] || 1));
+    st.totalFloors = cleared;
+    const wb = safeParseJson_(progRows[i][13], {});
+    st.wrongRemaining = wb && typeof wb === 'object' ? Object.keys(wb).length : 0;
+  }
+
+  const sevenDaysAgoMs = Date.now() - 7 * 24 * 3600 * 1000;
+  const logRows = getSheet_(ss, SHEET_DEFS.LOGS).getDataRange().getValues().slice(1);
+  for (let i = 0; i < logRows.length; i++) {
+    const uid = String(logRows[i][1] || '');
+    const st = students[uid];
+    if (!st) continue;
+    const ts = Date.parse(String(logRows[i][7] || ''));
+    if (!isNaN(ts) && ts >= sevenDaysAgoMs) {
+      st.weeklyAnswered += 1;
+      if (logRows[i][5] === true || String(logRows[i][5]).toUpperCase() === 'TRUE') {
+        st.weeklyCorrect += 1;
+      }
+    }
+  }
+
+  const list = Object.keys(students).map(function (k) { return students[k]; });
+
+  // 1. 每週進步王（近 7 天成長積分 = 答對題數 × 15 + 總答題數 × 5）
+  const weeklyMostImproved = list
+    .map(function (s) {
+      const growthScore = s.weeklyCorrect * 15 + s.weeklyAnswered * 5;
+      const weeklyRate = s.weeklyAnswered > 0 ? Math.round((s.weeklyCorrect / s.weeklyAnswered) * 100) : 0;
+      return {
+        userId: s.userId,
+        displayName: s.displayName,
+        seatNo: s.seatNo,
+        level: s.level,
+        weeklyAnswered: s.weeklyAnswered,
+        weeklyCorrect: s.weeklyCorrect,
+        weeklyRate: weeklyRate,
+        growthScore: growthScore,
+      };
+    })
+    .sort(function (a, b) { return b.growthScore - a.growthScore || b.weeklyCorrect - a.weeklyCorrect; })
+    .slice(0, 12);
+
+  // 2. 雙軌榮譽榜 A：智慧總戰力榜（等級＋通關數）
+  const powerRankings = list
+    .map(function (s) {
+      return {
+        userId: s.userId,
+        displayName: s.displayName,
+        seatNo: s.seatNo,
+        level: s.level,
+        totalFloors: s.totalFloors,
+        score: s.level * 100 + s.totalFloors * 15,
+      };
+    })
+    .sort(function (a, b) { return b.score - a.score; })
+    .slice(0, 12);
+
+  // 3. 雙軌榮譽榜 B：勤學正確率榜（近 7 天至少 5 題以上者優先，依正確率與題數排序）
+  const diligenceRankings = list
+    .map(function (s) {
+      const rate = s.weeklyAnswered > 0 ? Math.round((s.weeklyCorrect / s.weeklyAnswered) * 100) : 0;
+      return {
+        userId: s.userId,
+        displayName: s.displayName,
+        seatNo: s.seatNo,
+        weeklyAnswered: s.weeklyAnswered,
+        weeklyRate: rate,
+        wrongRemaining: s.wrongRemaining,
+      };
+    })
+    .sort(function (a, b) {
+      const aQual = a.weeklyAnswered >= 5 ? 1 : 0;
+      const bQual = b.weeklyAnswered >= 5 ? 1 : 0;
+      if (bQual !== aQual) return bQual - aQual;
+      if (b.weeklyRate !== a.weeklyRate) return b.weeklyRate - a.weeklyRate;
+      return b.weeklyAnswered - a.weeklyAnswered;
+    })
+    .slice(0, 12);
+
+  // 4. 小組攻略進度榜
+  const squadRows = ensureSheet_(ss, SHEET_DEFS.SQUADS).getDataRange().getValues().slice(1);
+  const squadProgress = squadRows
+    .map(rowToSquad_)
+    .filter(function (sq) { return Boolean(sq.squadId); })
+    .map(function (sq) {
+      const maxHp = Math.max(1, Number(sq.boss.maxHp || 1));
+      const curHp = Math.max(0, Number(sq.boss.currentHp || 0));
+      const progressPct = Math.min(100, Math.round(((maxHp - curHp) / maxHp) * 100));
+      const brokenShields =
+        (sq.boss.shields && sq.boss.shields.mandarin.current === 0 ? 1 : 0) +
+        (sq.boss.shields && sq.boss.shields.math.current === 0 ? 1 : 0) +
+        (sq.boss.shields && sq.boss.shields.social.current === 0 ? 1 : 0);
+      return {
+        squadId: sq.squadId,
+        name: sq.name,
+        memberCount: sq.memberIds.length,
+        raidTier: sq.raidTier,
+        bossName: sq.boss.name,
+        currentHp: curHp,
+        maxHp: maxHp,
+        progressPct: progressPct,
+        brokenShields: brokenShields,
+        isWeakened: Boolean(sq.boss.isWeakened),
+      };
+    })
+    .sort(function (a, b) { return b.raidTier - a.raidTier || b.progressPct - a.progressPct; });
+
+  const board = {
+    updatedAt: new Date().toISOString(),
+    weeklyMostImproved: weeklyMostImproved,
+    powerRankings: powerRankings,
+    diligenceRankings: diligenceRankings,
+    squadProgress: squadProgress,
+  };
+  try {
+    cache.put('honor_board_v1', JSON.stringify(board), 45);
+  } catch (e) {}
+  return { ok: true, board: board };
+}
+
+/* ==================== 週末限時「全班世界魔王戰」（週六、日 08:00～18:00 台灣時間） ==================== */
+
+function getTaipeiNowInfo_() {
+  const taipeiMs = Date.now() + 8 * 3600 * 1000;
+  const d = new Date(taipeiMs);
+  const day = d.getUTCDay(); // 0=Sun, 6=Sat
+  const hour = d.getUTCHours();
+  const minute = d.getUTCMinutes();
+  // 計算當週週六的日期作為 weekendId（週日則退回一天取週六）
+  const offsetToSat = day === 0 ? -1 : 6 - day;
+  const satDate = new Date(taipeiMs + offsetToSat * 24 * 3600 * 1000);
+  const weekendId = satDate.toISOString().slice(0, 10);
+  const isScheduledOpen = (day === 6 || day === 0) && hour >= 8 && hour < 18;
+  return { day: day, hour: hour, minute: minute, weekendId: weekendId, isScheduledOpen: isScheduledOpen };
+}
+
+function isWorldBossForceOpen_(ss) {
+  const rows = getSheet_(ss, SHEET_DEFS.APP_CONFIG).getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0] || '').trim() === 'world_boss_force_open') {
+      return String(rows[i][1] || '').trim() === '1';
+    }
+  }
+  return false;
+}
+
+function getOrCreateWeekendWorldBoss_(ss, weekendId) {
+  const sheet = ensureSheet_(ss, SHEET_DEFS.WORLD_BOSS);
+  const rows = sheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0] || '') === weekendId) {
+      return {
+        rowIdx: i + 1,
+        boss: {
+          weekendId: weekendId,
+          bossName: String(rows[i][1] || '週末滅世混沌巨龍'),
+          maxHp: Math.max(1000, Number(rows[i][2] || 36000)),
+          currentHp: Math.max(0, Number(rows[i][3] || 0)),
+          contributions: safeParseJson_(rows[i][4], {}),
+          recentHits: safeParseJson_(rows[i][5], []),
+          rewardClaimedUserIds: safeParseJson_(rows[i][6], []),
+          updatedAt: String(rows[i][7] || ''),
+        },
+      };
+    }
+  }
+  const studentCount = Math.max(
+    10,
+    getSheet_(ss, SHEET_DEFS.USERS)
+      .getDataRange()
+      .getValues()
+      .slice(1)
+      .filter(function (r) { return String(r[1]) === 'student'; }).length,
+  );
+  const maxHp = studentCount * 1800;
+  const now = new Date().toISOString();
+  const boss = {
+    weekendId: weekendId,
+    bossName: '週末限時世界王・真理裂隙巨龍',
+    maxHp: maxHp,
+    currentHp: maxHp,
+    contributions: {},
+    recentHits: [],
+    rewardClaimedUserIds: [],
+    updatedAt: now,
+  };
+  sheet.appendRow([
+    boss.weekendId,
+    boss.bossName,
+    boss.maxHp,
+    boss.currentHp,
+    '{}',
+    '[]',
+    '[]',
+    now,
+  ]);
+  return { rowIdx: sheet.getLastRow(), boss: boss };
+}
+
+function handleFetchWorldBoss_(body) {
+  const session = verifyToken_(body.token);
+  if (!session) return { ok: false, code: 'SESSION_EXPIRED', error: '登入憑證已失效' };
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const info = getTaipeiNowInfo_();
+  const forceOpen = isWorldBossForceOpen_(ss);
+  const isOpen = info.isScheduledOpen || forceOpen;
+  const rec = getOrCreateWeekendWorldBoss_(ss, info.weekendId);
+  return {
+    ok: true,
+    isOpen: isOpen,
+    forceOpen: forceOpen,
+    taipeiDay: info.day,
+    taipeiHour: info.hour,
+    boss: rec.boss,
+  };
+}
+
+function handleSubmitWorldBossHit_(body) {
+  const session = verifyToken_(body.token);
+  if (!session) return { ok: false, code: 'SESSION_EXPIRED', error: '登入憑證已失效' };
+  const rawDamage = Math.max(0, Math.min(8000, Math.round(Number(body.damageDealt) || 0)));
+  const subject = String(body.subject || 'mandarin');
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const info = getTaipeiNowInfo_();
+    const isOpen = info.isScheduledOpen || isWorldBossForceOpen_(ss);
+    if (!isOpen) {
+      return { ok: false, error: '全班世界魔王戰僅於每週六、日 08:00～18:00 限時開放喔！' };
+    }
+    const rec = getOrCreateWeekendWorldBoss_(ss, info.weekendId);
+    const boss = rec.boss;
+    const displayName = getUserDisplayName_(ss, session.userId);
+    const prevHp = boss.currentHp;
+    const applied = Math.min(prevHp, rawDamage);
+    boss.currentHp = Math.max(0, prevHp - applied);
+    const prevEntry = boss.contributions[session.userId] || { displayName: displayName, totalDamage: 0, hits: 0 };
+    boss.contributions[session.userId] = {
+      displayName: displayName,
+      totalDamage: Number(prevEntry.totalDamage || 0) + applied,
+      hits: Number(prevEntry.hits || 0) + 1,
+    };
+    boss.recentHits = [
+      {
+        id: 'wb-' + Date.now(),
+        userId: session.userId,
+        displayName: displayName,
+        subject: subject,
+        damage: applied,
+        createdAt: new Date().toISOString(),
+      },
+    ]
+      .concat(boss.recentHits || [])
+      .slice(0, 25);
+    boss.updatedAt = new Date().toISOString();
+
+    const sheet = ensureSheet_(ss, SHEET_DEFS.WORLD_BOSS);
+    sheet.getRange(rec.rowIdx, 1, 1, 8).setValues([
+      [
+        boss.weekendId,
+        boss.bossName,
+        boss.maxHp,
+        boss.currentHp,
+        JSON.stringify(boss.contributions),
+        JSON.stringify(boss.recentHits),
+        JSON.stringify(boss.rewardClaimedUserIds),
+        boss.updatedAt,
+      ],
+    ]);
+    return {
+      ok: true,
+      appliedDamage: applied,
+      defeatedNow: prevHp > 0 && boss.currentHp === 0,
+      boss: boss,
+    };
+  });
+}
+
+function handleClaimWorldBossReward_(body) {
+  const session = verifyToken_(body.token);
+  if (!session) return { ok: false, code: 'SESSION_EXPIRED', error: '登入憑證已失效' };
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const info = getTaipeiNowInfo_();
+    const rec = getOrCreateWeekendWorldBoss_(ss, info.weekendId);
+    const boss = rec.boss;
+    if (boss.currentHp > 0) return { ok: false, error: '全班世界大魔王尚未被討伐喔！' };
+    if (!boss.contributions[session.userId]) {
+      return { ok: false, error: '本週末至少參與過 1 次世界王討伐才能領取全班勝利獎勵喔！' };
+    }
+    if ((boss.rewardClaimedUserIds || []).indexOf(session.userId) >= 0) {
+      return { ok: false, error: '本週末的世界王獎勵已經領取過囉！' };
+    }
+
+    const rewardCoins = 300;
+    const rewardExp = 200;
+    const tac1 = SQUAD_TACTICAL_IDS_[Math.floor(Math.random() * SQUAD_TACTICAL_IDS_.length)];
+    const tac2 = SQUAD_TACTICAL_IDS_[Math.floor(Math.random() * SQUAD_TACTICAL_IDS_.length)];
+    const prog = loadProgressRow_(ss, session.userId) || createDefaultProgress_(session.userId);
+    prog.coins = Number(prog.coins || 0) + rewardCoins;
+    prog.exp = Number(prog.exp || 0) + rewardExp;
+    while (prog.exp >= prog.level * 100) {
+      prog.exp -= prog.level * 100;
+      prog.level += 1;
+    }
+    prog.inventoryIds = (prog.inventoryIds || []).concat([tac1, tac2]);
+    prog.updatedAt = new Date().toISOString();
+    saveProgressRow_(ss, prog);
+
+    boss.rewardClaimedUserIds = (boss.rewardClaimedUserIds || []).concat([session.userId]);
+    boss.updatedAt = new Date().toISOString();
+    const sheet = ensureSheet_(ss, SHEET_DEFS.WORLD_BOSS);
+    sheet.getRange(rec.rowIdx, 7, 1, 2).setValues([[JSON.stringify(boss.rewardClaimedUserIds), boss.updatedAt]]);
+
+    return {
+      ok: true,
+      rewardCoins: rewardCoins,
+      rewardExp: rewardExp,
+      tacticalNames: [SQUAD_TACTICAL_NAMES_[tac1] || tac1, SQUAD_TACTICAL_NAMES_[tac2] || tac2],
+      progress: prog,
+      boss: boss,
+    };
   });
 }
 

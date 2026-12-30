@@ -89,6 +89,76 @@ export interface ClassWrongStatRow {
   latestWrongAt: string;
 }
 
+export interface HonorBoardData {
+  updatedAt: string;
+  weeklyMostImproved: Array<{
+    userId: string;
+    displayName: string;
+    seatNo: string;
+    level: number;
+    weeklyAnswered: number;
+    weeklyCorrect: number;
+    weeklyRate: number;
+    growthScore: number;
+  }>;
+  powerRankings: Array<{
+    userId: string;
+    displayName: string;
+    seatNo: string;
+    level: number;
+    totalFloors: number;
+    score: number;
+  }>;
+  diligenceRankings: Array<{
+    userId: string;
+    displayName: string;
+    seatNo: string;
+    weeklyAnswered: number;
+    weeklyRate: number;
+    wrongRemaining: number;
+  }>;
+  squadProgress: Array<{
+    squadId: string;
+    name: string;
+    memberCount: number;
+    raidTier: number;
+    bossName: string;
+    currentHp: number;
+    maxHp: number;
+    progressPct: number;
+    brokenShields: number;
+    isWeakened: boolean;
+  }>;
+}
+
+export interface WorldBossState {
+  weekendId: string;
+  bossName: string;
+  maxHp: number;
+  currentHp: number;
+  contributions: Record<string, { displayName: string; totalDamage: number; hits: number }>;
+  recentHits: Array<{
+    id: string;
+    userId: string;
+    displayName: string;
+    subject: string;
+    damage: number;
+    createdAt: string;
+  }>;
+  rewardClaimedUserIds: string[];
+  updatedAt: string;
+}
+
+export interface WorldBossFetchResult {
+  ok: boolean;
+  isOpen: boolean;
+  forceOpen?: boolean;
+  taipeiDay?: number;
+  taipeiHour?: number;
+  boss: WorldBossState | null;
+  error?: string;
+}
+
 export interface IRepository {
   readonly mode: 'google_sheets' | 'local_mock';
   login(credentials: AuthCredentials): Promise<AuthResult>;
@@ -207,5 +277,22 @@ export interface IRepository {
     offerId: string,
     token: string,
   ): Promise<{ ok: boolean; progress?: PlayerProgress; error?: string }>;
+  fetchHonorBoard(token: string): Promise<{ ok: boolean; board: HonorBoardData | null; error?: string }>;
+  fetchWorldBoss(token: string): Promise<WorldBossFetchResult>;
+  submitWorldBossHit(
+    payload: { subject: Subject; damageDealt: number },
+    token: string,
+  ): Promise<{ ok: boolean; appliedDamage?: number; defeatedNow?: boolean; boss?: WorldBossState; error?: string }>;
+  claimWorldBossReward(
+    token: string,
+  ): Promise<{
+    ok: boolean;
+    rewardCoins?: number;
+    rewardExp?: number;
+    tacticalNames?: string[];
+    progress?: PlayerProgress;
+    boss?: WorldBossState;
+    error?: string;
+  }>;
   flushPendingQueue(): Promise<void>;
 }
