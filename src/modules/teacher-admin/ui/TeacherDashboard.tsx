@@ -741,31 +741,56 @@ export function TeacherDashboard({
     setDraftStudents((prev) => prev.filter((_, i) => i !== idx));
   }
 
-  async function handleSaveStudentsToSheet() {
+  async function handleSmartSyncStudentsToSheet() {
+    const valid = draftStudents.filter((s) => s.username.trim() && s.password.trim());
+    if (valid.length === 0) {
+      setCreateMessage(
+        '⚠️ 名單中沒有填寫密碼的學生（密碼欄留空代表維持原密碼）。請先輸入密碼，或按「一鍵產生 1～25 號帳密」／「全部隨機產生 6 位小寫英數密碼」後再同步！',
+      );
+      return;
+    }
     setCreating(true);
+    setUpdatingPwds(true);
     setCreateMessage('');
     try {
-      const valid = draftStudents.filter((s) => s.username.trim() && s.password.trim());
-      const res = await repository.batchCreateStudents(valid, token);
-      if (res.ok) {
-        void loadSummary();
-        if (unlockedVaultKey) {
-          void syncVaultWithRows(valid);
+      // 1. 先嘗試建立所有尚未存在於試算表的學生帳號
+      const createRes = await repository.batchCreateStudents(valid, token);
+      if (!createRes.ok) {
+        setCreateMessage(`⚠️ 同步失敗：${createRes.error ?? '請確認 GAS 連線設定'}`);
+        return;
+      }
+
+      // 2. 針對「已存在於試算表」且本次有填寫密碼的學生，自動更新其登入密碼
+      const skippedSet = new Set(createRes.skippedUsernames ?? []);
+      const existingToUpdate = valid.filter((r) => skippedSet.has(r.username.trim()));
+      let updatedCount = 0;
+      if (existingToUpdate.length > 0) {
+        const pwdRes = await repository.updateStudentPasswords(
+          existingToUpdate.map((r) => ({ username: r.username, password: r.password })),
+          token,
+        );
+        if (pwdRes.ok) {
+          updatedCount = pwdRes.updatedCount;
         }
-        const skippedNote =
-          res.skippedUsernames.length > 0 ? `（略過已存在帳號：${res.skippedUsernames.join('、')}）` : '';
-        if (repository.mode === 'google_sheets') {
-          setCreateMessage(`✅ 已成功寫入 Google 試算表「Users」與「PlayerProgress」分頁，建立 ${res.createdCount} 位學生帳號！${skippedNote}`);
-        } else {
-          setCreateMessage(
-            `⚠️ 目前為【本機測試模式】：已暫存 ${res.createdCount} 位學生於此瀏覽器（尚未寫入 Google 試算表）。請先在上方填入你的 GAS 網址以連線真實試算表！${skippedNote}`,
-          );
-        }
+      }
+
+      void loadSummary();
+      const vaultSynced = unlockedVaultKey ? await syncVaultWithRows(valid) : false;
+
+      if (repository.mode === 'google_sheets') {
+        setCreateMessage(
+          `✅ 智慧同步完成（上傳雲端資料）！新建 ${createRes.createdCount} 位學生帳號、更新 ${updatedCount} 位既有學生密碼！${
+            vaultSynced ? '（已同步加密存入教師密碼保險箱）' : ''
+          }（別忘了按「匯出個人小通知單」印發帳密）`,
+        );
       } else {
-        setCreateMessage(`⚠️ 建立失敗：${res.error ?? '請確認 GAS 連線設定'}`);
+        setCreateMessage(
+          `⚠️ 目前為【本機測試模式】：已暫存新建 ${createRes.createdCount} 位、更新 ${updatedCount} 位（尚未寫入 Google 試算表，請先在上方貼上 GAS 網址）。`,
+        );
       }
     } finally {
       setCreating(false);
+      setUpdatingPwds(false);
     }
   }
 
@@ -1042,22 +1067,15 @@ export function TeacherDashboard({
               </div>
               <button
                 type="button"
-                disabled={creating}
-                onClick={handleSaveStudentsToSheet}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-bold shadow-xs"
+                disabled={creating || updatingPwds}
+                onClick={() => void handleSmartSyncStudentsToSheet()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-indigo-600 hover:from-emerald-600 hover:to-indigo-700 disabled:opacity-60 text-white text-xs font-extrabold shadow-xs cursor-pointer"
+                title="自動偵測：不存在的帳號直接新建寫入試算表；已存在且有填密碼的帳號自動覆寫更新密碼（留空者維持原密碼）"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                {creating ? '寫入試算表中…' : '建立並寫入試算表'}
-              </button>
-              <button
-                type="button"
-                disabled={updatingPwds}
-                onClick={() => void handleSyncPasswordsToSheet()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-bold shadow-xs"
-                title="將下方名單中已填寫的新密碼上傳並覆寫更新至 Google 試算表（留空者維持原密碼）"
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-                {updatingPwds ? '上傳雲端密碼中…' : '同步更新密碼至試算表（上傳雲端資料）'}
+                {creating || updatingPwds
+                  ? '智慧上傳雲端資料中…'
+                  : '✨ 智慧同步至試算表（自動建帳＋更新密碼・上傳雲端資料）'}
               </button>
               <button
                 type="button"
