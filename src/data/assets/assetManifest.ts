@@ -63,22 +63,55 @@ export const REGISTERED_ASSETS: Record<AssetCategory, readonly string[]> = {
     'mnt_pegasus',
     'mnt_mechadragon',
   ],
-  'hero-classes': ['class_swordsman', 'class_mage', 'class_archer', 'class_rogue'],
+  'hero-classes': [
+    'class_swordsman',
+    'class_mage',
+    'class_archer',
+    'class_rogue',
+    'hero_swordsman_base',
+    'hero_swordsman_epic',
+    'hero_mage_base',
+    'hero_mage_epic',
+    'hero_archer_base',
+    'hero_archer_epic',
+    'hero_rogue_base',
+    'hero_rogue_epic',
+  ],
   'gear-icons': [
     'gear_sw_basic',
+    'gear_sw_rare',
     'gear_sw_epic',
+    'gear_sw_legendary',
+    'gear_sw_eternal',
     'gear_mg_basic',
+    'gear_mg_rare',
     'gear_mg_epic',
+    'gear_mg_legendary',
+    'gear_mg_eternal',
     'gear_ar_basic',
+    'gear_ar_rare',
     'gear_ar_epic',
+    'gear_ar_legendary',
+    'gear_ar_eternal',
     'gear_rg_basic',
+    'gear_rg_rare',
     'gear_rg_epic',
+    'gear_rg_legendary',
+    'gear_rg_eternal',
     'gear_armor_basic',
+    'gear_armor_rare',
     'gear_armor_epic',
+    'gear_armor_legendary',
+    'gear_armor_eternal',
     'gear_outfit_basic',
+    'gear_outfit_rare',
     'gear_outfit_epic',
+    'gear_outfit_legendary',
+    'gear_outfit_eternal',
     'gear_acc_basic',
     'gear_acc_epic',
+    'gear_acc_legendary',
+    'gear_acc_eternal',
   ],
   island: [
     'isl_bg_meadow',
@@ -129,7 +162,7 @@ export function getAssetUrl(category: AssetCategory, id: string): string | null 
 }
 
 /**
- * 取得裝備卡片專用 Nano Banana 精繪圖示（先找專屬 ID，找不到則依部位、職業與階級自動對應精繪代表款）
+ * 取得裝備卡片專用 Nano Banana 精繪圖示（先找專屬 ID，找不到則依部位、職業與全 7 階自動對應分階精繪款）
  */
 export function getGearIconUrl(item: {
   id: string;
@@ -139,8 +172,18 @@ export function getGearIconUrl(item: {
 }): string | null {
   const direct = getAssetUrl('gear-icons', item.id);
   if (direct) return direct;
-  const isHighTier = ['epic', 'legendary', 'mythic', 'eternal'].includes(item.rarity);
-  const tier = isHighTier ? 'epic' : 'basic';
+
+  const tierMap: Record<string, string> = {
+    common: 'basic',
+    uncommon: 'basic',
+    rare: 'rare',
+    epic: 'epic',
+    legendary: 'legendary',
+    mythic: 'legendary',
+    eternal: 'eternal',
+  };
+  const tier = tierMap[item.rarity] ?? 'basic';
+
   if (item.slot === 'weapon') {
     const clsKey =
       item.classReq === 'mage'
@@ -150,9 +193,56 @@ export function getGearIconUrl(item: {
           : item.classReq === 'rogue'
             ? 'rg'
             : 'sw';
-    return getAssetUrl('gear-icons', `gear_${clsKey}_${tier}`);
+    return (
+      getAssetUrl('gear-icons', `gear_${clsKey}_${tier}`) ??
+      getAssetUrl('gear-icons', `gear_${clsKey}_epic`) ??
+      getAssetUrl('gear-icons', `gear_${clsKey}_basic`)
+    );
   }
-  if (item.slot === 'armor') return getAssetUrl('gear-icons', `gear_armor_${tier}`);
-  if (item.slot === 'outfit') return getAssetUrl('gear-icons', `gear_outfit_${tier}`);
-  return getAssetUrl('gear-icons', `gear_acc_${tier}`);
+  if (item.slot === 'armor') {
+    return (
+      getAssetUrl('gear-icons', `gear_armor_${tier}`) ??
+      getAssetUrl('gear-icons', 'gear_armor_epic') ??
+      getAssetUrl('gear-icons', 'gear_armor_basic')
+    );
+  }
+  if (item.slot === 'outfit') {
+    return (
+      getAssetUrl('gear-icons', `gear_outfit_${tier}`) ??
+      getAssetUrl('gear-icons', 'gear_outfit_epic') ??
+      getAssetUrl('gear-icons', 'gear_outfit_basic')
+    );
+  }
+  return (
+    getAssetUrl('gear-icons', `gear_acc_${tier}`) ??
+    getAssetUrl('gear-icons', 'gear_acc_epic') ??
+    getAssetUrl('gear-icons', 'gear_acc_basic')
+  );
+}
+
+/**
+ * 取得主角 Nano Banana 精繪立繪（依武器推測職業，若穿戴史詩／傳說／神話／永恆裝備自動進化為高階神裝造型）
+ */
+export function getHeroSpriteUrl(
+  equipment?: { weaponId?: string | null; armorId?: string | null; accessoryId?: string | null },
+  outfitId?: string | null,
+  explicitClass?: 'swordsman' | 'mage' | 'archer' | 'rogue',
+): string | null {
+  const wid = equipment?.weaponId ?? '';
+  const cls: 'swordsman' | 'mage' | 'archer' | 'rogue' =
+    explicitClass ??
+    (wid.startsWith('mg_')
+      ? 'mage'
+      : wid.startsWith('ar_')
+        ? 'archer'
+        : wid.startsWith('rg_')
+          ? 'rogue'
+          : 'swordsman');
+
+  const ids = [wid, equipment?.armorId ?? '', equipment?.accessoryId ?? '', outfitId ?? ''].join(' ');
+  const isHighTier = /(epic|legendary|mythic|eternal|valiant|excalibur|solaris|genesis|astral|phoenix|cosmos|celestial|void|titan|scholar|ranger|archmage)/i.test(
+    ids,
+  );
+  const tier = isHighTier ? 'epic' : 'base';
+  return getAssetUrl('hero-classes', `hero_${cls}_${tier}`);
 }

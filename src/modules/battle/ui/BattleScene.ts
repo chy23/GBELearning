@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { AvatarConfig, BattleMode, EquipmentSlots, PetState } from '@core/types';
-import { getAssetUrl } from '@data/assets/assetManifest';
+import { getAssetUrl, getHeroSpriteUrl } from '@data/assets/assetManifest';
 import { buildAvatarDataUrl } from '@modules/avatar';
 import { getPetBattleTextureUrl } from '@modules/pet';
 import { getMountBattleTextureUrl } from '@modules/mount';
@@ -173,8 +173,14 @@ export class BattleScene extends Phaser.Scene {
       .setDepth(20);
 
     // 2. 載入高解析主角、坐騎、寵物與怪物貼圖（優先採用 AssetManifest 精繪 PNG，失敗自動退回 SVG）
+    const heroTexUrl =
+      this.initData.avatar.renderMode === 'custom_svg'
+        ? buildAvatarDataUrl(this.initData.avatar, this.initData.equipment)
+        : getHeroSpriteUrl(this.initData.equipment, this.initData.avatar.outfitId) ??
+          buildAvatarDataUrl(this.initData.avatar, this.initData.equipment);
+
     this.loadImageTexture(
-      buildAvatarDataUrl(this.initData.avatar, this.initData.equipment),
+      heroTexUrl,
       `hero-${Date.now()}`,
       (key) => {
         this.heroTexKey = key;

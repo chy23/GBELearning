@@ -92,6 +92,25 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.13.0',
+    date: '2026-12-30',
+    headline: '主角全面升級 Nano Banana 3 四大職業精繪立繪（初階／史詩神裝進化）＋全 7 階裝備獨立圖示',
+    items: [
+      {
+        category: '美術',
+        title: '新增 8 張四大職業精繪主角立繪，隨職業與史詩以上裝備自動進化造型',
+        details:
+          '透過 Nano Banana 3 繪製劍士、法師、弓箭手、盜賊之「初階冒險裝」與「史詩神裝」共 8 張 512×512 原生透明主角立繪，自動套用於大廳、戰鬥舞台、裝備頁與 2.5D 小島；捏臉工作室保留「✨ 精繪奇幻立繪 / 🎨 256色自訂捏臉」一鍵自由切換。',
+      },
+      {
+        category: '美術',
+        title: '補齊 20 張分階裝備與服裝精繪圖示（累計 34 張涵蓋全 7 階稀有度外觀）',
+        details:
+          '新增稀有、傳說、神話、永恆各階獨立武器、防具、衣服與飾品精繪圖示，讓商店、背包與裝備頁從新手鐵裝到永恆神裝每一階都有截然不同的視覺升級感。',
+      },
+    ],
+  },
+  {
     version: 'v1.12.1',
     date: '2026-12-30',
     headline: '全面實裝 28 張裝備、寵物服飾點心與四大職業 Nano Banana 3 精繪圖示',

@@ -41,6 +41,7 @@ export function AvatarStudio({ progress, onBack, onOpenEquipment }: AvatarStudio
     soundVfx.playClick();
     setAvatar((prev) => ({
       ...prev,
+      renderMode: 'custom_svg',
       skinColor: pickRandom(SKIN_COLORS).value,
       hairStyle: pickRandom(HAIR_STYLES).id,
       hairColor: pickRandom(HAIR_COLORS).value,
@@ -127,14 +128,53 @@ export function AvatarStudio({ progress, onBack, onOpenEquipment }: AvatarStudio
 
       <div className="grid lg:grid-cols-12 gap-6">
         {/* 左側即時預覽 */}
-        <div className="lg:col-span-5">
+        <div className="lg:col-span-5 space-y-3">
+          <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1.5 rounded-2xl">
+            <button
+              type="button"
+              onClick={() => {
+                soundVfx.playClick();
+                setAvatar((prev) => ({ ...prev, renderMode: 'illustrated' }));
+                setSavedNotice(false);
+              }}
+              className={`py-2 px-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                avatar.renderMode !== 'custom_svg'
+                  ? 'bg-white text-indigo-700 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              ✨ 精繪奇幻立繪
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundVfx.playClick();
+                setAvatar((prev) => ({ ...prev, renderMode: 'custom_svg' }));
+                setSavedNotice(false);
+              }}
+              className={`py-2 px-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                avatar.renderMode === 'custom_svg'
+                  ? 'bg-white text-amber-700 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              🎨 256色自訂捏臉
+            </button>
+          </div>
+
           <div className="clay-card bg-gradient-to-b from-sky-100 via-indigo-50 to-amber-50 p-6 flex flex-col items-center justify-center relative overflow-hidden min-h-60 sm:min-h-80">
             <div className="absolute inset-x-10 bottom-10 h-10 rounded-full bg-indigo-200/50 blur-md" />
             <AvatarPreview
               avatar={avatar}
               equipment={progress.equipment}
+              heroClass={progress.heroClass}
               className="w-48 h-52 sm:w-60 sm:h-64 relative z-10"
             />
+            <p className="relative z-10 mt-2 text-[11px] font-bold text-slate-500 text-center">
+              {avatar.renderMode !== 'custom_svg'
+                ? '精繪立繪會隨「職業」與「史詩以上神裝」自動進化造型！'
+                : '調整右側臉型、髮型與 256 色調色盤可自由客製專屬角色'}
+            </p>
           </div>
         </div>
 

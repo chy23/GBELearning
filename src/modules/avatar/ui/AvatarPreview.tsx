@@ -1,15 +1,26 @@
 import { useMemo } from 'react';
-import type { AvatarConfig, EquipmentSlots } from '@core/types';
+import type { AvatarConfig, EquipmentSlots, HeroClass } from '@core/types';
+import { getHeroSpriteUrl } from '@data/assets/assetManifest';
 import { buildAvatarDataUrl } from '../logic/avatarSvgBuilder';
 
 interface AvatarPreviewProps {
   avatar: AvatarConfig;
   equipment?: EquipmentSlots;
+  heroClass?: HeroClass;
   className?: string;
 }
 
-export function AvatarPreview({ avatar, equipment, className = 'w-44 h-48' }: AvatarPreviewProps) {
-  const dataUrl = useMemo(() => buildAvatarDataUrl(avatar, equipment), [avatar, equipment]);
+export function AvatarPreview({ avatar, equipment, heroClass, className = 'w-44 h-48' }: AvatarPreviewProps) {
+  const illustratedUrl = useMemo(() => {
+    if (avatar.renderMode === 'custom_svg') return null;
+    return getHeroSpriteUrl(equipment, avatar.outfitId, heroClass);
+  }, [avatar.renderMode, avatar.outfitId, equipment, heroClass]);
+
+  const dataUrl = useMemo(
+    () => (illustratedUrl ? illustratedUrl : buildAvatarDataUrl(avatar, equipment)),
+    [illustratedUrl, avatar, equipment],
+  );
+
   return (
     <img
       src={dataUrl}

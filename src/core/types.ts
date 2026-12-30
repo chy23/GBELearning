@@ -32,6 +32,8 @@ export interface AvatarConfig {
   outfitPrimaryColor: string;
   outfitSecondaryColor: string;
   outfitPattern: 'none' | 'stripes' | 'dots' | 'stars';
+  /** 主角顯示模式：illustrated = Nano Banana 精繪職業立繪（預設），custom_svg = 256 色自訂捏臉紙娃娃 */
+  renderMode?: 'illustrated' | 'custom_svg';
 }
 
 export interface EquipmentSlots {
