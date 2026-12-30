@@ -25,6 +25,59 @@ export function MountStableView({ progress, onBack }: MountStableViewProps) {
   const todayKey = `mount_patrol_${new Date().toISOString().slice(0, 10)}`;
   const patrolUsed = progress.dailyBattleCounts?.[todayKey] ?? 0;
   const patrolRemaining = Math.max(0, 2 - patrolUsed);
+  const growth = getGrowthState(progress);
+  const floors = progress.floors ?? { mandarin: 1, math: 1, social: 1, demon: 1 };
+  const totalClearedFloors =
+    Math.max(0, (floors.mandarin ?? 1) - 1) +
+    Math.max(0, (floors.math ?? 1) - 1) +
+    Math.max(0, (floors.social ?? 1) - 1) +
+    Math.max(0, (floors.demon ?? 1) - 1);
+
+  const achievementMounts = [
+    {
+      mountId: 'mnt_griffin',
+      title: '🦅 星翼獅鷲（史詩・免費領取）',
+      requirement: '角色等級達 Lv.15',
+      current: progress.level,
+      target: 15,
+    },
+    {
+      mountId: 'mnt_pegasus',
+      title: '🦄 彩虹天馬（傳說・免費領取）',
+      requirement: '累計完成 30 題錯題訂正',
+      current: growth.wrongMasteredTotal,
+      target: 30,
+    },
+    {
+      mountId: 'mnt_mechadragon',
+      title: '🐉 深淵星辰魔龍（神話・免費領取）',
+      requirement: '累計通關 45 層關卡',
+      current: totalClearedFloors,
+      target: 45,
+    },
+  ];
+
+  async function handleClaimAchievementMount(mountId: string) {
+    if (ownedIds.has(mountId) || busy) return;
+    setBusy(true);
+    try {
+      soundVfx.playMountSummon();
+      await appStore.updateProgress(
+        (prev) => ({
+          ...prev,
+          mounts: [
+            ...(prev.mounts ?? []).map((m) => ({ ...m, isEquipped: false })),
+            { mountId, unlockedAt: new Date().toISOString(), isEquipped: true },
+          ],
+          updatedAt: new Date().toISOString(),
+        }),
+        `mount_claim_ach_${mountId}`,
+      );
+      setNotice(`🏆 達成學習成就！已免費領取並騎乘【${MOUNT_BY_ID[mountId]?.name}】！`);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleMountPatrol() {
     if (!equipped || patrolRemaining <= 0 || busy) return;
@@ -204,6 +257,68 @@ export function MountStableView({ progress, onBack }: MountStableViewProps) {
           </div>
         </div>
       )}
+
+      {/* 🏆 學習成就免費解鎖傳奇坐騎面板 */}
+      <div className="clay-card p-5 space-y-3 bg-gradient-to-r from-amber-50/80 via-white to-violet-50/70">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="font-display text-base font-extrabold text-slate-900">
+              🏆 學習成就免費領取傳奇坐騎（免花徽章）
+            </h3>
+            <p className="text-xs text-slate-500">
+              只要認真升級、訂正錯題或累積通關，就能直接免費把史詩／傳說／神話坐騎帶回家！
+            </p>
+          </div>
+        </div>
+        <div className="grid sm:grid-cols-3 gap-3">
+          {achievementMounts.map((ach) => {
+            const owned = ownedIds.has(ach.mountId);
+            const reached = ach.current >= ach.target;
+            const pct = Math.min(100, Math.round((ach.current / ach.target) * 100));
+            return (
+              <div
+                key={ach.mountId}
+                className="rounded-2xl bg-white border-2 border-amber-200/80 p-3.5 flex flex-col justify-between gap-2.5"
+              >
+                <div>
+                  <div className="text-xs font-extrabold text-slate-900">{ach.title}</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">{ach.requirement}</div>
+                  <div className="mt-2 flex items-center justify-between text-[11px] font-extrabold text-indigo-700">
+                    <span>進度</span>
+                    <span>
+                      {Math.min(ach.current, ach.target)} / {ach.target}
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden mt-1">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-500 transition-all"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+                {owned ? (
+                  <div className="w-full py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-[11px] font-extrabold text-center">
+                    ✅ 已擁有此坐騎
+                  </div>
+                ) : reached ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleClaimAchievementMount(ach.mountId)}
+                    className="clay-btn w-full py-1.5 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs font-extrabold"
+                  >
+                    🎁 達成成就！免費領取
+                  </button>
+                ) : (
+                  <div className="w-full py-1.5 rounded-xl bg-slate-100 text-slate-500 text-[11px] font-bold text-center">
+                    還差 {ach.target - ach.current} 即可免費領取
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {MOUNT_CATALOG.map((mnt) => {

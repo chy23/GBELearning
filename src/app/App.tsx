@@ -29,6 +29,7 @@ import {
 import { HERO_CLASSES } from '@data/catalogs/equipmentCatalog';
 import { getActivePet, PetPreview, PetStudioView } from '@modules/pet';
 import { getEquippedMount, MountPreview, MountStableView } from '@modules/mount';
+import { getGrowthState, getPetEvolutionStage } from '@modules/growth-synergy';
 import { IslandHomeView } from '@modules/island';
 import { getDailyPatrolQuests, LearningAnalyticsView } from '@modules/learning-analytics';
 import {
@@ -439,6 +440,7 @@ export function App() {
             >
               <Coins className="w-4 h-4 text-amber-600" />
               {progress.coins}
+              {activeWorld.id === 'job_life_island' ? ` ${activeWorld.terms.currencyUnit}` : ''}
             </div>
 
             {/* 桌機／橫向平板導覽列（手機與直向平板改由底部拇指導覽列操作） */}
@@ -857,6 +859,7 @@ export function App() {
                   <AvatarPreview
                     avatar={progress.avatar}
                     equipment={progress.equipment}
+                    transmog={getGrowthState(progress).transmog}
                     heroClass={progress.heroClass}
                     isNovice={novice}
                     className="w-24 h-28"
@@ -873,6 +876,7 @@ export function App() {
                       speciesId={activePet.speciesId}
                       outfitId={activePet.outfitId}
                       accessoryId={activePet.accessoryId}
+                      evolutionStage={getPetEvolutionStage(activePet.level).stage}
                       className="w-14 h-14"
                     />
                   </button>
@@ -901,7 +905,19 @@ export function App() {
                   </span>
                 </div>
                 <h2 className="font-display text-2xl font-extrabold tracking-tight">
-                  守望者・{user.displayName} 的冒險營地
+                  {activeWorld.id === 'job_life_island'
+                    ? `💼 職人・${user.displayName} 的夢想打工總部`
+                    : activeWorld.id === 'rhythm_planet'
+                      ? `🎤 練習生・${user.displayName} 的星系練習室`
+                      : activeWorld.id === 'knowledge_monopoly'
+                        ? `🎲 大亨・${user.displayName} 的富豪地產總部`
+                        : activeWorld.id === 'cyber_debugger'
+                          ? `💻 除錯員・${user.displayName} 的方舟終端機`
+                          : activeWorld.id === 'galactic_chef'
+                            ? `🍳 小當家・${user.displayName} 的星際廚房`
+                            : activeWorld.id === 'mystery_detective'
+                              ? `🔍 偵探・${user.displayName} 的迷霧事務所`
+                              : `守望者・${user.displayName} 的冒險營地`}
                 </h2>
                 <div className="max-w-xs">
                   <div className="flex justify-between text-[11px] font-bold text-blue-100 mb-1">

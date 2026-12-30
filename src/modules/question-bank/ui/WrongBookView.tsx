@@ -66,7 +66,9 @@ export function WrongBookView({
               <BookMarked className="w-5 h-5 text-rose-500" /> {getStoryWorldRuntime().terms.wrongBookName}
             </h2>
             <p className="text-xs text-slate-500">
-              答錯的題目都會自動收錄在這裡！透過「錯題複習戰」答對即可消除錯題並獲得雙倍獎勵。
+              {getStoryWorldRuntime().id === 'job_life_island'
+                ? '每次客訴與工作失誤都會收錄在「SOP 失誤筆記」！複習答對即可消除紀錄並領雙倍薪資，每訂正 3 題再送 1 顆智慧果實！'
+                : '答錯的題目都會自動收錄在這裡！透過「錯題複習戰」答對即可消除錯題並獲得雙倍獎勵，每訂正 3 題再送 1 顆寵物智慧果實！'}
             </p>
           </div>
         </div>
