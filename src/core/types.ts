@@ -127,6 +127,10 @@ export interface Question {
   /** 答錯時強制顯示的錯題說明 */
   explanation: string;
   difficulty: 1 | 2 | 3;
+  /** 題庫來源中繼資料（選填，向下相容舊題庫） */
+  publisher?: string;
+  gradeSemester?: string;
+  packName?: string;
 }
 
 export interface AnswerLog {

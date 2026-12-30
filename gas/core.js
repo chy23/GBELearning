@@ -60,6 +60,9 @@ const SHEET_DEFS = {
       '錯題說明 (explanation)',
       '難度 (difficulty)',
       '簡答同義詞 (accepted_answers)',
+      '出版社 (publisher)',
+      '年級學期 (grade_semester)',
+      '題庫包名稱 (pack_name)',
     ],
   },
   Q_MATH: {
@@ -80,6 +83,9 @@ const SHEET_DEFS = {
       '錯題說明 (explanation)',
       '難度 (difficulty)',
       '簡答同義詞 (accepted_answers)',
+      '出版社 (publisher)',
+      '年級學期 (grade_semester)',
+      '題庫包名稱 (pack_name)',
     ],
   },
   Q_SOCIAL: {
@@ -100,6 +106,9 @@ const SHEET_DEFS = {
       '錯題說明 (explanation)',
       '難度 (difficulty)',
       '簡答同義詞 (accepted_answers)',
+      '出版社 (publisher)',
+      '年級學期 (grade_semester)',
+      '題庫包名稱 (pack_name)',
     ],
   },
   LOGS: {
@@ -178,6 +187,10 @@ function handlePost(body) {
       return jsonResponse_(handleUpdateTeacherCredentials_(body));
     case 'importQuestions':
       return jsonResponse_(handleImportQuestions_(body));
+    case 'batchTagQuestions':
+      return jsonResponse_(handleBatchTagQuestions_(body));
+    case 'deleteQuestionPack':
+      return jsonResponse_(handleDeleteQuestionPack_(body));
     case 'upgradeBilingualHeaders':
       return jsonResponse_(handleUpgradeBilingualHeaders_(body));
     case 'fetchStudentSnapshot':
@@ -452,6 +465,9 @@ function handleFetchQuestions_(body) {
       explanation: String(r[11] || ''),
       difficulty: Number(r[12]) || 1,
       acceptedAnswers: r[13] ? String(r[13]).split('|').map(function (s) { return s.trim(); }).filter(Boolean) : undefined,
+      publisher: r[14] ? String(r[14]).trim() || undefined : undefined,
+      gradeSemester: r[15] ? String(r[15]).trim() || undefined : undefined,
+      packName: r[16] ? String(r[16]).trim() || undefined : undefined,
     });
   }
   return { ok: true, questions: questions };
@@ -653,15 +669,102 @@ function handleImportQuestions_(body) {
         sanitizeCell_(String(q.explanation || '')),
         Number(q.difficulty || 1),
         sanitizeCell_(Array.isArray(q.acceptedAnswers) ? q.acceptedAnswers.join('|') : ''),
+        sanitizeCell_(String(q.publisher || '').trim()),
+        sanitizeCell_(String(q.gradeSemester || '').trim()),
+        sanitizeCell_(String(q.packName || '').trim()),
       ]);
       existingIds[qid] = true;
     }
 
     if (toWrite.length > 0) {
-      sheet.getRange(sheet.getLastRow() + 1, 1, toWrite.length, 14).setValues(toWrite);
+      sheet.getRange(sheet.getLastRow() + 1, 1, toWrite.length, 17).setValues(toWrite);
     }
 
     return { ok: true, importedCount: toWrite.length };
+  });
+}
+
+function handleBatchTagQuestions_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, updatedCount: 0, error: '僅限教師補標題庫來源' };
+  }
+  const map = {
+    mandarin: SHEET_DEFS.Q_MANDARIN,
+    math: SHEET_DEFS.Q_MATH,
+    social: SHEET_DEFS.Q_SOCIAL,
+  };
+  const def = map[body.subject];
+  if (!def) return { ok: false, updatedCount: 0, error: '無效的領域：' + body.subject };
+
+  const publisher = sanitizeCell_(String(body.publisher || '').trim());
+  const gradeSemester = sanitizeCell_(String(body.gradeSemester || '').trim());
+  const packName = sanitizeCell_(String(body.packName || '').trim());
+  const onlyUntagged = body.onlyUntagged !== false;
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = getSheet_(ss, def);
+    // 確保第 15～17 欄標題已存在
+    sheet.getRange(1, 1, 1, def.headers.length).setValues([def.headers]);
+    const lastRow = sheet.getLastRow();
+    if (lastRow <= 1) return { ok: true, updatedCount: 0 };
+
+    const range = sheet.getRange(2, 15, lastRow - 1, 3);
+    const metaValues = range.getValues();
+    let updatedCount = 0;
+
+    for (let i = 0; i < metaValues.length; i++) {
+      const curPub = String(metaValues[i][0] || '').trim();
+      const curGrade = String(metaValues[i][1] || '').trim();
+      const curPack = String(metaValues[i][2] || '').trim();
+      const isUntagged = !curPub && !curGrade && !curPack;
+
+      if (!onlyUntagged || isUntagged) {
+        metaValues[i][0] = publisher || curPub;
+        metaValues[i][1] = gradeSemester || curGrade;
+        metaValues[i][2] = packName || curPack;
+        updatedCount += 1;
+      }
+    }
+
+    if (updatedCount > 0) {
+      range.setValues(metaValues);
+    }
+    return { ok: true, updatedCount: updatedCount };
+  });
+}
+
+function handleDeleteQuestionPack_(body) {
+  const session = verifyToken_(body.token);
+  if (!session || session.role !== 'teacher') {
+    return { ok: false, deletedCount: 0, error: '僅限教師刪除題庫包' };
+  }
+  const map = {
+    mandarin: SHEET_DEFS.Q_MANDARIN,
+    math: SHEET_DEFS.Q_MATH,
+    social: SHEET_DEFS.Q_SOCIAL,
+  };
+  const def = map[body.subject];
+  if (!def) return { ok: false, deletedCount: 0, error: '無效的領域：' + body.subject };
+
+  const targetPack = String(body.packName || '').trim();
+  if (!targetPack) return { ok: false, deletedCount: 0, error: '缺少題庫包名稱' };
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = getSheet_(ss, def);
+    const rows = sheet.getDataRange().getValues();
+    let deletedCount = 0;
+    // 由下往上刪除避免列索引位移
+    for (let i = rows.length - 1; i >= 1; i--) {
+      const rowPack = String(rows[i][16] || '').trim() || '未分類預設題庫';
+      if (rowPack === targetPack) {
+        sheet.deleteRow(i + 1);
+        deletedCount += 1;
+      }
+    }
+    return { ok: true, deletedCount: deletedCount };
   });
 }
 
@@ -693,13 +796,38 @@ function ensureSheet_(ss, def) {
   return sheet;
 }
 
+function getActiveStoryProfileId_(ss) {
+  try {
+    const sheet = getSheet_(ss, SHEET_DEFS.APP_CONFIG);
+    const rows = sheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0] || '').trim() === 'active_story_profile_id') {
+        const val = String(rows[i][1] || '').trim();
+        return val || 'default';
+      }
+    }
+  } catch (e) {
+    // ignore
+  }
+  return 'default';
+}
+
+function getProgressRowKey_(userId, profileId) {
+  const pid = String(profileId || 'default').trim();
+  if (!pid || pid === 'default') return String(userId);
+  return String(userId) + '::' + pid;
+}
+
 function loadProgressRow_(ss, userId) {
   const sheet = getSheet_(ss, SHEET_DEFS.PROGRESS);
   const rows = sheet.getDataRange().getValues();
+  const profileId = getActiveStoryProfileId_(ss);
+  const rowKey = getProgressRowKey_(userId, profileId);
   for (let i = 1; i < rows.length; i++) {
-    if (String(rows[i][0]) === userId) {
+    if (String(rows[i][0]) === rowKey) {
       const r = rows[i];
       const fallback = createDefaultProgress_(userId);
+      const skillsObj = safeParseJson_(r[17], {});
       return {
         schemaVersion: Number(r[1]) || CONFIG.SAVE_SCHEMA_VERSION,
         userId: userId,
@@ -718,9 +846,9 @@ function loadProgressRow_(ss, userId) {
         dailyBattleCounts: safeParseJson_(r[14], fallback.dailyBattleCounts),
         floors: safeParseJson_(r[15], fallback.floors),
         heroClass: String(r[16] || fallback.heroClass),
-        classLocked: Boolean(safeParseJson_(r[17], {}).classLocked),
-        skillLevels: safeParseJson_(r[17], {}).skillLevels || {},
-        spentSkillPoints: Number(safeParseJson_(r[17], {}).spentSkillPoints || 0),
+        classLocked: Boolean(skillsObj.classLocked),
+        skillLevels: skillsObj.skillLevels || {},
+        spentSkillPoints: Number(skillsObj.spentSkillPoints || 0),
       };
     }
   }
@@ -730,13 +858,15 @@ function loadProgressRow_(ss, userId) {
 function saveProgressRow_(ss, progress) {
   const sheet = getSheet_(ss, SHEET_DEFS.PROGRESS);
   const rows = sheet.getDataRange().getValues();
+  const profileId = getActiveStoryProfileId_(ss);
+  const rowKey = getProgressRowKey_(progress.userId, profileId);
   const skillsPayload = {
     classLocked: Boolean(progress.classLocked),
     skillLevels: progress.skillLevels || {},
     spentSkillPoints: Number(progress.spentSkillPoints || 0),
   };
   const rowData = [
-    progress.userId,
+    rowKey,
     progress.schemaVersion || CONFIG.SAVE_SCHEMA_VERSION,
     progress.level || 1,
     progress.exp || 0,
@@ -757,7 +887,7 @@ function saveProgressRow_(ss, progress) {
   ];
 
   for (let i = 1; i < rows.length; i++) {
-    if (String(rows[i][0]) === progress.userId) {
+    if (String(rows[i][0]) === rowKey) {
       sheet.getRange(i + 1, 1, 1, rowData.length).setValues([rowData]);
       return;
     }

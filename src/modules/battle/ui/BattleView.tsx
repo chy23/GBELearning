@@ -14,6 +14,7 @@ import {
 import { soundVfx } from '@modules/sound-vfx';
 import { getActivePet } from '@modules/pet';
 import { getEquippedMount } from '@modules/mount';
+import { filterQuestionsByScope, loadLocalQuestionScope } from '@modules/question-bank-manager';
 import { getUnlockedBattleSkills } from '@modules/skills';
 import type { SkillComputedStats } from '@modules/skills';
 import {
@@ -110,7 +111,10 @@ export function BattleView({
       } else {
         allQuestions = await loadSubjectQuestions(subject, token);
       }
-      const deck = buildBattleDeck(allQuestions, {
+      const scopedQuestions = isReviewMode
+        ? allQuestions
+        : filterQuestionsByScope(allQuestions, loadLocalQuestionScope());
+      const deck = buildBattleDeck(scopedQuestions, {
         count: 24,
         wrongBookOnly: isReviewMode,
         wrongBook: progress.wrongBook,

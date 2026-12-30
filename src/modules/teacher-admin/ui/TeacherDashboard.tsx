@@ -22,6 +22,26 @@ import {
 } from '@modules/index';
 import type { ModuleId, ModuleToggleMap } from '@modules/index';
 import { parseQuestionsFromFile, parseStudentsFromCsv } from '../logic/importParsers';
+import {
+  ALL_STORY_SWITCHED_MODULES,
+  getStoryPackById,
+  loadLocalStoryConfig,
+  parseStoryConfig,
+  resolveStorySwitchPlan,
+  saveLocalStoryConfig,
+  STORY_CONFIG_KEY,
+  STORY_PACKS,
+  STORY_PROFILE_KEY,
+} from '@modules/story-theme';
+import type { StoryConfigState } from '@modules/story-theme';
+import {
+  loadLocalQuestionScope,
+  parseQuestionScope,
+  QUESTION_SCOPE_KEY,
+  QuestionBankManagerPanel,
+  saveLocalQuestionScope,
+} from '@modules/question-bank-manager';
+import type { QuestionScopeConfig } from '@modules/question-bank-manager';
 import { StudentSlipsModal } from './StudentSlipsModal';
 import gasCodeRaw from '../../../../gas/Code.gs?raw';
 import {
@@ -109,6 +129,11 @@ export function TeacherDashboard({
   const [moduleToggles, setModuleToggles] = useState<ModuleToggleMap>(() => loadLocalModuleToggles());
   const [savingModules, setSavingModules] = useState(false);
   const [moduleSaveMsg, setModuleSaveMsg] = useState('');
+  const [storyConfig, setStoryConfig] = useState<StoryConfigState>(() => loadLocalStoryConfig());
+  const [pendingStoryId, setPendingStoryId] = useState<string | null>(null);
+  const [savingStory, setSavingStory] = useState(false);
+  const [storySaveMsg, setStorySaveMsg] = useState('');
+  const [scopeConfig, setScopeConfig] = useState<QuestionScopeConfig>(() => loadLocalQuestionScope());
   const [summaryRows, setSummaryRows] = useState<ClassSummaryRow[]>([]);
   const [wrongStats, setWrongStats] = useState<ClassWrongStatRow[]>([]);
   const [wrongSubjectFilter, setWrongSubjectFilter] = useState<'all' | Subject>('all');
@@ -169,14 +194,54 @@ export function TeacherDashboard({
     }
   }, [tab]);
 
-  async function handleUploadQuestionFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  async function handleConfirmStorySwitch(continueProgress: boolean) {
+    if (!pendingStoryId) return;
+    setSavingStory(true);
+    setStorySaveMsg('');
+    try {
+      const next = resolveStorySwitchPlan(storyConfig, pendingStoryId, continueProgress);
+      saveLocalStoryConfig(next);
+      setStoryConfig(next);
+      const pack = getStoryPackById(next.activeStoryId);
+      const res = await repository.saveAppSettings(
+        {
+          [STORY_CONFIG_KEY]: JSON.stringify(next),
+          [STORY_PROFILE_KEY]: next.activeProfileId,
+        },
+        token,
+      );
+      if (res.ok) {
+        setStorySaveMsg(
+          continueProgress
+            ? `✅ 已切換為【${pack.name}】並延續學生過去全部紀錄（套用新外觀與名稱）！`
+            : `✅ 已切換為【${pack.name}】並建立獨立新紀錄槽（${next.activeProfileId}），原始紀錄已安全保留於試算表！`,
+        );
+      } else {
+        setStorySaveMsg(`⚠️ 雲端儲存故事設定失敗：${res.error ?? '請稍後再試'}`);
+      }
+      setPendingStoryId(null);
+    } finally {
+      setSavingStory(false);
+    }
+  }
+
+  async function handleUploadQuestionFileWithMeta(
+    file: File,
+    meta: { publisher: string; gradeSemester: string; packName: string; unitOverride?: string },
+  ) {
     setCloudImporting(true);
     setCloudImportMsg('');
     try {
       const text = await file.text();
+      const applyMeta = (qs: Question[]): Question[] =>
+        qs.map((q) => ({
+          ...q,
+          publisher: meta.publisher,
+          gradeSemester: meta.gradeSemester,
+          packName: meta.packName,
+          unit: meta.unitOverride || q.unit,
+        }));
+
       // 支援一次上傳「全三科 JSON 題庫包」（{ mandarin: [...], math: [...], social: [...] }）
       if (file.name.toLowerCase().endsWith('.json')) {
         const raw = JSON.parse(text) as unknown;
@@ -188,7 +253,8 @@ export function TeacherDashboard({
           if (subjectsPresent.length > 0) {
             let total = 0;
             for (const subj of subjectsPresent) {
-              const res = await repository.importQuestions(subj, bundle[subj]!, 'append', token);
+              const tagged = applyMeta(bundle[subj]!);
+              const res = await repository.importQuestions(subj, tagged, 'append', token);
               if (!res.ok) {
                 setCloudImportMsg(`⚠️ 匯入${getSubjectLabel(subj)}失敗：${res.error ?? '請稍後再試'}`);
                 return;
@@ -196,7 +262,7 @@ export function TeacherDashboard({
               total += res.importedCount;
             }
             setCloudImportMsg(
-              `✅ 已從「${file.name}」成功匯入共 ${total} 題至你的 Google 試算表（重複題號已自動略過）！`,
+              `✅ 已從「${file.name}」成功匯入共 ${total} 題並標記為【${meta.gradeSemester}・${meta.publisher}・${meta.packName}】（重複題號已自動略過）！`,
             );
             await refreshCloudQuestionCounts();
             return;
@@ -206,13 +272,14 @@ export function TeacherDashboard({
 
       const parsed = parseQuestionsFromFile(text, file.name, questionSubject);
       if (parsed.length === 0) {
-        setCloudImportMsg('⚠️ 檔案中找不到有效題目，請確認 CSV（14 欄格式）或 JSON 結構正確。');
+        setCloudImportMsg('⚠️ 檔案中找不到有效題目，請確認 CSV 或 JSON 結構正確。');
         return;
       }
-      const res = await repository.importQuestions(questionSubject, parsed, 'append', token);
+      const tagged = applyMeta(parsed);
+      const res = await repository.importQuestions(questionSubject, tagged, 'append', token);
       if (res.ok) {
         setCloudImportMsg(
-          `✅ 已從「${file.name}」成功匯入 ${res.importedCount} 題${getSubjectLabel(questionSubject)}題目至你的 Google 試算表！`,
+          `✅ 已從「${file.name}」成功匯入 ${res.importedCount} 題${getSubjectLabel(questionSubject)}題目，並標記為【${meta.gradeSemester}・${meta.publisher}・${meta.packName}】！`,
         );
         await refreshCloudQuestionCounts();
       } else {
@@ -265,6 +332,16 @@ export function TeacherDashboard({
         const parsed = parseModuleToggles(settings.module_toggles_json);
         setModuleToggles(parsed);
         saveLocalModuleToggles(parsed);
+      }
+      if (settings[STORY_CONFIG_KEY]) {
+        const parsedStory = parseStoryConfig(settings[STORY_CONFIG_KEY]);
+        setStoryConfig(parsedStory);
+        saveLocalStoryConfig(parsedStory);
+      }
+      if (settings[QUESTION_SCOPE_KEY]) {
+        const parsedScope = parseQuestionScope(settings[QUESTION_SCOPE_KEY]);
+        setScopeConfig(parsedScope);
+        saveLocalQuestionScope(parsedScope);
       }
       setSummaryRows(rows);
       if (rows.length > 0) {
@@ -1161,57 +1238,41 @@ export function TeacherDashboard({
       )}
 
       {tab === 'questions' && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
-          {/* 雲端試算表題庫匯入與同步工具列 */}
-          <div className="rounded-2xl bg-indigo-50/70 border border-indigo-200 p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-extrabold text-indigo-900 flex items-center gap-2">
-                <CloudUpload className="w-4 h-4 text-indigo-600" />
-                雲端試算表題庫匯入（免手動貼表）
-                {repository.mode === 'google_sheets' && (
-                  <span className="font-normal text-indigo-700">
-                    ｜目前雲端試算表題數：國語 {cloudCounts.mandarin ?? '…'}・數學 {cloudCounts.math ?? '…'}・社會{' '}
-                    {cloudCounts.social ?? '…'}
-                  </span>
-                )}
-              </div>
+        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-extrabold text-indigo-900 flex items-center gap-2">
+              <CloudUpload className="w-4 h-4 text-indigo-600" />
+              雲端題庫管理模組（科目／出版社／年級／題庫包／單元）
               {repository.mode === 'google_sheets' && (
-                <button
-                  type="button"
-                  onClick={() => void refreshCloudQuestionCounts()}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-indigo-700 hover:underline"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" /> 重新讀取雲端題數
-                </button>
+                <span className="font-normal text-indigo-700">
+                  ｜目前題數：國語 {cloudCounts.mandarin ?? '…'}・數學 {cloudCounts.math ?? '…'}・社會{' '}
+                  {cloudCounts.social ?? '…'}
+                </span>
               )}
             </div>
-
-            <div className="flex flex-wrap gap-2">
-              <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs cursor-pointer">
-                <CloudUpload className="w-3.5 h-3.5" />
-                {cloudImporting
-                  ? '上傳匯入中…'
-                  : `上傳本機題庫檔（全三科 JSON 或${getSubjectLabel(questionSubject)} CSV）寫入試算表`}
-                <input
-                  type="file"
-                  accept=".csv,.json,text/csv,application/json"
-                  disabled={cloudImporting}
-                  onChange={handleUploadQuestionFile}
-                  className="hidden"
-                />
-              </label>
-            </div>
-
-            <p className="text-[11px] text-slate-600 leading-relaxed">
-              🔒 公開網站專案中不存放任何題庫資料，所有題目皆專屬於你的私人 Google 試算表。請上傳你本機的題庫 JSON／CSV 檔匯入至試算表，學生即可立刻作答！
-            </p>
-
-            {cloudImportMsg && (
-              <div className="rounded-xl bg-white border border-indigo-200 px-3.5 py-2 text-xs font-semibold text-slate-800">
-                {cloudImportMsg}
-              </div>
+            {repository.mode === 'google_sheets' && (
+              <button
+                type="button"
+                onClick={() => void refreshCloudQuestionCounts()}
+                className="inline-flex items-center gap-1 text-xs font-bold text-indigo-700 hover:underline cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" /> 重新讀取雲端題庫
+              </button>
             )}
           </div>
+
+          <QuestionBankManagerPanel
+            token={token}
+            questionSubject={questionSubject}
+            onChangeSubject={setQuestionSubject}
+            cloudQuestions={cloudQuestions}
+            cloudImporting={cloudImporting}
+            cloudImportMsg={cloudImportMsg}
+            scopeConfig={scopeConfig}
+            onScopeChange={setScopeConfig}
+            onUploadWithMeta={handleUploadQuestionFileWithMeta}
+            onRefreshQuestions={refreshCloudQuestionCounts}
+          />
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex gap-2">
@@ -1284,7 +1345,79 @@ export function TeacherDashboard({
       )}
 
       {tab === 'modules' && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
+        <div className="space-y-5">
+          {/* 故事（遊戲情境）模組切換卡片 */}
+          <div className="bg-white rounded-3xl border border-indigo-200 p-6 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="space-y-1 max-w-2xl">
+                <h3 className="text-base font-extrabold text-indigo-950 flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-indigo-600" />
+                  故事（遊戲情境）模組設定
+                </h3>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  切換故事模組會同步更換以下 <strong>9 大表現模組</strong>（外觀、名稱、NPC、配樂），學習題庫與成績紀錄完全不受影響。每次切換時皆會先與你確認要「延續過去紀錄」還是「保留原始紀錄並開新紀錄」。
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-extrabold">
+                目前紀錄模式：
+                {storyConfig.continueProgress ? '延續紀錄' : '獨立新紀錄'}（槽位：{storyConfig.activeProfileId}）
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="flex-1 min-w-60 space-y-1">
+                <span className="text-[11px] font-bold text-slate-600 block">目前啟用的故事模組</span>
+                <select
+                  value={storyConfig.activeStoryId}
+                  onChange={(e) => setPendingStoryId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-extrabold text-slate-800"
+                >
+                  {STORY_PACKS.map((pack) => (
+                    <option key={pack.id} value={pack.id}>
+                      {pack.name}（{pack.subtitle}）
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                disabled={savingStory}
+                onClick={() => setPendingStoryId(storyConfig.activeStoryId)}
+                className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-extrabold cursor-pointer"
+              >
+                確認／變更紀錄延續方式
+              </button>
+            </div>
+
+            {(() => {
+              const activePack = getStoryPackById(storyConfig.activeStoryId);
+              return (
+                <div className="rounded-2xl bg-indigo-50/60 border border-indigo-100 p-4 space-y-2.5">
+                  <div className="text-xs font-bold text-indigo-900">
+                    【{activePack.name}】— {activePack.description}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ALL_STORY_SWITCHED_MODULES.map((m) => (
+                      <span
+                        key={m.id}
+                        className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white border border-indigo-200 text-indigo-800"
+                      >
+                        🎨 {m.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {storySaveMsg && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-bold text-emerald-800">
+                {storySaveMsg}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-base font-extrabold text-slate-800 flex items-center gap-2">
@@ -1380,6 +1513,70 @@ export function TeacherDashboard({
               );
             })}
           </div>
+          </div>
+
+          {/* 切換故事模組：確認是否延續學生過去紀錄彈窗 */}
+          {pendingStoryId && (
+            <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="bg-white rounded-3xl border border-indigo-200 shadow-2xl max-w-lg w-full p-6 space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                    <AlertTriangle className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="text-lg font-extrabold text-slate-900">
+                      是否延續學生過去的遊戲紀錄？
+                    </h4>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      即將套用故事模組：<strong>【{getStoryPackById(pendingStoryId).name}】</strong>。
+                      請選擇是否保留全班學生既有的等級、金幣、裝備、關卡、寵物、坐騎與技能紀錄：
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <button
+                    type="button"
+                    disabled={savingStory}
+                    onClick={() => void handleConfirmStorySwitch(true)}
+                    className="w-full text-left p-4 rounded-2xl border-2 border-emerald-300 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
+                  >
+                    <div className="text-sm font-extrabold text-emerald-900">
+                      ✅ 同意延續過去紀錄
+                    </div>
+                    <p className="text-xs text-emerald-800 mt-0.5 leading-relaxed">
+                      學生所有等級、金幣、裝備、關卡與技能皆完整保留，僅切換為新故事的所有美術外觀與名稱。
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={savingStory}
+                    onClick={() => void handleConfirmStorySwitch(false)}
+                    className="w-full text-left p-4 rounded-2xl border-2 border-indigo-300 bg-indigo-50 hover:bg-indigo-100 transition cursor-pointer"
+                  >
+                    <div className="text-sm font-extrabold text-indigo-900">
+                      🆕 不同意（保留原始紀錄，建立新紀錄）
+                    </div>
+                    <p className="text-xs text-indigo-800 mt-0.5 leading-relaxed">
+                      原本故事的進度紀錄會安全保留在試算表中（絕不刪除），並為此故事建立全新的獨立紀錄槽；未來隨時可切回原故事還原紀錄。
+                    </p>
+                  </button>
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="button"
+                    disabled={savingStory}
+                    onClick={() => setPendingStoryId(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-600 cursor-pointer"
+                  >
+                    取消
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

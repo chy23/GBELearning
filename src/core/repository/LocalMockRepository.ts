@@ -229,6 +229,46 @@ export class LocalMockRepository implements IRepository {
     return { ok: true, importedCount: added.length };
   }
 
+  async batchTagQuestions(payload: {
+    subject: Subject;
+    publisher: string;
+    gradeSemester: string;
+    packName: string;
+    onlyUntagged?: boolean;
+  }): Promise<{ ok: boolean; updatedCount: number; error?: string }> {
+    const key = `gbe_mock_questions_${payload.subject}`;
+    const existing = readJson<Question[]>(key, []);
+    const onlyUntagged = payload.onlyUntagged !== false;
+    let updatedCount = 0;
+    const next = existing.map((q) => {
+      const untagged = !q.publisher && !q.gradeSemester && !q.packName;
+      if (!onlyUntagged || untagged) {
+        updatedCount += 1;
+        return {
+          ...q,
+          publisher: payload.publisher || q.publisher,
+          gradeSemester: payload.gradeSemester || q.gradeSemester,
+          packName: payload.packName || q.packName,
+        };
+      }
+      return q;
+    });
+    localStorage.setItem(key, JSON.stringify(next));
+    return { ok: true, updatedCount };
+  }
+
+  async deleteQuestionPack(
+    subject: Subject,
+    packName: string,
+  ): Promise<{ ok: boolean; deletedCount: number; error?: string }> {
+    const key = `gbe_mock_questions_${subject}`;
+    const existing = readJson<Question[]>(key, []);
+    const kept = existing.filter((q) => (q.packName?.trim() || '未分類預設題庫') !== packName);
+    const deletedCount = existing.length - kept.length;
+    localStorage.setItem(key, JSON.stringify(kept));
+    return { ok: true, deletedCount };
+  }
+
   async getAppSettings(): Promise<Record<string, string>> {
     return readJson<Record<string, string>>('gbe_mock_app_settings_v1', {});
   }

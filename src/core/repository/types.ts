@@ -90,6 +90,21 @@ export interface IRepository {
     mode: 'append' | 'replace',
     token: string,
   ): Promise<{ ok: boolean; importedCount: number; error?: string }>;
+  batchTagQuestions(
+    payload: {
+      subject: Subject;
+      publisher: string;
+      gradeSemester: string;
+      packName: string;
+      onlyUntagged?: boolean;
+    },
+    token: string,
+  ): Promise<{ ok: boolean; updatedCount: number; error?: string }>;
+  deleteQuestionPack(
+    subject: Subject,
+    packName: string,
+    token: string,
+  ): Promise<{ ok: boolean; deletedCount: number; error?: string }>;
   getAppSettings(token: string): Promise<Record<string, string>>;
   saveAppSettings(settings: Record<string, string>, token: string): Promise<{ ok: boolean; error?: string }>;
   fetchClassTruthTree(token: string): Promise<ClassTruthTreeStatus | null>;

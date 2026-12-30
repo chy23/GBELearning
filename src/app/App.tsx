@@ -38,6 +38,19 @@ import {
 import type { LeafyDialogueLine } from '@modules/narrative';
 import { CHANGELOG_ENTRIES, ChangelogModal, CURRENT_APP_VERSION } from '@modules/changelog';
 import { WrongBookView } from '@modules/question-bank';
+import {
+  parseQuestionScope,
+  QUESTION_SCOPE_KEY,
+  saveLocalQuestionScope,
+} from '@modules/question-bank-manager';
+import {
+  getStoryPackById,
+  loadLocalStoryConfig,
+  parseStoryConfig,
+  saveLocalStoryConfig,
+  STORY_CONFIG_KEY,
+} from '@modules/story-theme';
+import type { StoryConfigState } from '@modules/story-theme';
 import { soundVfx } from '@modules/sound-vfx';
 import {
   isModuleEnabled,
@@ -130,6 +143,7 @@ export function App() {
   const [lobbyLeafy, setLobbyLeafy] = useState<LeafyDialogueLine>(() => getNpcLine('first_meet'));
   const [classTree, setClassTree] = useState<ClassTruthTreeStatus | null>(null);
   const [moduleToggles, setModuleToggles] = useState<ModuleToggleMap>(() => loadLocalModuleToggles());
+  const [storyConfig, setStoryConfig] = useState<StoryConfigState>(() => loadLocalStoryConfig());
   const [refreshing, setRefreshing] = useState(false);
   const [refreshToast, setRefreshToast] = useState('');
 
@@ -155,6 +169,14 @@ export function App() {
         setModuleToggles(parsed);
         saveLocalModuleToggles(parsed);
       }
+      if (settings[STORY_CONFIG_KEY]) {
+        const parsedStory = parseStoryConfig(settings[STORY_CONFIG_KEY]);
+        setStoryConfig(parsedStory);
+        saveLocalStoryConfig(parsedStory);
+      }
+      if (settings[QUESTION_SCOPE_KEY]) {
+        saveLocalQuestionScope(parseQuestionScope(settings[QUESTION_SCOPE_KEY]));
+      }
       setRefreshToast(ok ? '✅ 已重新整理最新進度與班級資料！' : '⚠️ 重新整理失敗，請稍後再試');
       window.setTimeout(() => setRefreshToast(''), 3000);
     } finally {
@@ -173,6 +195,14 @@ export function App() {
           const parsed = parseModuleToggles(settings.module_toggles_json);
           setModuleToggles(parsed);
           saveLocalModuleToggles(parsed);
+        }
+        if (settings[STORY_CONFIG_KEY]) {
+          const parsedStory = parseStoryConfig(settings[STORY_CONFIG_KEY]);
+          setStoryConfig(parsedStory);
+          saveLocalStoryConfig(parsedStory);
+        }
+        if (settings[QUESTION_SCOPE_KEY]) {
+          saveLocalQuestionScope(parseQuestionScope(settings[QUESTION_SCOPE_KEY]));
         }
       },
     );
@@ -345,7 +375,8 @@ export function App() {
               </div>
               <p className="text-xs font-semibold text-slate-500">
                 {user.displayName}
-                {user.seatNo ? `（${user.seatNo} 號）` : ''}・{scholarTitle.title} Lv.{progress.level}
+                {user.seatNo ? `（${user.seatNo} 號）` : ''}・{scholarTitle.title} Lv.{progress.level}・
+                <span className="text-indigo-600">{getStoryPackById(storyConfig.activeStoryId).name}</span>
               </p>
             </div>
           </div>

@@ -214,6 +214,41 @@ export class GoogleSheetsRepository implements IRepository {
     }
   }
 
+  async batchTagQuestions(
+    payload: {
+      subject: Subject;
+      publisher: string;
+      gradeSemester: string;
+      packName: string;
+      onlyUntagged?: boolean;
+    },
+    token: string,
+  ): Promise<{ ok: boolean; updatedCount: number; error?: string }> {
+    try {
+      return await this.post<{ ok: boolean; updatedCount: number; error?: string }>(
+        'batchTagQuestions',
+        { ...payload, token },
+      );
+    } catch (err) {
+      return { ok: false, updatedCount: 0, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
+  async deleteQuestionPack(
+    subject: Subject,
+    packName: string,
+    token: string,
+  ): Promise<{ ok: boolean; deletedCount: number; error?: string }> {
+    try {
+      return await this.post<{ ok: boolean; deletedCount: number; error?: string }>(
+        'deleteQuestionPack',
+        { subject, packName, token },
+      );
+    } catch (err) {
+      return { ok: false, deletedCount: 0, error: err instanceof Error ? err.message : '連線失敗' };
+    }
+  }
+
   async getAppSettings(token: string): Promise<Record<string, string>> {
     try {
       const res = await this.post<{ ok: boolean; settings?: Record<string, string> }>('getAppSettings', { token });

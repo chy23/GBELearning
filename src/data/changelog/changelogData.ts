@@ -92,6 +92,25 @@ export const BUILD_CREDITS: BuildCreditGroup[] = [
 
 export const CHANGELOG_ENTRIES: ChangelogRelease[] = [
   {
+    version: 'v1.20.0',
+    date: '2026-12-30',
+    headline: '全新「故事（遊戲情境）模組」與「題庫管理模組（科目／出版社／年級／單元勾選範圍）」上線',
+    items: [
+      {
+        category: '功能',
+        title: '建立「故事（遊戲情境）模組」，正式命名現行世界觀為「學習秘境・真理之樹」並支援雙紀錄槽切換',
+        details:
+          '新增獨立模組 src/modules/story-theme，涵蓋劇情 NPC、主角職業、裝備貨幣、技能、寵物、坐騎、戰鬥魔王、小島家園與場景音樂共 9 大表現模組。教師可於後台下拉選單管理啟用故事，切換時彈窗確認「延續過去紀錄（僅更換美術外觀與名稱）」或「保留原始紀錄並建立獨立新紀錄槽（userId::storyId）」，確保原紀錄絕不遺失。',
+      },
+      {
+        category: '題庫',
+        title: '建立「題庫管理模組」，支援標記科目／出版社／年級／題庫包並以「題庫包＋單元」雙層勾選學習範圍',
+        details:
+          '新增獨立模組 src/modules/question-bank-manager 與 GAS 題庫第 15～17 欄（出版社／年級學期／題庫包名稱），並新增 batchTagQuestions 一鍵補標舊題目與 deleteQuestionPack 刪除整包 API。教師勾選學習範圍並儲存後，學生端戰鬥抽題自動依範圍過濾（全數取消時自動安全回退）。',
+      },
+    ],
+  },
+  {
     version: 'v1.19.0',
     date: '2026-12-30',
     headline: '全面資安加固（獨立密鑰＋12小時憑證＋題庫鑑權＋防竄改＋公式跳脫）、補齊技能雲端欄位與獨立模組開關修補',
