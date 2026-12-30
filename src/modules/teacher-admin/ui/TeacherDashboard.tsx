@@ -179,6 +179,9 @@ export function TeacherDashboard({
   const [questionTypeFilter, setQuestionTypeFilter] = useState<'all' | 'true_false' | 'choice' | 'short_answer'>('all');
   const [gasUrlInput, setGasUrlInput] = useState(() => getConfiguredGasUrl());
   const [copiedGas, setCopiedGas] = useState(false);
+  const [syncingGasCore, setSyncingGasCore] = useState(false);
+  const [upgradingHeaders, setUpgradingHeaders] = useState(false);
+  const [gasSyncFeedback, setGasSyncFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [newTeacherUser, setNewTeacherUser] = useState('');
   const [newTeacherPass, setNewTeacherPass] = useState('');
   const [credMessage, setCredMessage] = useState('');
@@ -2063,9 +2066,15 @@ export function TeacherDashboard({
                   <>
                     <button
                       type="button"
+                      disabled={syncingGasCore || upgradingHeaders}
                       onClick={async () => {
                         const url = getConfiguredGasUrl();
-                        if (!url) return;
+                        if (!url) {
+                          setGasSyncFeedback({ ok: false, text: '⚠️ 尚未設定 GAS 試算表網址，無法同步。' });
+                          return;
+                        }
+                        setSyncingGasCore(true);
+                        setGasSyncFeedback({ ok: true, text: '⏳ 正在向 Google Apps Script 發送強制更新指令，請稍候 1～3 秒…' });
                         try {
                           const r = await fetch(url, {
                             method: 'POST',
@@ -2073,20 +2082,36 @@ export function TeacherDashboard({
                             body: JSON.stringify({ action: 'refreshRemote' }),
                           });
                           const data = (await r.json()) as { ok?: boolean; message?: string; error?: string };
-                          setCredMessage(data.ok ? `✅ ${data.message ?? '已強制刷新雲端核心！'}` : `⚠️ ${data.error ?? '刷新失敗'}`);
-                        } catch {
-                          setCredMessage('⚠️ 無法連線至 GAS 網址');
+                          const ts = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+                          const msg = data.ok
+                            ? `✅ [${ts}] ${data.message ?? '已強制刷新雲端核心！'}`
+                            : `⚠️ [${ts}] ${data.error ?? '刷新失敗'}`;
+                          setGasSyncFeedback({ ok: Boolean(data.ok), text: msg });
+                          setCredMessage(msg);
+                        } catch (err) {
+                          const msg = `⚠️ 無法連線至 GAS 網址：${err instanceof Error ? err.message : '網路錯誤'}`;
+                          setGasSyncFeedback({ ok: false, text: msg });
+                          setCredMessage(msg);
+                        } finally {
+                          setSyncingGasCore(false);
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold shadow-xs shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-extrabold shadow-xs shrink-0 cursor-pointer"
                     >
-                      🔄 立即同步最新 GAS 核心
+                      <RefreshCw className={`w-3.5 h-3.5 ${syncingGasCore ? 'animate-spin' : ''}`} />
+                      {syncingGasCore ? '同步 GAS 核心中…' : '立即同步最新 GAS 核心'}
                     </button>
                     <button
                       type="button"
+                      disabled={syncingGasCore || upgradingHeaders}
                       onClick={async () => {
                         const url = getConfiguredGasUrl();
-                        if (!url) return;
+                        if (!url) {
+                          setGasSyncFeedback({ ok: false, text: '⚠️ 尚未設定 GAS 試算表網址，無法套用標題。' });
+                          return;
+                        }
+                        setUpgradingHeaders(true);
+                        setGasSyncFeedback({ ok: true, text: '⏳ 正在同步核心並更新試算表中英雙語標題，請稍候…' });
                         try {
                           await fetch(url, {
                             method: 'POST',
@@ -2099,14 +2124,23 @@ export function TeacherDashboard({
                             body: JSON.stringify({ action: 'upgradeBilingualHeaders', token }),
                           });
                           const data = (await r.json()) as { ok?: boolean; message?: string; error?: string };
-                          setCredMessage(data.ok ? `✅ ${data.message ?? '已更新為中英雙語標題！'}` : `⚠️ ${data.error ?? '更新失敗'}`);
-                        } catch {
-                          setCredMessage('⚠️ 無法連線至 GAS 網址');
+                          const ts = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+                          const msg = data.ok
+                            ? `✅ [${ts}] ${data.message ?? '已更新為中英雙語標題！'}`
+                            : `⚠️ [${ts}] ${data.error ?? '更新失敗'}`;
+                          setGasSyncFeedback({ ok: Boolean(data.ok), text: msg });
+                          setCredMessage(msg);
+                        } catch (err) {
+                          const msg = `⚠️ 無法連線至 GAS 網址：${err instanceof Error ? err.message : '網路錯誤'}`;
+                          setGasSyncFeedback({ ok: false, text: msg });
+                          setCredMessage(msg);
+                        } finally {
+                          setUpgradingHeaders(false);
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow-xs shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white text-xs font-extrabold shadow-xs shrink-0 cursor-pointer"
                     >
-                      🏷️ 套用「中文 (英文)」試算表標題
+                      {upgradingHeaders ? '⏳ 套用標題中…' : '🏷️ 套用「中文 (英文)」試算表標題'}
                     </button>
                   </>
                 )}
@@ -2123,6 +2157,18 @@ export function TeacherDashboard({
                 </button>
               </div>
             </div>
+
+            {gasSyncFeedback && (
+              <div
+                className={`rounded-xl px-3.5 py-2.5 text-xs font-extrabold border ${
+                  gasSyncFeedback.ok
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-rose-50 border-rose-200 text-rose-800'
+                }`}
+              >
+                {gasSyncFeedback.text}
+              </div>
+            )}
 
             <pre className="bg-slate-900 text-slate-100 rounded-2xl p-4 text-[11px] font-mono overflow-x-auto max-h-80 leading-relaxed">
               <code>{gasCodeRaw}</code>
