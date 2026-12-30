@@ -2,7 +2,8 @@ import { eventBus } from '../event-bus';
 import { repository } from '../repository';
 import type { PlayerProgress, SyncStatus, UserProfile } from '../types';
 
-export const TEACHER_PREVIEW_STORAGE_KEY = 'gbe_teacher_preview_v1';
+const CHANNEL_SUFFIX = import.meta.env.VITE_APP_CHANNEL === 'beta' ? '_beta' : '';
+export const TEACHER_PREVIEW_STORAGE_KEY = `gbe_teacher_preview_v1${CHANNEL_SUFFIX}`;
 
 export interface SessionState {
   user: UserProfile | null;

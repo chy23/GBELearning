@@ -959,8 +959,11 @@ export function TeacherDashboard({
           <code className="bg-white px-1.5 py-0.5 rounded border border-slate-200">
             Settings → Secrets and variables → Actions → Variables
           </code>{' '}
-          新增變數 <code className="bg-white px-1.5 py-0.5 rounded border border-slate-200">VITE_GAS_API_URL</code>{' '}
-          並貼上相同 GAS 網址（重新觸發一次部署即可）。
+          新增變數{' '}
+          <code className="bg-white px-1.5 py-0.5 rounded border border-slate-200">
+            {import.meta.env.VITE_APP_CHANNEL === 'beta' ? 'VITE_BETA_GAS_API_URL' : 'VITE_GAS_API_URL'}
+          </code>{' '}
+          並貼上相同 GAS 網址（重新觸發一次部署即可；正式版與 Beta 版彼此完全隔離，不會互抓資料）。
         </p>
       </div>
 

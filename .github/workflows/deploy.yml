@@ -48,7 +48,7 @@ jobs:
         working-directory: beta
         run: npm ci && npm run build
         env:
-          VITE_GAS_API_URL: ${{ vars.VITE_GAS_API_URL }}
+          VITE_GAS_API_URL: ${{ vars.VITE_BETA_GAS_API_URL }}
           VITE_APP_CHANNEL: beta
 
       - name: Assemble Combined Pages Output
