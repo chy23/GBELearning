@@ -164,6 +164,58 @@ export const STORY_ASSET_OVERRIDES: Record<string, Partial<Record<AssetCategory,
   mystery_detective: {},
 };
 
+export const STORY_REQUIRED_ASSETS: Partial<Record<AssetCategory, readonly string[]>> = {
+  backgrounds: ['bg-mandarin', 'bg-math', 'bg-social', 'bg-demon', 'bg-raid'],
+  monsters: ['mon-ink-golem', 'mon-geo-bot', 'mon-time-guard', 'mon-chaos-lord', 'raid_chaos_behemoth'],
+  tactical: ['tac_magnifier', 'tac_hourglass', 'tac_wisdom_potion', 'tac_guardian_leaf'],
+  'hero-classes': [
+    'hero_novice_base',
+    'hero_swordsman_base',
+    'hero_mage_base',
+    'hero_archer_base',
+    'hero_rogue_base',
+  ],
+  audio: ['bgm-lobby', 'bgm-battle'],
+};
+
+const TOTAL_STORY_ASSETS = Object.values(STORY_REQUIRED_ASSETS).reduce(
+  (sum, list) => sum + (list?.length ?? 0),
+  0,
+);
+
+/**
+ * 動態計算指定故事模組的美術／音樂建構進度（總計 21 項核心資源）：
+ * - 預設故事 learning_realm 永遠為 100% 完工
+ * - 其餘故事依 STORY_ASSET_OVERRIDES 實際已登錄資源計算完成百分比
+ */
+export function getStoryCompletionStatus(storyId: string): {
+  completed: boolean;
+  pct: number;
+  done: number;
+  total: number;
+} {
+  if (storyId === 'learning_realm') {
+    return { completed: true, pct: 100, done: TOTAL_STORY_ASSETS, total: TOTAL_STORY_ASSETS };
+  }
+  const overrides = STORY_ASSET_OVERRIDES[storyId] ?? {};
+  let done = 0;
+  for (const [cat, requiredList] of Object.entries(STORY_REQUIRED_ASSETS) as Array<
+    [AssetCategory, readonly string[]]
+  >) {
+    const present = new Set(overrides[cat] ?? []);
+    for (const id of requiredList) {
+      if (present.has(id)) done += 1;
+    }
+  }
+  const pct = TOTAL_STORY_ASSETS > 0 ? Math.round((done / TOTAL_STORY_ASSETS) * 100) : 100;
+  return {
+    completed: done >= TOTAL_STORY_ASSETS,
+    pct,
+    done,
+    total: TOTAL_STORY_ASSETS,
+  };
+}
+
 function readActiveStoryIdSafe(): string {
   try {
     if (typeof localStorage === 'undefined') return 'learning_realm';

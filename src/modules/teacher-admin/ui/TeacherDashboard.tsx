@@ -45,6 +45,7 @@ import type { QuestionScopeConfig } from '@modules/question-bank-manager';
 import { StudentSlipsModal } from './StudentSlipsModal';
 import { StudentReportCardsModal } from './StudentReportCardsModal';
 import { TeacherSquadAdminTab } from '@modules/coop-squad';
+import { getStoryCompletionStatus } from '@data/assets/assetManifest';
 import gasCodeRaw from '../../../../gas/Code.gs?raw';
 import {
   ArrowLeft,
@@ -1859,11 +1860,15 @@ export function TeacherDashboard({
                   onChange={(e) => setPendingStoryId(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-extrabold text-slate-800"
                 >
-                  {STORY_PACKS.map((pack) => (
-                    <option key={pack.id} value={pack.id}>
-                      {pack.name}（{pack.subtitle}）
-                    </option>
-                  ))}
+                  {STORY_PACKS.map((pack) => {
+                    const st = getStoryCompletionStatus(pack.id);
+                    return (
+                      <option key={pack.id} value={pack.id}>
+                        {pack.name}（{pack.subtitle}）
+                        {st.completed ? '' : `〔未完工 ${st.pct}%〕`}
+                      </option>
+                    );
+                  })}
                 </select>
               </label>
               <button
