@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  clearClassLocalCaches,
   CUSTOM_GAS_URL_KEY,
   getConfiguredGasUrl,
   getSavedPublicSiteUrl,
@@ -397,27 +398,28 @@ export function TeacherDashboard({
         setSiteUrl(normalized);
         onSiteUrlChange?.(normalized);
       }
-      if (settings.module_toggles_json) {
-        const parsed = parseModuleToggles(settings.module_toggles_json);
-        setModuleToggles(parsed);
-        saveLocalModuleToggles(parsed);
-      }
-      if (settings[STORY_CONFIG_KEY]) {
-        const parsedStory = parseStoryConfig(settings[STORY_CONFIG_KEY]);
-        setStoryConfig(parsedStory);
-        saveLocalStoryConfig(parsedStory);
-      }
-      if (settings[QUESTION_SCOPE_KEY]) {
-        const parsedScope = parseQuestionScope(settings[QUESTION_SCOPE_KEY]);
-        setScopeConfig(parsedScope);
-        saveLocalQuestionScope(parsedScope);
-      }
+      const parsedModules = settings.module_toggles_json
+        ? parseModuleToggles(settings.module_toggles_json)
+        : { ...DEFAULT_MODULE_TOGGLES };
+      setModuleToggles(parsedModules);
+      saveLocalModuleToggles(parsedModules);
+
+      const parsedStory = parseStoryConfig(settings[STORY_CONFIG_KEY] ?? null);
+      setStoryConfig(parsedStory);
+      saveLocalStoryConfig(parsedStory);
+
+      const parsedScope = parseQuestionScope(settings[QUESTION_SCOPE_KEY] ?? null);
+      setScopeConfig(parsedScope);
+      saveLocalQuestionScope(parsedScope);
+
       setWorldBossForceOpen(settings.world_boss_force_open === '1');
       setSummaryRows(rows);
       const serverPwds = pwdRes.ok ? pwdRes.passwords : {};
       setServerPwdCount(Object.keys(serverPwds).length);
       if (rows.length > 0) {
         mergeSheetRowsIntoDraft(rows, serverPwds);
+      } else {
+        setDraftStudents([]);
       }
     })();
     return () => {
@@ -485,6 +487,7 @@ export function TeacherDashboard({
             : `✅ 已從試算表同步最新 ${rows.length} 位學生名單（尚無雲端備份明碼；輸入或隨機產生密碼後按「✨ 智慧同步至試算表」，未來換電腦登入即會自動顯示）。`,
         );
       } else {
+        setDraftStudents([]);
         setCreateMessage('ℹ️ 試算表目前尚無學生帳號，請點選「一鍵產生 1～25 號帳密」或「匯入學生 CSV」建立名單。');
       }
     } finally {
@@ -1005,6 +1008,7 @@ export function TeacherDashboard({
             type="button"
             onClick={() => {
               const cleaned = gasUrlInput.trim();
+              clearClassLocalCaches();
               if (cleaned) {
                 localStorage.setItem(CUSTOM_GAS_URL_KEY, cleaned);
               } else {

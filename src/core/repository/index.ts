@@ -31,9 +31,31 @@ export type {
 export const STORAGE_SUFFIX = getChannelStorageSuffix();
 
 export const CUSTOM_GAS_URL_KEY = `gbe_custom_gas_url_v1${STORAGE_SUFFIX}`;
+export const LAST_ACTIVE_GAS_URL_KEY = `gbe_last_active_gas_url_v1${STORAGE_SUFFIX}`;
 export const PUBLIC_SITE_URL_KEY = `gbe_public_site_url_v1${STORAGE_SUFFIX}`;
 export const DEFAULT_GAS_API_URL =
   'https://script.google.com/macros/s/AKfycbxWJ6dE1v5r5niYxCVwf3mEm94GX9HSJ1NwHyWUJtELU9NrXwlJZVMiD0zSQhNQVIKj1A/exec';
+
+/**
+ * 切換 Google 試算表（GAS）連線目標時，清除舊班級殘留在瀏覽器本機的快取
+ * （含名單草稿、模組開關、故事主題、出題範圍、公開網址與離線佇列），
+ * 避免換新 GAS 登入後畫面仍顯示上一個試算表的舊資料。
+ */
+export function clearClassLocalCaches(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    sessionStorage.removeItem('gbe_teacher_slip_draft_v1');
+    localStorage.removeItem('gbe_teacher_slip_draft_v1');
+    localStorage.removeItem(PUBLIC_SITE_URL_KEY);
+    localStorage.removeItem(`gbe_module_toggles_v1${STORAGE_SUFFIX}`);
+    localStorage.removeItem(`gbe_story_config_v1${STORAGE_SUFFIX}`);
+    localStorage.removeItem(`gbe_question_scope_v1${STORAGE_SUFFIX}`);
+    localStorage.removeItem(`gbe_pending_progress_v1${STORAGE_SUFFIX}`);
+    localStorage.removeItem(`gbe_pending_logs_v1${STORAGE_SUFFIX}`);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function normalizePublicSiteUrl(raw: string): string {
   const trimmed = raw.trim();
@@ -84,6 +106,20 @@ export function getConfiguredGasUrl(): string {
 }
 
 const activeGasUrl = getConfiguredGasUrl();
+
+// 若本次啟動的 GAS 網址與上一次不同（例如老師切換新班級試算表或帶入不同 ?gas= 參數），
+// 在 React 元件掛載前先自動清空舊班級快取，確保畫面直接從新試算表載入全新資料。
+if (typeof window !== 'undefined') {
+  try {
+    const prevGasUrl = localStorage.getItem(LAST_ACTIVE_GAS_URL_KEY);
+    if (prevGasUrl !== null && prevGasUrl !== activeGasUrl) {
+      clearClassLocalCaches();
+    }
+    localStorage.setItem(LAST_ACTIVE_GAS_URL_KEY, activeGasUrl);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export const repository: IRepository = activeGasUrl
   ? new GoogleSheetsRepository(activeGasUrl)

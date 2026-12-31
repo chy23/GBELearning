@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CUSTOM_GAS_URL_KEY, getConfiguredGasUrl, repository } from '@core/repository';
+import { clearClassLocalCaches, CUSTOM_GAS_URL_KEY, getConfiguredGasUrl, repository } from '@core/repository';
 import { appStore } from '@core/store';
 import { parseQuickLoginFromSearch } from '../logic/quickLoginLink';
 import {
@@ -417,6 +417,7 @@ export function AuthGate({ portal }: AuthGateProps) {
                     type="button"
                     onClick={() => {
                       const cleaned = gasUrlDraft.trim();
+                      clearClassLocalCaches();
                       if (cleaned) localStorage.setItem(CUSTOM_GAS_URL_KEY, cleaned);
                       else localStorage.removeItem(CUSTOM_GAS_URL_KEY);
                       window.location.reload();
@@ -428,6 +429,7 @@ export function AuthGate({ portal }: AuthGateProps) {
                   <button
                     type="button"
                     onClick={() => {
+                      clearClassLocalCaches();
                       localStorage.removeItem(CUSTOM_GAS_URL_KEY);
                       window.location.reload();
                     }}
