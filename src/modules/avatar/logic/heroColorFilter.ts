@@ -44,7 +44,6 @@ function hexToHsl(hex: string): HslColor | null {
  * 檢查精繪奇幻立繪是否套用了自訂染色或光環。
  */
 export function hasIllustratedColorOverride(avatar: AvatarConfig): boolean {
-  if (avatar.renderMode === 'custom_svg') return false;
   const p = (avatar.outfitPrimaryColor || DEFAULT_OUTFIT_PRIMARY).toUpperCase();
   const s = (avatar.outfitSecondaryColor || DEFAULT_OUTFIT_SECONDARY).toUpperCase();
   return p !== DEFAULT_OUTFIT_PRIMARY || s !== DEFAULT_OUTFIT_SECONDARY;
@@ -57,8 +56,6 @@ export function hasIllustratedColorOverride(avatar: AvatarConfig): boolean {
  * - 若維持預設值，回傳 undefined 保留 Nano Banana 3 原畫色調。
  */
 export function getIllustratedHeroCssFilter(avatar: AvatarConfig): string | undefined {
-  if (avatar.renderMode === 'custom_svg') return undefined;
-
   const parts: string[] = [];
   const primary = (avatar.outfitPrimaryColor || DEFAULT_OUTFIT_PRIMARY).toUpperCase();
   const secondary = (avatar.outfitSecondaryColor || DEFAULT_OUTFIT_SECONDARY).toUpperCase();

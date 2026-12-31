@@ -1,16 +1,7 @@
 import { useState } from 'react';
 import type { AvatarConfig, PlayerProgress } from '@core/types';
 import { appStore } from '@core/store';
-import {
-  EYE_COLORS,
-  EYE_STYLES,
-  HAIR_COLORS,
-  HAIR_STYLES,
-  MOUTH_STYLES,
-  OUTFIT_COLORS,
-  OUTFIT_PATTERNS,
-  SKIN_COLORS,
-} from '../logic/avatarCatalog';
+import { OUTFIT_COLORS } from '../logic/avatarCatalog';
 import { soundVfx } from '@modules/sound-vfx';
 import {
   DEFAULT_OUTFIT_PRIMARY,
@@ -20,7 +11,7 @@ import {
 import { AvatarPreview } from './AvatarPreview';
 import { isNovicePlayer } from '@modules/economy-shop';
 import { ContinuousColorPicker } from './ContinuousColorPicker';
-import { ArrowLeft, Check, Dices, Palette, RotateCcw, Save, Shield } from 'lucide-react';
+import { ArrowLeft, Check, Dices, Palette, RotateCcw, Save, Shield, Sparkles } from 'lucide-react';
 
 interface AvatarStudioProps {
   progress: PlayerProgress;
@@ -29,35 +20,71 @@ interface AvatarStudioProps {
   onOpenEquipment: () => void;
 }
 
+interface ColorThemePreset {
+  id: string;
+  label: string;
+  emoji: string;
+  primary: string;
+  secondary: string;
+}
+
+const COLOR_THEME_PRESETS: ColorThemePreset[] = [
+  { id: 'original', label: '原畫經典', emoji: '✨', primary: DEFAULT_OUTFIT_PRIMARY, secondary: DEFAULT_OUTFIT_SECONDARY },
+  { id: 'crimson', label: '烈焰紅蓮', emoji: '🔥', primary: '#EF4444', secondary: '#FB923C' },
+  { id: 'violet', label: '星夜紫羅蘭', emoji: '🔮', primary: '#8B5CF6', secondary: '#E879F9' },
+  { id: 'emerald', label: '極光青翠', emoji: '🌿', primary: '#10B981', secondary: '#34D399' },
+  { id: 'paladin', label: '純白聖光', emoji: '🕊️', primary: '#F1F5F9', secondary: '#FDE047' },
+  { id: 'shadow', label: '暗影夜行', emoji: '🌙', primary: '#1E293B', secondary: '#6366F1' },
+  { id: 'sakura', label: '櫻花粉夢', emoji: '🌸', primary: '#EC4899', secondary: '#F9A8D4' },
+  { id: 'ocean', label: '深海蒼藍', emoji: '🌊', primary: '#0EA5E9', secondary: '#38BDF8' },
+];
+
 function pickRandom<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
 /**
- * 純粹的「主角捏臉與造型工作室」：
- * 專注於膚色、髮型、髮色、五官與服裝配色／花紋（支援 256+ 連續色盤）；
- * 穿戴武器／防具／衣服款式／飾品與切換職業已獨立至「裝備背包」。
+ * 統一高畫質精繪風格的「角色染色＆特效造型室」：
+ * 專注於精繪立繪的 256+ 連續色盤服裝染色、一鍵風格套裝與魔法光環配色，
+ * 絕不跳回舊版向量圖；穿戴武器／防具／衣服款式與飾品獨立於「裝備背包」。
  */
 export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpenEquipment }: AvatarStudioProps) {
-  const [avatar, setAvatar] = useState<AvatarConfig>(progress.avatar);
-  const [tab, setTab] = useState<'face' | 'style'>('face');
+  const [avatar, setAvatar] = useState<AvatarConfig>(() => ({
+    ...progress.avatar,
+    renderMode: 'illustrated',
+  }));
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
 
-  function handleRandomizeFace() {
+  function handleRandomizeStyle() {
     soundVfx.playClick();
     setAvatar((prev) => ({
       ...prev,
-      renderMode: 'custom_svg',
-      skinColor: pickRandom(SKIN_COLORS).value,
-      hairStyle: pickRandom(HAIR_STYLES).id,
-      hairColor: pickRandom(HAIR_COLORS).value,
-      eyeStyle: pickRandom(EYE_STYLES).id,
-      eyeColor: pickRandom(EYE_COLORS).value,
-      mouthStyle: pickRandom(MOUTH_STYLES).id,
+      renderMode: 'illustrated',
       outfitPrimaryColor: pickRandom(OUTFIT_COLORS).value,
       outfitSecondaryColor: pickRandom(OUTFIT_COLORS).value,
-      outfitPattern: pickRandom(OUTFIT_PATTERNS).id,
+    }));
+    setSavedNotice(false);
+  }
+
+  function handleApplyPreset(preset: ColorThemePreset) {
+    soundVfx.playClick();
+    setAvatar((prev) => ({
+      ...prev,
+      renderMode: 'illustrated',
+      outfitPrimaryColor: preset.primary,
+      outfitSecondaryColor: preset.secondary,
+    }));
+    setSavedNotice(false);
+  }
+
+  function handleResetOriginal() {
+    soundVfx.playClick();
+    setAvatar((prev) => ({
+      ...prev,
+      renderMode: 'illustrated',
+      outfitPrimaryColor: DEFAULT_OUTFIT_PRIMARY,
+      outfitSecondaryColor: DEFAULT_OUTFIT_SECONDARY,
     }));
     setSavedNotice(false);
   }
@@ -65,10 +92,14 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
   async function handleSave() {
     setSaving(true);
     try {
+      const normalized: AvatarConfig = {
+        ...avatar,
+        renderMode: 'illustrated',
+      };
       await appStore.updateProgress(
         (prev) => ({
           ...prev,
-          avatar,
+          avatar: normalized,
         }),
         'avatar_customized',
       );
@@ -95,10 +126,10 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
           </button>
           <div>
             <h2 className="font-display text-xl font-extrabold text-slate-900 flex items-center gap-2">
-              <Palette className="w-5 h-5 text-amber-500" /> 主角捏臉造型室
+              <Palette className="w-5 h-5 text-amber-500" /> 角色染色＆特效造型室
             </h2>
             <p className="text-xs text-slate-500">
-              免費自由設計臉型、髮型與 256+ 連續光譜配色；要穿戴武器防具請前往「裝備背包」！
+              免費自由調整精繪立繪的戰袍色系與專屬魔法光環，並即時同步至大廳與戰鬥舞台！
             </p>
           </div>
         </div>
@@ -118,10 +149,10 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
           )}
           <button
             type="button"
-            onClick={handleRandomizeFace}
+            onClick={handleRandomizeStyle}
             className="clay-btn min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs font-extrabold"
           >
-            <Dices className="w-4 h-4" /> 隨機造型
+            <Dices className="w-4 h-4" /> 隨機配色
           </button>
           <button
             type="button"
@@ -130,7 +161,7 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
             className="clay-btn min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 border-emerald-700 disabled:opacity-60 text-white text-xs font-extrabold"
           >
             {savedNotice ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
-            {saving ? '儲存中…' : savedNotice ? '已儲存至雲端！' : '儲存捏臉造型'}
+            {saving ? '儲存中…' : savedNotice ? '已儲存至雲端！' : '儲存染色造型'}
           </button>
         </div>
       </div>
@@ -138,40 +169,7 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
       <div className="grid lg:grid-cols-12 gap-6">
         {/* 左側即時預覽 */}
         <div className="lg:col-span-5 space-y-3">
-          <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1.5 rounded-2xl">
-            <button
-              type="button"
-              onClick={() => {
-                soundVfx.playClick();
-                setAvatar((prev) => ({ ...prev, renderMode: 'illustrated' }));
-                setSavedNotice(false);
-              }}
-              className={`py-2 px-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-                avatar.renderMode !== 'custom_svg'
-                  ? 'bg-white text-indigo-700 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              ✨ 精繪奇幻立繪
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundVfx.playClick();
-                setAvatar((prev) => ({ ...prev, renderMode: 'custom_svg' }));
-                setSavedNotice(false);
-              }}
-              className={`py-2 px-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-                avatar.renderMode === 'custom_svg'
-                  ? 'bg-white text-amber-700 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              🎨 256色自訂捏臉
-            </button>
-          </div>
-
-          <div className="clay-card bg-gradient-to-b from-sky-100 via-indigo-50 to-amber-50 p-6 flex flex-col items-center justify-center relative overflow-hidden min-h-60 sm:min-h-80">
+          <div className="clay-card bg-gradient-to-b from-sky-100 via-indigo-50 to-amber-50 p-6 flex flex-col items-center justify-center relative overflow-hidden min-h-64 sm:min-h-80">
             <div className="absolute inset-x-10 bottom-10 h-10 rounded-full bg-indigo-200/50 blur-md" />
             <AvatarPreview
               avatar={avatar}
@@ -180,214 +178,93 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
               isNovice={isNovicePlayer(progress)}
               className="w-48 h-52 sm:w-60 sm:h-64 relative z-10"
             />
-            <p className="relative z-10 mt-2 text-[11px] font-bold text-slate-500 text-center">
-              {avatar.renderMode !== 'custom_svg'
-                ? '精繪立繪支援「服裝主色即時染色」與「披風魔法光環」，並隨職業與神裝自動進化！'
-                : '調整右側臉型、髮型與 256 色調色盤可自由客製專屬角色'}
+            <p className="relative z-10 mt-3 text-[11px] font-bold text-slate-600 text-center">
+              ✨ 精繪立繪即時染色中・會隨職業與故事主題自動進化！
             </p>
+            {hasIllustratedColorOverride(avatar) && (
+              <button
+                type="button"
+                onClick={handleResetOriginal}
+                className="relative z-10 mt-2 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/90 border border-indigo-200 text-xs font-bold text-indigo-700 hover:bg-indigo-50 transition cursor-pointer shadow-xs"
+              >
+                <RotateCcw className="w-3.5 h-3.5" /> 恢復立繪原色
+              </button>
+            )}
           </div>
         </div>
 
-        {/* 右側捏臉與配色面板 */}
-        <div className="lg:col-span-7 clay-card p-6 space-y-5">
-          <div className="grid grid-cols-2 gap-2 p-1.5 bg-slate-100 rounded-2xl">
-            <button
-              type="button"
-              onClick={() => setTab('face')}
-              className={`min-h-[42px] text-xs sm:text-sm font-extrabold rounded-xl transition cursor-pointer ${
-                tab === 'face' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-500'
-              }`}
-            >
-              臉型・髮型・五官
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('style')}
-              className={`min-h-[42px] text-xs sm:text-sm font-extrabold rounded-xl transition cursor-pointer ${
-                tab === 'style' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-500'
-              }`}
-            >
-              服裝配色＆印花花紋
-            </button>
+        {/* 右側染色與光環面板 */}
+        <div className="lg:col-span-7 clay-card p-5 sm:p-6 space-y-5">
+          {/* 一鍵熱門配色套裝 */}
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-2.5">
+              <div className="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-amber-500" /> 一鍵熱門配色套裝
+              </div>
+              <span className="text-[11px] font-semibold text-slate-400">點選立即試穿</span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {COLOR_THEME_PRESETS.map((preset) => {
+                const isActive =
+                  (avatar.outfitPrimaryColor || DEFAULT_OUTFIT_PRIMARY).toUpperCase() === preset.primary.toUpperCase() &&
+                  (avatar.outfitSecondaryColor || DEFAULT_OUTFIT_SECONDARY).toUpperCase() === preset.secondary.toUpperCase();
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleApplyPreset(preset)}
+                    className={`flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      isActive
+                        ? 'bg-indigo-50 border-indigo-400 text-indigo-800 shadow-xs'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span
+                      className="w-4 h-4 rounded-full border border-black/15 shrink-0"
+                      style={{
+                        background: `linear-gradient(135deg, ${preset.primary} 50%, ${preset.secondary} 50%)`,
+                      }}
+                    />
+                    <span className="truncate">
+                      {preset.emoji} {preset.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {tab === 'face' && (
-            <div className="space-y-4">
-              <ContinuousColorPicker
-                label="膚色"
-                value={avatar.skinColor}
-                presets={SKIN_COLORS}
-                spectrumMode="skin"
-                onChange={(hex) => {
-                  setAvatar((prev) => ({ ...prev, renderMode: 'custom_svg', skinColor: hex }));
-                  setSavedNotice(false);
-                }}
-              />
+          <hr className="border-slate-100" />
 
-              <div>
-                <div className="text-xs font-bold text-slate-600 mb-2">髮型</div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {HAIR_STYLES.map((h) => (
-                    <button
-                      key={h.id}
-                      type="button"
-                      onClick={() => {
-                        setAvatar((prev) => ({ ...prev, renderMode: 'custom_svg', hairStyle: h.id }));
-                        setSavedNotice(false);
-                      }}
-                      className={`px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                        avatar.hairStyle === h.id
-                          ? 'bg-sky-50 border-sky-400 text-sky-800'
-                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      {h.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+          {/* 256+ 連續色盤：服裝主色染色 */}
+          <ContinuousColorPicker
+            label="服裝／戰袍主色染色（256+ 連續光譜・含純白銀甲與暗影黑）"
+            value={avatar.outfitPrimaryColor}
+            presets={OUTFIT_COLORS}
+            onChange={(hex) => {
+              setAvatar((prev) => ({
+                ...prev,
+                renderMode: 'illustrated',
+                outfitPrimaryColor: hex,
+              }));
+              setSavedNotice(false);
+            }}
+          />
 
-              <ContinuousColorPicker
-                label="髮色"
-                value={avatar.hairColor}
-                presets={HAIR_COLORS}
-                onChange={(hex) => {
-                  setAvatar((prev) => ({ ...prev, renderMode: 'custom_svg', hairColor: hex }));
-                  setSavedNotice(false);
-                }}
-              />
-
-              <div>
-                <div className="text-xs font-bold text-slate-600 mb-2">眼型</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {EYE_STYLES.map((e) => (
-                    <button
-                      key={e.id}
-                      type="button"
-                      onClick={() => {
-                        setAvatar((prev) => ({ ...prev, renderMode: 'custom_svg', eyeStyle: e.id }));
-                        setSavedNotice(false);
-                      }}
-                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
-                        avatar.eyeStyle === e.id
-                          ? 'bg-sky-50 border-sky-400 text-sky-800'
-                          : 'border-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {e.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <ContinuousColorPicker
-                label="瞳孔顏色"
-                value={avatar.eyeColor}
-                presets={EYE_COLORS}
-                onChange={(hex) => {
-                  setAvatar((prev) => ({ ...prev, renderMode: 'custom_svg', eyeColor: hex }));
-                  setSavedNotice(false);
-                }}
-              />
-
-              <div>
-                <div className="text-xs font-bold text-slate-600 mb-2">嘴型表情</div>
-                <div className="flex flex-wrap gap-2">
-                  {MOUTH_STYLES.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => {
-                        setAvatar((prev) => ({ ...prev, renderMode: 'custom_svg', mouthStyle: m.id }));
-                        setSavedNotice(false);
-                      }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
-                        avatar.mouthStyle === m.id
-                          ? 'bg-sky-50 border-sky-400 text-sky-800'
-                          : 'border-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {tab === 'style' && (
-            <div className="space-y-4">
-              {avatar.renderMode !== 'custom_svg' && (
-                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-[11px] font-bold text-indigo-800">
-                  <span>
-                    ✨ 精繪立繪即時染色：下方「服裝主色」會變更盔甲／服裝色系，「披風／領巾配色」會加上專屬魔法光環！
-                  </span>
-                  {hasIllustratedColorOverride(avatar) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundVfx.playClick();
-                        setAvatar((prev) => ({
-                          ...prev,
-                          outfitPrimaryColor: DEFAULT_OUTFIT_PRIMARY,
-                          outfitSecondaryColor: DEFAULT_OUTFIT_SECONDARY,
-                        }));
-                        setSavedNotice(false);
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-indigo-300 text-indigo-700 hover:bg-indigo-100 cursor-pointer shrink-0"
-                    >
-                      <RotateCcw className="w-3 h-3" /> 恢復立繪原色
-                    </button>
-                  )}
-                </div>
-              )}
-
-              <ContinuousColorPicker
-                label="服裝主色（免費自由改色）"
-                value={avatar.outfitPrimaryColor}
-                presets={OUTFIT_COLORS}
-                onChange={(hex) => {
-                  setAvatar((prev) => ({ ...prev, outfitPrimaryColor: hex }));
-                  setSavedNotice(false);
-                }}
-              />
-
-              <ContinuousColorPicker
-                label="披風／領巾配色（精繪模式為魔法光環）"
-                value={avatar.outfitSecondaryColor}
-                presets={OUTFIT_COLORS}
-                onChange={(hex) => {
-                  setAvatar((prev) => ({ ...prev, outfitSecondaryColor: hex }));
-                  setSavedNotice(false);
-                }}
-              />
-
-              <div>
-                <div className="text-xs font-bold text-slate-600 mb-2">
-                  服裝印花圖案 <span className="text-[11px] font-normal text-slate-400">（點選將自動切換至 256 色自訂捏臉）</span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {OUTFIT_PATTERNS.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => {
-                        setAvatar((prev) => ({ ...prev, renderMode: 'custom_svg', outfitPattern: p.id }));
-                        setSavedNotice(false);
-                      }}
-                      className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
-                        avatar.outfitPattern === p.id
-                          ? 'bg-sky-50 border-sky-400 text-sky-800'
-                          : 'bg-white border-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
+          {/* 256+ 連續色盤：魔法光環配色 */}
+          <ContinuousColorPicker
+            label="專屬魔法光環配色（角色外圍發光特效）"
+            value={avatar.outfitSecondaryColor}
+            presets={OUTFIT_COLORS}
+            onChange={(hex) => {
+              setAvatar((prev) => ({
+                ...prev,
+                renderMode: 'illustrated',
+                outfitSecondaryColor: hex,
+              }));
+              setSavedNotice(false);
+            }}
+          />
         </div>
       </div>
     </div>
