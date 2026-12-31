@@ -229,9 +229,8 @@ function setupSheets() {
 
   ensureSheet_(ss, SHEET_DEFS.USERS);
   ensureSheet_(ss, SHEET_DEFS.PROGRESS);
-  ensureSheet_(ss, SHEET_DEFS.Q_MANDARIN);
-  ensureSheet_(ss, SHEET_DEFS.Q_MATH);
-  ensureSheet_(ss, SHEET_DEFS.Q_SOCIAL);
+  // 題庫分頁已全面改由外部共用題庫試算表或自訂分頁名稱（如「115上-六-國-翰林」）按需建立，
+  // setupSheets 不再自動生成舊版預設三科題庫分頁，保持班級試算表精簡乾淨。
   ensureSheet_(ss, SHEET_DEFS.LOGS);
   ensureSheet_(ss, SHEET_DEFS.APP_CONFIG);
   ensureSheet_(ss, SHEET_DEFS.SQUADS);
@@ -1092,13 +1091,7 @@ function handleSetQuestionBankSpreadsheet_(body) {
       };
     }
 
-    // 若具編輯權限，自動確保三科題庫分頁存在；若僅具檢視權限則略過寫入
-    try {
-      getSheet_(extSs, SHEET_DEFS.Q_MANDARIN);
-      getSheet_(extSs, SHEET_DEFS.Q_MATH);
-      getSheet_(extSs, SHEET_DEFS.Q_SOCIAL);
-    } catch (e) {}
-
+    // 不再於綁定外部題庫試算表時強行建立舊版三科分頁；實際匯入題庫包時會依分頁名稱按需建立
     writeAppSettingValue_(localSs, QUESTION_BANK_SETTING_KEY, parsedId);
     clearQuestionCaches_();
     return {
