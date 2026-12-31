@@ -445,11 +445,19 @@ export function App() {
                 >
                   {CURRENT_APP_VERSION}
                 </button>
+                <span
+                  className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200"
+                  title={`目前故事模組：${getStoryPackById(storyConfig.activeStoryId).name}（${storyConfig.continueProgress ? '延續紀錄' : '獨立新紀錄'}）`}
+                >
+                  📖 {getStoryPackById(storyConfig.activeStoryId).name}
+                  <span className="text-[10px] font-bold text-indigo-600">
+                    ・{storyConfig.continueProgress ? '延續紀錄' : '獨立新紀錄'}
+                  </span>
+                </span>
               </div>
               <p className="text-xs font-semibold text-slate-500">
                 {user.displayName}
-                {user.seatNo ? `（${user.seatNo} 號）` : ''}・{scholarTitle.title} Lv.{progress.level}・
-                <span className="text-indigo-600">{getStoryPackById(storyConfig.activeStoryId).name}</span>
+                {user.seatNo ? `（${user.seatNo} 號）` : ''}・{scholarTitle.title} Lv.{progress.level}
               </p>
             </div>
           </div>

@@ -9,7 +9,15 @@ import {
   getLogoutNotice,
   startOrResumeEyeCareSession,
 } from '../logic/sessionGuard';
-import { LogIn, GraduationCap, Sparkles, Cloud, HardDrive, Loader2, Settings, EyeOff, Clock } from 'lucide-react';
+import {
+  getStoryPackById,
+  loadLocalStoryConfig,
+  parseStoryConfig,
+  saveLocalStoryConfig,
+  STORY_CONFIG_KEY,
+} from '@modules/story-theme';
+import type { StoryConfigState } from '@modules/story-theme';
+import { LogIn, GraduationCap, Sparkles, Cloud, HardDrive, Loader2, Settings, EyeOff, Clock, BookOpen } from 'lucide-react';
 
 interface AuthGateProps {
   portal: 'student' | 'teacher';
@@ -28,7 +36,30 @@ export function AuthGate({ portal }: AuthGateProps) {
   const [eyeCareLockUntil, setEyeCareLockUntil] = useState<number>(0);
   const [eyeCareNow, setEyeCareNow] = useState<number>(() => Date.now());
   const [eyeCareRestDoneMsg, setEyeCareRestDoneMsg] = useState('');
+  const [storyConfig, setStoryConfig] = useState<StoryConfigState>(() => loadLocalStoryConfig());
   const attemptedQuickLogin = useRef(false);
+
+  // 學生端登入頁同步讀取目前啟用的故事模組，讓學生在登入前就能看到本期冒險情境
+  useEffect(() => {
+    if (isTeacherPortal) return;
+    let active = true;
+    void (async () => {
+      try {
+        const settings = await repository.getAppSettings('');
+        if (!active) return;
+        if (settings[STORY_CONFIG_KEY]) {
+          const parsed = parseStoryConfig(settings[STORY_CONFIG_KEY]);
+          setStoryConfig(parsed);
+          saveLocalStoryConfig(parsed);
+        }
+      } catch {
+        // 離線或未連線時沿用本機快取
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isTeacherPortal]);
 
   // 啟動時檢查是否有「待機 15 分鐘登出」或「60 分鐘護眼強制休息 10 分鐘」通知
   useEffect(() => {
@@ -256,6 +287,29 @@ export function AuthGate({ portal }: AuthGateProps) {
             )}
           </span>
         </div>
+
+        {!isTeacherPortal && (() => {
+          const activePack = getStoryPackById(storyConfig.activeStoryId);
+          return (
+            <div className="mb-5 rounded-2xl bg-gradient-to-r from-indigo-50 via-sky-50 to-violet-50 border border-indigo-200/90 px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold text-indigo-600 flex items-center gap-1">
+                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                  <span>本期故事模組</span>
+                </div>
+                <div className="text-sm font-extrabold text-indigo-950 truncate">
+                  {activePack.name}
+                </div>
+                <div className="text-[11px] text-slate-500 truncate">
+                  {activePack.subtitle}・引路人：{activePack.npcGuideName}
+                </div>
+              </div>
+              <span className="shrink-0 text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-white border border-indigo-200 text-indigo-700 shadow-2xs">
+                {storyConfig.continueProgress ? '延續紀錄' : '獨立新紀錄'}
+              </span>
+            </div>
+          );
+        })()}
 
         {!isTeacherPortal && eyeCareLockUntil > eyeCareNow && (
           <div className="mb-5 rounded-2xl bg-emerald-50 border-2 border-emerald-300 p-4 text-center space-y-2 shadow-xs">
