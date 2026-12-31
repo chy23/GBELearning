@@ -156,7 +156,19 @@ const ASSET_SET: Record<AssetCategory, Set<string>> = {
  * 並登記於此，未覆寫的項目會自動回退至預設資源，零破圖！）。
  */
 export const STORY_ASSET_OVERRIDES: Record<string, Partial<Record<AssetCategory, readonly string[]>>> = {
-  job_life_island: {},
+  job_life_island: {
+    backgrounds: ['bg-mandarin', 'bg-math', 'bg-social', 'bg-demon', 'bg-raid'],
+    monsters: ['mon-ink-golem', 'mon-geo-bot', 'mon-time-guard', 'mon-chaos-lord', 'raid_chaos_behemoth'],
+    tactical: ['tac_magnifier', 'tac_hourglass', 'tac_wisdom_potion', 'tac_guardian_leaf'],
+    'hero-classes': [
+      'hero_novice_base',
+      'hero_swordsman_base',
+      'hero_mage_base',
+      'hero_archer_base',
+      'hero_rogue_base',
+    ],
+    audio: ['bgm-lobby', 'bgm-battle'],
+  },
   rhythm_planet: {},
   knowledge_monopoly: {},
   cyber_debugger: {},
