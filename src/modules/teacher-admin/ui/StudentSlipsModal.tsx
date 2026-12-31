@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import type { StudentCreateInput } from '@core/repository';
 import { buildQuickLoginUrl } from '@modules/auth-account';
 import { getConfiguredGasUrl } from '@core/repository';
+import { getBuiltInGasUrl } from '@core/channelStorage';
 import { Printer, X, ExternalLink } from 'lucide-react';
 
 interface StudentSlipsModalProps {
@@ -22,15 +23,24 @@ interface SlipWithQr extends StudentCreateInput {
 export function StudentSlipsModal({ students, siteUrl, onClose }: StudentSlipsModalProps) {
   const [slips, setSlips] = useState<SlipWithQr[]>([]);
 
+  const cleanSiteUrl = siteUrl.split('?')[0].split('#')[0];
+
   useEffect(() => {
     let active = true;
     async function generate() {
       const results: SlipWithQr[] = [];
       const activeGas = getConfiguredGasUrl();
+      const builtInGas = getBuiltInGasUrl();
       for (const s of students) {
         if (!s.username.trim() || !s.password.trim()) continue;
-        const loginUrl = buildQuickLoginUrl(siteUrl, s.username, s.password, activeGas);
-        const qrDataUrl = await QRCode.toDataURL(loginUrl, { width: 150, margin: 1 });
+        const loginUrl = buildQuickLoginUrl(cleanSiteUrl, s.username, s.password, activeGas, builtInGas);
+        // 遵守 ISO QR 規範：保留 4 格完整白邊（margin: 4）、高解析度 320px、低密度 L 容錯，手機與平板秒掃成功
+        const qrDataUrl = await QRCode.toDataURL(loginUrl, {
+          width: 320,
+          margin: 4,
+          errorCorrectionLevel: 'L',
+          color: { dark: '#000000', light: '#FFFFFF' },
+        });
         results.push({ ...s, loginUrl, qrDataUrl });
       }
       if (active) setSlips(results);
@@ -39,7 +49,7 @@ export function StudentSlipsModal({ students, siteUrl, onClose }: StudentSlipsMo
     return () => {
       active = false;
     };
-  }, [students, siteUrl]);
+  }, [students, cleanSiteUrl]);
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 overflow-y-auto p-4 print:static print:bg-white print:p-0">
@@ -100,6 +110,9 @@ export function StudentSlipsModal({ students, siteUrl, onClose }: StudentSlipsMo
                   <div>
                     密碼：<strong className="text-slate-900">{slip.password}</strong>
                   </div>
+                  <div className="pt-0.5 text-[11px] text-slate-700 break-all">
+                    遊戲網址：<strong className="text-sky-700">{cleanSiteUrl}</strong>
+                  </div>
                 </div>
                 <p className="text-[11px] text-slate-500 leading-snug pt-1">
                   掃描右側 QR Code 可直接登入！也可至網站輸入上方帳密登入。
@@ -118,12 +131,15 @@ export function StudentSlipsModal({ students, siteUrl, onClose }: StudentSlipsMo
               </div>
 
               <div className="shrink-0 text-center">
-                <img
-                  src={slip.qrDataUrl}
-                  alt={`${slip.displayName} 登入 QR Code`}
-                  className="w-28 h-28 rounded-xl border border-slate-200"
-                />
-                <div className="text-[10px] text-slate-400 mt-1">掃碼直接登入</div>
+                <div className="inline-block bg-white border border-slate-300 p-1">
+                  <img
+                    src={slip.qrDataUrl}
+                    alt={`${slip.displayName} 登入 QR Code`}
+                    className="w-36 h-36 block"
+                    style={{ imageRendering: 'pixelated' }}
+                  />
+                </div>
+                <div className="text-[10px] text-slate-500 font-bold mt-1">掃碼直接登入</div>
               </div>
             </div>
           ))}

@@ -29,6 +29,16 @@ export function getActiveClassLabel(): string {
   return (cfg?.name || cfg?.slug || '').trim();
 }
 
+export function getBuiltInGasUrl(): string {
+  const runtimeGas = (getRuntimeClassConfig()?.gasUrl ?? '').trim();
+  if (runtimeGas) return runtimeGas;
+  const envUrl =
+    APP_CHANNEL === 'beta'
+      ? (import.meta.env.VITE_BETA_GAS_API_URL ?? '')
+      : (import.meta.env.VITE_GAS_API_URL ?? '');
+  return String(envUrl).trim();
+}
+
 /**
  * 依「正式版／Beta」與「班級子路徑（如 605、606）」產生獨立的 localStorage 後綴，
  * 確保同一台電腦同時開啟多班級或正式／Beta 版時資料 100% 隔離不互蓋。
