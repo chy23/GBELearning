@@ -28,16 +28,30 @@ function fromBase64Url(encoded: string): string {
   return new TextDecoder().decode(bytes);
 }
 
+const GAS_EXEC_PREFIX = 'https://script.google.com/macros/s/';
+const GAS_EXEC_SUFFIX = '/exec';
+
 export function buildQuickLoginUrl(
   baseUrl: string,
   username: string,
   password: string,
   gasUrl?: string,
+  defaultBuiltInGasUrl?: string,
 ): string {
   const cleanBase = baseUrl.split('?')[0].split('#')[0];
-  const payload: { u: string; p: string; g?: string } = { u: username.trim(), p: password };
-  if (gasUrl && gasUrl.trim()) {
-    payload.g = gasUrl.trim();
+  const payload: { u: string; p: string; g?: string; gd?: string } = {
+    u: username.trim(),
+    p: password,
+  };
+  const trimmedGas = gasUrl?.trim() ?? '';
+  const trimmedDefault = defaultBuiltInGasUrl?.trim() ?? '';
+  // 若目前 GAS 網址與網站內建預設相同，省略不塞進 QR Code，大幅降低 QR 密度、秒掃成功！
+  if (trimmedGas && trimmedGas !== trimmedDefault) {
+    if (trimmedGas.startsWith(GAS_EXEC_PREFIX) && trimmedGas.endsWith(GAS_EXEC_SUFFIX)) {
+      payload.gd = trimmedGas.slice(GAS_EXEC_PREFIX.length, -GAS_EXEC_SUFFIX.length);
+    } else {
+      payload.g = trimmedGas;
+    }
   }
   const token = toBase64Url(JSON.stringify(payload));
   return `${cleanBase}?ql=${encodeURIComponent(token)}`;
@@ -48,12 +62,23 @@ export function parseQuickLoginFromSearch(search: string): QuickLoginCredentials
   const ql = params.get('ql');
   if (!ql) return null;
   try {
-    const parsed = JSON.parse(fromBase64Url(ql)) as { u?: string; p?: string; g?: string };
+    const parsed = JSON.parse(fromBase64Url(ql)) as {
+      u?: string;
+      p?: string;
+      g?: string;
+      gd?: string;
+    };
     if (typeof parsed.u === 'string' && typeof parsed.p === 'string' && parsed.u.trim()) {
+      const reconstructedGas =
+        typeof parsed.gd === 'string' && parsed.gd.trim()
+          ? `${GAS_EXEC_PREFIX}${parsed.gd.trim()}${GAS_EXEC_SUFFIX}`
+          : typeof parsed.g === 'string' && parsed.g.trim()
+            ? parsed.g.trim()
+            : undefined;
       return {
         username: parsed.u.trim(),
         password: parsed.p,
-        gasUrl: typeof parsed.g === 'string' && parsed.g.trim() ? parsed.g.trim() : undefined,
+        gasUrl: reconstructedGas,
       };
     }
   } catch {
