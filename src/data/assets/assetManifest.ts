@@ -180,6 +180,7 @@ export const STORY_ASSET_OVERRIDES: Record<string, Partial<Record<AssetCategory,
       'hero_archer_base',
       'hero_rogue_base',
     ],
+    audio: ['bgm-lobby', 'bgm-battle'],
   },
   knowledge_monopoly: {
     backgrounds: ['bg-mandarin', 'bg-math', 'bg-social'],
