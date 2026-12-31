@@ -4,7 +4,7 @@ import type { StudentCreateInput } from '@core/repository';
 import { buildQuickLoginUrl } from '@modules/auth-account';
 import { getConfiguredGasUrl } from '@core/repository';
 import { getBuiltInGasUrl } from '@core/channelStorage';
-import { Printer, X, ExternalLink } from 'lucide-react';
+import { Printer, X } from 'lucide-react';
 
 interface StudentSlipsModalProps {
   students: StudentCreateInput[];
@@ -120,14 +120,6 @@ export function StudentSlipsModal({ students, siteUrl, onClose }: StudentSlipsMo
                 <p className="text-[10px] font-bold text-amber-700 leading-snug">
                   ⚠️ 本通知單含個人專屬登入碼，請妥善保管、切勿借他人拍照或轉傳。
                 </p>
-                <a
-                  href={slip.loginUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] text-sky-600 hover:underline print:hidden"
-                >
-                  <ExternalLink className="w-3 h-3" /> 測試此學生快速登入連結
-                </a>
               </div>
 
               <div className="shrink-0 text-center">
