@@ -415,22 +415,22 @@ export function App() {
       )}
 
       <header className="sticky top-0 z-10 bg-white/92 backdrop-blur-md border-b-2 border-blue-100 shadow-xs print:hidden">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 text-left">
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 text-left min-w-0">
             <button
               type="button"
               onClick={() => setScreen({ view: 'lobby' })}
-              className="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 border-b-4 border-blue-800 text-white flex items-center justify-center shadow-sm hover:scale-105 transition cursor-pointer shrink-0"
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 border-b-4 border-blue-800 text-white flex items-center justify-center shadow-sm hover:scale-105 transition cursor-pointer shrink-0"
               aria-label="回到冒險大廳"
             >
               <Sparkles className="w-5 h-5" />
             </button>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <button
                   type="button"
                   onClick={() => setScreen({ view: 'lobby' })}
-                  className="font-display text-lg font-extrabold text-slate-900 tracking-tight hover:text-blue-700 transition cursor-pointer"
+                  className="font-display text-base sm:text-lg font-extrabold text-slate-900 tracking-tight hover:text-blue-700 transition cursor-pointer whitespace-nowrap"
                 >
                   GBELearning 冒險島
                 </button>
@@ -441,21 +441,21 @@ export function App() {
                     setShowChangelog(true);
                   }}
                   title="點擊查看各版本更新項目"
-                  className="font-mono text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-blue-100 hover:bg-blue-200 text-blue-700 border border-blue-200 transition cursor-pointer"
+                  className="font-mono text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 hover:bg-blue-200 text-blue-700 border border-blue-200 transition cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {CURRENT_APP_VERSION}
                 </button>
                 <span
-                  className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200"
+                  className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-extrabold px-2 sm:px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200 max-w-full whitespace-nowrap"
                   title={`目前故事模組：${getStoryPackById(storyConfig.activeStoryId).name}（${storyConfig.continueProgress ? '延續紀錄' : '獨立新紀錄'}）`}
                 >
                   📖 {getStoryPackById(storyConfig.activeStoryId).name}
-                  <span className="text-[10px] font-bold text-indigo-600">
+                  <span className="hidden sm:inline text-[10px] font-bold text-indigo-600">
                     ・{storyConfig.continueProgress ? '延續紀錄' : '獨立新紀錄'}
                   </span>
                 </span>
               </div>
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-500 truncate">
                 {user.displayName}
                 {user.seatNo ? `（${user.seatNo} 號）` : ''}・{scholarTitle.title} Lv.{progress.level}
               </p>
@@ -892,18 +892,18 @@ export function App() {
       )}
 
       {screen.view === 'lobby' && (
-        <main className="max-w-6xl mx-auto px-4 py-8 space-y-8">
-          <section className={`rounded-[26px] p-6 text-white bg-gradient-to-r ${activeWorld.bannerGradient} border-2 border-white/30 border-b-4 border-b-black/30 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-6`}>
-            <div className="flex items-center gap-4 w-full sm:w-auto">
-              <div className="flex items-end gap-2 shrink-0">
-                <div className="w-28 h-32 rounded-2xl bg-white/18 backdrop-blur border-2 border-white/35 flex items-center justify-center p-1 shadow-inner">
+        <main className="max-w-6xl mx-auto px-3 sm:px-4 py-5 sm:py-8 space-y-6 sm:space-y-8">
+          <section className={`rounded-[26px] p-4 sm:p-6 text-white bg-gradient-to-r ${activeWorld.bannerGradient} border-2 border-white/30 border-b-4 border-b-black/30 shadow-xl flex flex-col lg:flex-row items-center justify-between gap-5 sm:gap-6`}>
+            <div className="flex flex-col sm:flex-row items-center gap-4 w-full lg:w-auto min-w-0">
+              <div className="flex items-end justify-center gap-2 shrink-0">
+                <div className="w-24 h-28 sm:w-28 sm:h-32 rounded-2xl bg-white/18 backdrop-blur border-2 border-white/35 flex items-center justify-center p-1 shadow-inner">
                   <AvatarPreview
                     avatar={progress.avatar}
                     equipment={progress.equipment}
                     transmog={getGrowthState(progress).transmog}
                     heroClass={progress.heroClass}
                     isNovice={novice}
-                    className="w-24 h-28"
+                    className="w-20 h-24 sm:w-24 sm:h-28"
                   />
                 </div>
                 {modPet && activePet && (
@@ -911,14 +911,14 @@ export function App() {
                     type="button"
                     onClick={() => setScreen({ view: 'pets' })}
                     title={`出戰寵物：${activePet.nickname} Lv.${activePet.level}`}
-                    className="w-16 h-16 rounded-2xl bg-white/18 hover:bg-white/28 border border-white/35 flex items-center justify-center p-1 transition cursor-pointer"
+                    className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/18 hover:bg-white/28 border border-white/35 flex items-center justify-center p-1 transition cursor-pointer"
                   >
                     <PetPreview
                       speciesId={activePet.speciesId}
                       outfitId={activePet.outfitId}
                       accessoryId={activePet.accessoryId}
                       evolutionStage={getPetEvolutionStage(activePet.level).stage}
-                      className="w-14 h-14"
+                      className="w-12 h-12 sm:w-14 sm:h-14"
                     />
                   </button>
                 )}
@@ -927,25 +927,25 @@ export function App() {
                     type="button"
                     onClick={() => setScreen({ view: 'mounts' })}
                     title="目前騎乘坐騎（點擊切換）"
-                    className="w-16 h-16 rounded-2xl bg-white/18 hover:bg-white/28 border border-white/35 flex items-center justify-center p-1 transition cursor-pointer"
+                    className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/18 hover:bg-white/28 border border-white/35 flex items-center justify-center p-1 transition cursor-pointer"
                   >
-                    <MountPreview mountId={equippedMount.mountId} className="w-14 h-12" />
+                    <MountPreview mountId={equippedMount.mountId} className="w-12 h-10 sm:w-14 sm:h-12" />
                   </button>
                 )}
               </div>
-              <div className="space-y-2.5 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1 text-xs font-display font-extrabold bg-emerald-400/25 border border-emerald-300/50 text-emerald-100 px-3 py-0.5 rounded-full">
+              <div className="space-y-2.5 flex-1 w-full min-w-0 text-center sm:text-left">
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 sm:gap-2">
+                  <span className="inline-flex items-center gap-1 text-xs font-display font-extrabold bg-emerald-400/25 border border-emerald-300/50 text-emerald-100 px-3 py-0.5 rounded-full whitespace-nowrap">
                     {scholarTitle.title}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-xs font-display font-extrabold bg-white/20 border border-white/30 px-3 py-0.5 rounded-full">
+                  <span className="inline-flex items-center gap-1 text-xs font-display font-extrabold bg-white/20 border border-white/30 px-3 py-0.5 rounded-full whitespace-nowrap">
                     Lv.{progress.level} {activeClassLabel.name}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-xs font-display font-extrabold bg-amber-400 text-slate-900 px-3 py-0.5 rounded-full shadow-xs">
+                  <span className="inline-flex items-center gap-1 text-xs font-display font-extrabold bg-amber-400 text-slate-900 px-3 py-0.5 rounded-full shadow-xs whitespace-nowrap">
                     <Sparkles className="w-3.5 h-3.5" /> 戰力 CP {combatStats.combatPower}
                   </span>
                 </div>
-                <h2 className="font-display text-2xl font-extrabold tracking-tight">
+                <h2 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight break-words">
                   {activeWorld.id === 'job_life_island'
                     ? `💼 職人・${user.displayName} 的夢想打工總部`
                     : activeWorld.id === 'rhythm_planet'
@@ -960,10 +960,10 @@ export function App() {
                               ? `🔍 偵探・${user.displayName} 的迷霧事務所`
                               : `守望者・${user.displayName} 的冒險營地`}
                 </h2>
-                <div className="max-w-xs">
-                  <div className="flex justify-between text-[11px] font-bold text-blue-100 mb-1">
-                    <span>{activeWorld.terms.expLabel}（{scholarTitle.nextHint}）</span>
-                    <span>
+                <div className="w-full sm:max-w-xs mx-auto sm:mx-0">
+                  <div className="flex justify-between gap-2 text-[11px] font-bold text-blue-100 mb-1">
+                    <span className="truncate">{activeWorld.terms.expLabel}（{scholarTitle.nextHint}）</span>
+                    <span className="shrink-0">
                       {progress.exp} / {progress.level * 100}
                     </span>
                   </div>
@@ -974,14 +974,14 @@ export function App() {
                     />
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-2 text-xs font-bold">
-                  <span className="inline-flex items-center gap-1 bg-white/15 border border-white/20 px-2.5 py-1 rounded-xl">
+                <div className="flex flex-wrap justify-center sm:justify-start gap-1.5 sm:gap-2 text-xs font-bold">
+                  <span className="inline-flex items-center gap-1 bg-white/15 border border-white/20 px-2.5 py-1 rounded-xl whitespace-nowrap">
                     <Swords className="w-3.5 h-3.5 text-rose-200" /> 攻擊 {combatStats.attack}
                   </span>
-                  <span className="inline-flex items-center gap-1 bg-white/15 border border-white/20 px-2.5 py-1 rounded-xl">
+                  <span className="inline-flex items-center gap-1 bg-white/15 border border-white/20 px-2.5 py-1 rounded-xl whitespace-nowrap">
                     <Shield className="w-3.5 h-3.5 text-sky-200" /> 防禦 {combatStats.defense}
                   </span>
-                  <span className="inline-flex items-center gap-1 bg-white/15 border border-white/20 px-2.5 py-1 rounded-xl">
+                  <span className="inline-flex items-center gap-1 bg-white/15 border border-white/20 px-2.5 py-1 rounded-xl whitespace-nowrap">
                     <Clover className="w-3.5 h-3.5 text-emerald-200" /> 幸運 {combatStats.luck}（掉寶 {combatStats.dropChancePct}%）
                   </span>
                 </div>
@@ -989,41 +989,41 @@ export function App() {
             </div>
 
             {(modProfile || modAvatar || modEquipment || modShop) && (
-              <div className="flex flex-wrap sm:flex-col gap-2 shrink-0 w-full sm:w-auto">
+              <div className="grid grid-cols-2 lg:flex lg:flex-col gap-2 shrink-0 w-full lg:w-auto">
                 {modProfile && (
                   <button
                     type="button"
                     onClick={() => setScreen({ view: 'profile' })}
-                    className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-white/95 border-indigo-300 text-indigo-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
+                    className="clay-btn px-3 sm:px-5 py-2 rounded-2xl bg-white/95 border-indigo-300 text-indigo-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap"
                   >
-                    <IdCard className="w-4 h-4" /> 角色基本資料
+                    <IdCard className="w-4 h-4 shrink-0" /> 角色基本資料
                   </button>
                 )}
                 {modAvatar && (
                   <button
                     type="button"
                     onClick={() => setScreen({ view: 'avatar_studio' })}
-                    className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-amber-400 border-amber-600 text-slate-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
+                    className="clay-btn px-3 sm:px-5 py-2 rounded-2xl bg-amber-400 border-amber-600 text-slate-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap"
                   >
-                    <Palette className="w-4 h-4" /> 主角捏臉造型
+                    <Palette className="w-4 h-4 shrink-0" /> 主角捏臉造型
                   </button>
                 )}
                 {modEquipment && (
                   <button
                     type="button"
                     onClick={() => setScreen({ view: 'equipment' })}
-                    className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-sky-400 border-sky-600 text-slate-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
+                    className="clay-btn px-3 sm:px-5 py-2 rounded-2xl bg-sky-400 border-sky-600 text-slate-900 font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap"
                   >
-                    <Shield className="w-4 h-4" /> 穿戴裝備＆配置
+                    <Shield className="w-4 h-4 shrink-0" /> 穿戴裝備＆配置
                   </button>
                 )}
                 {modShop && (
                   <button
                     type="button"
                     onClick={() => setScreen({ view: 'shop' })}
-                    className="clay-btn flex-1 sm:flex-none px-5 py-2 rounded-2xl bg-pink-500 border-pink-700 text-white font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2"
+                    className="clay-btn px-3 sm:px-5 py-2 rounded-2xl bg-pink-500 border-pink-700 text-white font-extrabold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap"
                   >
-                    <ShoppingBag className="w-4 h-4" /> 購買強化裝備
+                    <ShoppingBag className="w-4 h-4 shrink-0" /> 購買強化裝備
                   </button>
                 )}
               </div>
@@ -1437,7 +1437,7 @@ export function App() {
           aria-label="行動裝置主導覽"
           className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t-2 border-blue-100 shadow-[0_-6px_20px_rgba(15,23,42,0.08)] safe-bottom-nav print:hidden"
         >
-          <div className="max-w-xl mx-auto flex items-center justify-around gap-0.5 px-1 pt-1.5">
+          <div className="max-w-xl mx-auto flex items-center justify-start sm:justify-around gap-0.5 px-1.5 pt-1.5 overflow-x-auto">
             {[
               { id: 'lobby' as const, label: '大廳', icon: Home, badge: 0, enabled: true },
               { id: 'squad' as const, label: '小隊', icon: Users, badge: 0, enabled: modCoopSquad },
@@ -1463,7 +1463,7 @@ export function App() {
                       soundVfx.playClick();
                       setScreen({ view: item.id });
                     }}
-                    className={`relative flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-extrabold transition cursor-pointer ${
+                    className={`relative shrink-0 min-w-[50px] flex-1 min-h-[48px] px-1 flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-extrabold whitespace-nowrap transition cursor-pointer ${
                       active
                         ? 'bg-blue-50 text-blue-700'
                         : 'text-slate-500 hover:bg-slate-50'
@@ -1472,7 +1472,7 @@ export function App() {
                   <Icon className={`w-4 h-4 ${active ? 'text-blue-600' : 'text-slate-500'}`} />
                   <span>{item.label}</span>
                   {item.badge > 0 && (
-                    <span className="absolute top-1 right-2 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+                    <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
                       {item.badge > 99 ? '99+' : item.badge}
                     </span>
                   )}
