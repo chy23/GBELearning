@@ -621,6 +621,14 @@ export function BattleView({
       setSkillBanner(`✨ 智慧護符發光！完成弱點解析回復 50% 血量（+${healAmt} HP）！`);
       soundVfx.playPetHappy();
     }
+    // 世界王／小隊接力戰若最後一題答錯，看完解析後依然正常結算本輪累積傷害，不卡關
+    if (
+      raidContext &&
+      nextState.status !== 'defeat' &&
+      nextState.answeredCount >= nextState.minQuestionsRequired
+    ) {
+      nextState = { ...nextState, status: 'victory' };
+    }
     setLastWrongDamageTaken(0);
     setBattle(nextState);
     questionStartRef.current = Date.now();

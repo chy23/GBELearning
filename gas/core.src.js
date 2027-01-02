@@ -3186,12 +3186,25 @@ function isWorldBossForceOpen_(ss) {
   return false;
 }
 
+function normalizeWeekendIdCell_(val) {
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    const taipeiMs = val.getTime() + 8 * 3600 * 1000;
+    return new Date(taipeiMs).toISOString().slice(0, 10);
+  }
+  return String(val || '')
+    .trim()
+    .replace(/^'+/, '')
+    .replace(/^wb-/, '');
+}
+
 function getOrCreateWeekendWorldBoss_(ss, weekendId) {
   const sheet = ensureSheet_(ss, SHEET_DEFS.WORLD_BOSS);
   const rows = sheet.getDataRange().getValues();
+  // 若先前因試算表將日期自動轉為 Date 物件而產生多筆同週末紀錄，優先取剩餘血量最低（已有戰果）的那一列
+  let matched = null;
   for (let i = 1; i < rows.length; i++) {
-    if (String(rows[i][0] || '') === weekendId) {
-      return {
+    if (normalizeWeekendIdCell_(rows[i][0]) === weekendId) {
+      const candidate = {
         rowIdx: i + 1,
         boss: {
           weekendId: weekendId,
@@ -3204,8 +3217,12 @@ function getOrCreateWeekendWorldBoss_(ss, weekendId) {
           updatedAt: String(rows[i][7] || ''),
         },
       };
+      if (!matched || candidate.boss.currentHp < matched.boss.currentHp) {
+        matched = candidate;
+      }
     }
   }
+  if (matched) return matched;
   const studentCount = Math.max(
     10,
     getSheet_(ss, SHEET_DEFS.USERS)
@@ -3227,7 +3244,7 @@ function getOrCreateWeekendWorldBoss_(ss, weekendId) {
     updatedAt: now,
   };
   sheet.appendRow([
-    boss.weekendId,
+    "'" + boss.weekendId,
     boss.bossName,
     boss.maxHp,
     boss.currentHp,
@@ -3299,7 +3316,7 @@ function handleSubmitWorldBossHit_(body) {
     const sheet = ensureSheet_(ss, SHEET_DEFS.WORLD_BOSS);
     sheet.getRange(rec.rowIdx, 1, 1, 8).setValues([
       [
-        boss.weekendId,
+        "'" + boss.weekendId,
         boss.bossName,
         boss.maxHp,
         boss.currentHp,
