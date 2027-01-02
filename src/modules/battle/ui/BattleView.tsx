@@ -124,6 +124,7 @@ export function BattleView({
   const [primedSkillId, setPrimedSkillId] = useState<string | null>(null);
   const [activeShield, setActiveShield] = useState<{ pct: number; turns: number } | null>(null);
   const [skillBanner, setSkillBanner] = useState<string>('');
+  const [helpPanel, setHelpPanel] = useState<'skills' | 'items' | null>(null);
   const [wisdomPotionActive, setWisdomPotionActive] = useState(false);
   const [guardianLeafActive, setGuardianLeafActive] = useState(false);
   const [hourglassActive, setHourglassActive] = useState(false);
@@ -751,12 +752,27 @@ export function BattleView({
               {allowActiveSkills && (
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-300 tracking-wide">
-                      ⚡ 主動技能
+                    <div className="inline-flex flex-wrap items-center gap-1.5 text-xs font-extrabold text-amber-300 tracking-wide">
+                      <span>⚡ 主動技能</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundVfx.playClick();
+                          setHelpPanel((cur) => (cur === 'skills' ? null : 'skills'));
+                        }}
+                        aria-label="查看主動技能說明"
+                        className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-black border transition cursor-pointer ${
+                          helpPanel === 'skills'
+                            ? 'bg-amber-400 border-amber-200 text-slate-950'
+                            : 'bg-white/15 border-white/35 text-amber-200 hover:bg-white/25'
+                        }`}
+                      >
+                        ?
+                      </button>
                       <span className="text-[11px] font-semibold text-indigo-200">
                         （回血／護盾立即施放；攻擊技點擊蓄力後答對觸發）
                       </span>
-                    </span>
+                    </div>
                     {activeShield && (
                       <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 shadow-xs">
                         🛡️ 護盾啟動中（減傷 {Math.round(activeShield.pct * 100)}%・剩 {activeShield.turns} 回合）
@@ -768,42 +784,111 @@ export function BattleView({
                       const cd = skillCooldowns[sk.skill.id] ?? 0;
                       const isPrimed = primedSkillId === sk.skill.id;
                       const isHeal = sk.skill.kind === 'heal' || sk.skill.kind === 'buff_heal';
+                      const statBadges: string[] = [];
+                      if (sk.damageMultiplier > 0) {
+                        statBadges.push(`傷害 ${sk.damageMultiplier}×${sk.skill.guaranteedCrit ? '（必暴）' : ''}`);
+                      }
+                      if (sk.healPct > 0) statBadges.push(`回血 ${Math.round(sk.healPct * 100)}%`);
+                      if (sk.shieldPct > 0) statBadges.push(`減傷護盾 ${Math.round(sk.shieldPct * 100)}%`);
+                      if (sk.bonusCoins > 0) statBadges.push(`額外金幣 +${sk.bonusCoins}`);
+                      statBadges.push(`冷卻 ${sk.skill.cooldownTurns} 題`);
                       return (
-                        <button
-                          key={sk.skill.id}
-                          type="button"
-                          disabled={cd > 0}
-                          onClick={() => handleCastOrPrimeSkill(sk)}
-                          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-b-4 transition cursor-pointer ${
-                            cd > 0
-                              ? 'bg-slate-800/80 border-slate-950 text-slate-400 cursor-not-allowed'
-                              : isPrimed
-                                ? 'bg-amber-400 border-amber-600 text-slate-950 ring-2 ring-amber-200 scale-105 shadow-md shadow-amber-400/30 animate-pulse'
-                                : isHeal
-                                  ? 'bg-gradient-to-b from-emerald-400 to-emerald-500 border-emerald-700 text-slate-950 shadow-md shadow-emerald-500/25 hover:brightness-110 active:translate-y-0.5'
-                                  : 'bg-gradient-to-b from-indigo-500 to-violet-600 border-indigo-900 text-white shadow-md shadow-indigo-500/30 hover:brightness-110 active:translate-y-0.5'
-                          }`}
-                          title={sk.skill.description}
-                        >
-                          <span className="text-base leading-none">{sk.skill.emoji}</span>
-                          <span>{sk.skill.name}</span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        <div key={sk.skill.id} className="relative group">
+                          <button
+                            type="button"
+                            disabled={cd > 0}
+                            onClick={() => handleCastOrPrimeSkill(sk)}
+                            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-b-4 transition cursor-pointer ${
                               cd > 0
-                                ? 'bg-slate-700 text-slate-300'
+                                ? 'bg-slate-800/80 border-slate-950 text-slate-400 cursor-not-allowed'
                                 : isPrimed
-                                  ? 'bg-slate-950 text-amber-300'
+                                  ? 'bg-amber-400 border-amber-600 text-slate-950 ring-2 ring-amber-200 scale-105 shadow-md shadow-amber-400/30 animate-pulse'
                                   : isHeal
-                                    ? 'bg-emerald-950/20 text-emerald-950'
-                                    : 'bg-white/20 text-white'
+                                    ? 'bg-gradient-to-b from-emerald-400 to-emerald-500 border-emerald-700 text-slate-950 shadow-md shadow-emerald-500/25 hover:brightness-110 active:translate-y-0.5'
+                                    : 'bg-gradient-to-b from-indigo-500 to-violet-600 border-indigo-900 text-white shadow-md shadow-indigo-500/30 hover:brightness-110 active:translate-y-0.5'
                             }`}
                           >
-                            {cd > 0 ? `冷卻 ${cd}` : isPrimed ? '🔥 蓄力就緒' : `Lv.${sk.level}`}
-                          </span>
-                        </button>
+                            <span className="text-base leading-none">{sk.skill.emoji}</span>
+                            <span>{sk.skill.name}</span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                cd > 0
+                                  ? 'bg-slate-700 text-slate-300'
+                                  : isPrimed
+                                    ? 'bg-slate-950 text-amber-300'
+                                    : isHeal
+                                      ? 'bg-emerald-950/20 text-emerald-950'
+                                      : 'bg-white/20 text-white'
+                              }`}
+                            >
+                              {cd > 0 ? `冷卻 ${cd}` : isPrimed ? '🔥 蓄力就緒' : `Lv.${sk.level}`}
+                            </span>
+                          </button>
+
+                          {/* 滑鼠懸停半透明對話框（桌機滑鼠移入顯示） */}
+                          <div
+                            role="tooltip"
+                            className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 translate-y-1 group-hover:translate-y-0 transition-all duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 z-40 w-64 rounded-2xl bg-slate-950/88 backdrop-blur-md border border-indigo-300/45 px-3.5 py-2.5 text-left text-white shadow-2xl"
+                          >
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <span className="text-xs font-extrabold text-amber-300">
+                                {sk.skill.emoji} {sk.skill.name}
+                              </span>
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-white/15 text-indigo-100">
+                                Lv.{sk.level}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-100/95 leading-relaxed">{sk.skill.description}</p>
+                            <div className="flex flex-wrap gap-1 mt-1.5">
+                              {statBadges.map((b) => (
+                                <span
+                                  key={b}
+                                  className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-indigo-500/30 border border-indigo-300/30 text-indigo-100"
+                                >
+                                  {b}
+                                </span>
+                              ))}
+                            </div>
+                            <div className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-x-[6px] border-x-transparent border-t-[6px] border-t-slate-950/90" />
+                          </div>
+                        </div>
                       );
                     })}
                   </div>
+
+                  {/* 觸控／點擊「？」展開之半透明主動技能總覽說明 */}
+                  {helpPanel === 'skills' && (
+                    <div className="rounded-2xl bg-slate-950/80 backdrop-blur-md border border-indigo-300/40 p-3.5 space-y-2.5 shadow-xl">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-extrabold text-amber-300">
+                          ⚡ 主動技能功能說明（點擊任一技能即可施放或蓄力）
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setHelpPanel(null)}
+                          className="text-[11px] font-extrabold px-2 py-0.5 rounded-lg bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+                        >
+                          ✕ 關閉
+                        </button>
+                      </div>
+                      <div className="grid sm:grid-cols-2 gap-2">
+                        {battleSkills.map((sk) => (
+                          <div
+                            key={sk.skill.id}
+                            className="rounded-xl bg-white/8 border border-white/12 px-3 py-2 space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-1 text-xs font-extrabold text-white">
+                              <span>
+                                {sk.skill.emoji} {sk.skill.name}（Lv.{sk.level}）
+                              </span>
+                              <span className="text-[10px] text-amber-300">冷卻 {sk.skill.cooldownTurns} 題</span>
+                            </div>
+                            <p className="text-[11px] text-indigo-100/90 leading-relaxed">{sk.skill.description}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -814,8 +899,24 @@ export function BattleView({
                     allowActiveSkills ? 'pt-3 border-t border-white/15' : ''
                   }`}
                 >
-                  <div className="text-xs font-extrabold text-amber-300 tracking-wide">
-                    🎒 戰術道具 <span className="text-[11px] font-semibold text-indigo-200">（點擊立即使用）</span>
+                  <div className="inline-flex flex-wrap items-center gap-1.5 text-xs font-extrabold text-amber-300 tracking-wide">
+                    <span>🎒 戰術道具</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundVfx.playClick();
+                        setHelpPanel((cur) => (cur === 'items' ? null : 'items'));
+                      }}
+                      aria-label="查看戰術道具說明"
+                      className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-black border transition cursor-pointer ${
+                        helpPanel === 'items'
+                          ? 'bg-amber-400 border-amber-200 text-slate-950'
+                          : 'bg-white/15 border-white/35 text-amber-200 hover:bg-white/25'
+                      }`}
+                    >
+                      ?
+                    </button>
+                    <span className="text-[11px] font-semibold text-indigo-200">（點擊立即使用）</span>
                   </div>
                   <div className="flex flex-wrap gap-2.5">
                     {TACTICAL_ITEMS.map((item) => {
@@ -827,37 +928,88 @@ export function BattleView({
                         (item.id === 'tac_guardian_leaf' && guardianLeafActive) ||
                         (item.id === 'tac_hourglass' && hourglassActive);
                       return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          disabled={isActive}
-                          onClick={() => handleUseTacticalItem(item.id)}
-                          title={item.description}
-                          className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-b-4 transition cursor-pointer ${
-                            isActive
-                              ? 'bg-emerald-400 border-emerald-700 text-slate-950 ring-2 ring-emerald-200'
-                              : 'bg-gradient-to-b from-amber-300 to-amber-400 border-amber-600 text-slate-950 shadow-md shadow-amber-500/20 hover:brightness-105 active:translate-y-0.5'
-                          }`}
-                        >
-                          {iconUrl ? (
-                            <img src={iconUrl} alt={item.name} className="w-6 h-6 object-contain drop-shadow-xs" />
-                          ) : (
-                            <span className="text-base leading-none">{item.emoji}</span>
-                          )}
-                          <span>{item.name}</span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        <div key={item.id} className="relative group">
+                          <button
+                            type="button"
+                            disabled={isActive}
+                            onClick={() => handleUseTacticalItem(item.id)}
+                            className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-b-4 transition cursor-pointer ${
                               isActive
-                                ? 'bg-emerald-950 text-emerald-200'
-                                : 'bg-slate-900 text-amber-300'
+                                ? 'bg-emerald-400 border-emerald-700 text-slate-950 ring-2 ring-emerald-200'
+                                : 'bg-gradient-to-b from-amber-300 to-amber-400 border-amber-600 text-slate-950 shadow-md shadow-amber-500/20 hover:brightness-105 active:translate-y-0.5'
                             }`}
                           >
-                            {isActive ? '✓ 生效中' : `×${count}`}
-                          </span>
-                        </button>
+                            {iconUrl ? (
+                              <img src={iconUrl} alt={item.name} className="w-6 h-6 object-contain drop-shadow-xs" />
+                            ) : (
+                              <span className="text-base leading-none">{item.emoji}</span>
+                            )}
+                            <span>{item.name}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                isActive
+                                  ? 'bg-emerald-950 text-emerald-200'
+                                  : 'bg-slate-900 text-amber-300'
+                              }`}
+                            >
+                              {isActive ? '✓ 生效中' : `×${count}`}
+                            </span>
+                          </button>
+
+                          {/* 滑鼠懸停半透明對話框（桌機滑鼠移入顯示） */}
+                          <div
+                            role="tooltip"
+                            className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 translate-y-1 group-hover:translate-y-0 transition-all duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 z-40 w-60 rounded-2xl bg-slate-950/88 backdrop-blur-md border border-amber-300/45 px-3.5 py-2.5 text-left text-white shadow-2xl"
+                          >
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <span className="text-xs font-extrabold text-amber-300">
+                                {item.emoji} {item.name}
+                              </span>
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200">
+                                剩餘 ×{count}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-100/95 leading-relaxed">{item.description}</p>
+                            <div className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-x-[6px] border-x-transparent border-t-[6px] border-t-slate-950/90" />
+                          </div>
+                        </div>
                       );
                     })}
                   </div>
+
+                  {/* 觸控／點擊「？」展開之半透明戰術道具總覽說明 */}
+                  {helpPanel === 'items' && (
+                    <div className="rounded-2xl bg-slate-950/80 backdrop-blur-md border border-amber-300/40 p-3.5 space-y-2.5 shadow-xl">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-extrabold text-amber-300">
+                          🎒 戰術道具功能說明（點擊道具按鈕立即生效）
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setHelpPanel(null)}
+                          className="text-[11px] font-extrabold px-2 py-0.5 rounded-lg bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+                        >
+                          ✕ 關閉
+                        </button>
+                      </div>
+                      <div className="grid sm:grid-cols-2 gap-2">
+                        {TACTICAL_ITEMS.filter((it) => (tacticalCounts[it.id] ?? 0) > 0).map((it) => (
+                          <div
+                            key={it.id}
+                            className="rounded-xl bg-white/8 border border-white/12 px-3 py-2 space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-1 text-xs font-extrabold text-white">
+                              <span>
+                                {it.emoji} {it.name}
+                              </span>
+                              <span className="text-[10px] text-amber-300">剩餘 ×{tacticalCounts[it.id] ?? 0}</span>
+                            </div>
+                            <p className="text-[11px] text-indigo-100/90 leading-relaxed">{it.description}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
