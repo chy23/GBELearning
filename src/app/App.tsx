@@ -153,7 +153,14 @@ const SUBJECT_CARDS = [
 export function App() {
   const { user, token, progress, needsIdentityConfirm, isTeacherPreview, syncStatus, syncMessage } = useAppStore();
   const [screen, setScreen] = useState<ActiveScreen>({ view: 'lobby' });
+  const [lastBattleScreen, setLastBattleScreen] = useState<Extract<ActiveScreen, { view: 'battle' }> | null>(null);
   const [muted, setMuted] = useState(() => soundVfx.isMuted());
+
+  useEffect(() => {
+    if (screen.view === 'battle') {
+      setLastBattleScreen(screen);
+    }
+  }, [screen]);
   const [bgmOn, setBgmOn] = useState(() => soundVfx.isBgmEnabled());
   const [showLoreArchive, setShowLoreArchive] = useState(false);
   const [showChangelog, setShowChangelog] = useState(false);
@@ -555,6 +562,45 @@ export function App() {
         {/* 桌機／橫向平板專屬：統一高度、單行不換字之整齊功能導覽列 */}
         <div className="hidden lg:block border-t border-blue-100/80 bg-white/75">
           <div className="max-w-6xl mx-auto px-4 py-2 flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                soundVfx.playClick();
+                setScreen({ view: 'lobby' });
+              }}
+              className={`clay-btn h-9 px-3 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 rounded-xl text-xs font-extrabold ${
+                screen.view === 'lobby'
+                  ? 'bg-sky-600 border-sky-800 text-white ring-2 ring-sky-300'
+                  : 'bg-sky-500 border-sky-700 text-white'
+              }`}
+            >
+              <Home className="w-3.5 h-3.5 shrink-0" /> {screen.view === 'lobby' ? '冒險大廳' : '回到大廳'}
+            </button>
+            {modBattle && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundVfx.playClick();
+                  if (screen.view === 'battle') return;
+                  if (lastBattleScreen) {
+                    setScreen(lastBattleScreen);
+                  } else {
+                    setScreen({ view: 'lobby' });
+                    window.setTimeout(() => {
+                      document.getElementById('lobby-battle-stages')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }, 80);
+                  }
+                }}
+                className={`clay-btn h-9 px-3 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 rounded-xl text-xs font-extrabold ${
+                  screen.view === 'battle'
+                    ? 'bg-rose-600 border-rose-800 text-white ring-2 ring-rose-300'
+                    : 'bg-gradient-to-r from-rose-500 to-orange-500 border-rose-700 text-white'
+                }`}
+              >
+                <Swords className="w-3.5 h-3.5 shrink-0" />{' '}
+                {screen.view === 'battle' ? '戰鬥中' : lastBattleScreen ? '回到戰鬥' : '前往戰鬥'}
+              </button>
+            )}
             {modProfile && (
               <button
                 type="button"
@@ -600,7 +646,7 @@ export function App() {
                 }}
                 className="clay-btn h-9 px-3 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs font-extrabold"
               >
-                <Palette className="w-3.5 h-3.5 shrink-0" /> 捏臉
+                <Palette className="w-3.5 h-3.5 shrink-0" /> 換裝
               </button>
             )}
             {modEquipment && (
@@ -1279,7 +1325,7 @@ export function App() {
           </section>
 
           {modBattle ? (
-            <section>
+            <section id="lobby-battle-stages">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <h2 className="font-display text-lg font-extrabold text-slate-800">
                   {getStoryPackById(storyConfig.activeStoryId).worldName}・三大領域（點選出發挑戰）
