@@ -1,4 +1,5 @@
 import type { PlayerProgress, Subject } from '@core/types';
+import { getExpRequiredForLevel } from '@core/levelCurve';
 import { EQUIPMENT_CATALOG } from '@data/catalogs/equipmentCatalog';
 import { PET_SPECIES } from '@data/catalogs/petCatalog';
 import { MOUNT_CATALOG } from '@data/catalogs/mountCatalog';
@@ -152,8 +153,8 @@ export function claimDailyPatrolQuest(
 
   let level = Math.max(1, progress.level || 1);
   let exp = (progress.exp || 0) + target.rewardExp;
-  while (exp >= level * 100) {
-    exp -= level * 100;
+  while (exp >= getExpRequiredForLevel(level)) {
+    exp -= getExpRequiredForLevel(level);
     level += 1;
   }
 
