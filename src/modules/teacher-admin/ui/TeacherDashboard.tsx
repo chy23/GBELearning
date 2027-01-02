@@ -788,8 +788,43 @@ export function TeacherDashboard({
     setDraftStudents((prev) => prev.filter((_, i) => i !== idx));
   }
 
+  function handleAutoAssignUniqueUsernames() {
+    const used = new Set<string>();
+    setDraftStudents((prev) =>
+      prev.map((row, idx) => {
+        const digits = row.seatNo.replace(/\D/g, '');
+        const base = `s${digits ? digits.padStart(2, '0') : String(idx + 1).padStart(2, '0')}`;
+        let uname = base;
+        let suffix = 2;
+        while (used.has(uname.toLowerCase())) {
+          uname = `${base}_${suffix}`;
+          suffix += 1;
+        }
+        used.add(uname.toLowerCase());
+        return { ...row, username: uname };
+      }),
+    );
+    setCreateMessage(
+      '✅ 已依座號自動為全班編配唯一登入帳號（s01、s02…）！請按「✨ 智慧同步至試算表」上傳全班資料（先前誤建的「男／女」帳號可於試算表 Users 分頁一併刪除）。',
+    );
+  }
+
   async function handleSmartSyncStudentsToSheet() {
     const rowsWithUser = draftStudents.filter((s) => s.username.trim());
+    // 檢查是否有重複的登入帳號（例如誤把「性別：男／女」匯入成帳號），若有則立即阻擋並提示一鍵修復
+    const countMap = new Map<string, number>();
+    for (const r of rowsWithUser) {
+      const key = r.username.trim().toLowerCase();
+      countMap.set(key, (countMap.get(key) ?? 0) + 1);
+    }
+    const dupUsers = [...countMap.entries()].filter(([, cnt]) => cnt > 1).map(([u]) => u);
+    if (dupUsers.length > 0) {
+      setCreateMessage(
+        `⚠️ 同步已暫停！偵測到重複的「登入帳號」（${dupUsers.slice(0, 5).join('、')}），同一個帳號只能對應 1 位學生，否則只會寫入這幾個重複帳號！請點擊上方「🔢 依座號自動重編唯一帳號（s01、s02…）」後再按智慧同步。`,
+      );
+      return;
+    }
+
     const activeSet = new Set(rowsWithUser.map((r) => r.username.trim().toLowerCase()));
     const toDelete = pendingDeleteUsernames.filter((u) => !activeSet.has(u.toLowerCase()));
 
@@ -1219,8 +1254,15 @@ export function TeacherDashboard({
             </div>
           </div>
 
-          {/* 密碼批次管理工具列（全部隨機生成 6 位英數 ／ 統一修改指定密碼） */}
+          {/* 密碼與帳號批次管理工具列（依座號重編唯一帳號 ／ 全部隨機生成 6 位英數 ／ 統一修改指定密碼） */}
           <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-slate-50 border border-slate-200 p-3">
+            <button
+              type="button"
+              onClick={handleAutoAssignUniqueUsernames}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-100 hover:bg-teal-200 text-teal-900 text-xs font-extrabold cursor-pointer"
+            >
+              🔢 依座號自動重編唯一帳號（s01、s02…）
+            </button>
             <button
               type="button"
               onClick={handleRandomizeAllPasswords}
