@@ -37,8 +37,9 @@ export function AvatarPreview({
   const visualOutfitId = transmog?.outfitSkinId || avatar.outfitId;
 
   const illustratedUrl = useMemo(() => {
+    if (avatar.renderMode === 'custom_svg') return null;
     return getHeroSpriteUrl(visualEquipment, visualOutfitId, heroClass, isNovice);
-  }, [visualOutfitId, visualEquipment, heroClass, isNovice]);
+  }, [avatar.renderMode, visualOutfitId, visualEquipment, heroClass, isNovice]);
 
   const cssFilter = useMemo(
     () => (illustratedUrl ? getIllustratedHeroCssFilter(avatar) : undefined),
