@@ -182,7 +182,74 @@ textarea {
   border-radius: 14px;
 }
 
-/* 臺灣標準直式注音樣式 */
+/* 臺灣國小課本標準直式注音樣式（圖一：純注音直排；圖二：國字左＋注音右；圖三：破音字桃紅強調） */
+.zhuyin-syllable {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  font-family: 'BiauKai', 'DFKai-SB', '標楷體', 'Kaiti TC', 'Noto Sans TC', sans-serif;
+  line-height: 1;
+  margin: 0 0.1em;
+}
+
+.zhuyin-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72em;
+  line-height: 0.96;
+  font-weight: 600;
+}
+
+.zhuyin-sym {
+  display: block;
+}
+
+.zhuyin-neutral {
+  display: block;
+  font-size: 0.72em;
+  line-height: 0.55;
+  margin-bottom: 0.06em;
+}
+
+.zhuyin-tone {
+  font-size: 0.66em;
+  line-height: 1;
+  margin-left: 0.03em;
+  align-self: center;
+  font-weight: 700;
+}
+
+.zhuyin-char-group {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 0.06em;
+}
+
+.zhuyin-char-base {
+  font-family: 'BiauKai', 'DFKai-SB', '標楷體', 'Kaiti TC', 'Noto Sans TC', serif;
+  line-height: 1.1;
+}
+
+.zhuyin-char-group .zhuyin-syllable {
+  margin: 0 0 0 0.08em;
+}
+
+.zhuyin-char-group .zhuyin-stack {
+  font-size: 0.44em;
+  line-height: 0.94;
+}
+
+.zhuyin-char-group .zhuyin-tone {
+  font-size: 0.42em;
+}
+
+.zhuyin-polyphone {
+  color: #D61F69;
+}
+
 .zhuyin-ruby {
   ruby-position: over;
 }
