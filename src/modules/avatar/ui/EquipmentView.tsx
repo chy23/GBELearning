@@ -29,6 +29,7 @@ import {
   setTransmogSkin,
 } from '@modules/growth-synergy';
 import { getAssetUrl, getGearIconUrl } from '@data/assets/assetManifest';
+import { getStoryClassLabel, localizeGearItem } from '@modules/story-theme';
 import { isSubFeatureEnabledGlobal } from '@modules/index';
 import { AvatarPreview } from './AvatarPreview';
 import {
@@ -141,7 +142,7 @@ export function EquipmentView({
         (prev) => switchHeroClass(prev, nextClass),
         `class_switch_${nextClass}`,
       );
-      showToast(`已切換冒險職業為【${HERO_CLASSES[nextClass].name}】，並自動換上對應武器！`);
+      showToast(`已切換冒險職業為【${getStoryClassLabel(nextClass)}】，並自動換上對應${getSlotLabel('weapon')}！`);
     } finally {
       setBusy(false);
     }
@@ -550,7 +551,7 @@ export function EquipmentView({
                         ) : null;
                       })()}
                       <div className="min-w-0">
-                        <div className="text-xs font-extrabold">{info.name}</div>
+                        <div className="text-xs font-extrabold">{getStoryClassLabel(cls)}</div>
                         <div className="text-[10px] text-slate-500 mt-0.5 leading-snug">{info.tagline}</div>
                       </div>
                     </div>
@@ -611,31 +612,36 @@ export function EquipmentView({
                     </div>
                     <div className="flex items-center gap-2.5 pt-0.5">
                       {(() => {
+                        const localized = localizeGearItem(item);
                         const iconUrl = getGearIconUrl(item);
-                        return iconUrl ? (
-                          <img
-                            src={iconUrl}
-                            alt={item.name}
-                            className="w-11 h-11 rounded-xl bg-white/85 border border-slate-200/80 p-1 object-contain shrink-0"
-                          />
-                        ) : null;
+                        return (
+                          <>
+                            {iconUrl ? (
+                              <img
+                                src={iconUrl}
+                                alt={localized.name}
+                                className="w-11 h-11 rounded-xl bg-white/85 border border-slate-200/80 p-1 object-contain shrink-0"
+                              />
+                            ) : null}
+                            <div className="min-w-0">
+                              <h4 className="font-display font-extrabold text-slate-900 text-sm flex items-center gap-1.5 flex-wrap">
+                                <span>{localized.name}</span>
+                                {enhLv > 0 && (
+                                  <span className="px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-900 text-[10px] font-extrabold">
+                                    +{enhLv}
+                                  </span>
+                                )}
+                              </h4>
+                              <div className="flex flex-wrap gap-1.5 text-[11px] font-extrabold pt-0.5">
+                                {item.atk > 0 && <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700">攻+{item.atk}</span>}
+                                {item.def > 0 && <span className="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700">防+{item.def}</span>}
+                                {item.luck > 0 && <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">幸+{item.luck}</span>}
+                                {item.hp > 0 && <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800">血+{item.hp}</span>}
+                              </div>
+                            </div>
+                          </>
+                        );
                       })()}
-                      <div className="min-w-0">
-                        <h4 className="font-display font-extrabold text-slate-900 text-sm flex items-center gap-1.5 flex-wrap">
-                          <span>{item.name}</span>
-                          {enhLv > 0 && (
-                            <span className="px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-900 text-[10px] font-extrabold">
-                              +{enhLv}
-                            </span>
-                          )}
-                        </h4>
-                        <div className="flex flex-wrap gap-1.5 text-[11px] font-extrabold pt-0.5">
-                          {item.atk > 0 && <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700">攻+{item.atk}</span>}
-                          {item.def > 0 && <span className="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700">防+{item.def}</span>}
-                          {item.luck > 0 && <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">幸+{item.luck}</span>}
-                          {item.hp > 0 && <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800">血+{item.hp}</span>}
-                        </div>
-                      </div>
                     </div>
                   </div>
 

@@ -16,6 +16,7 @@ import {
 } from '@data/catalogs/islandCatalog';
 import { TACTICAL_ITEM_BY_ID } from '@modules/coop-squad/logic/tacticalCatalog';
 import { getPetLevelThreshold } from '@modules/pet/logic/petEngine';
+import { localizeGearItem } from '@modules/story-theme/logic/storyGearLocalization';
 
 export type BackpackCategory =
   | 'equipment'
@@ -72,10 +73,11 @@ export function resolveBackpackItem(itemId: string): ResolvedBackpackItem | null
     if (gear.luck > 0) stats.push(`幸 +${gear.luck}`);
     if (gear.hp > 0) stats.push(`血 +${gear.hp}`);
 
+    const localized = localizeGearItem(gear);
     return {
       id: gear.id,
-      name: gear.name,
-      description: gear.description,
+      name: localized.name,
+      description: localized.description,
       category: 'equipment',
       categoryLabel: getSlotLabel(gear.slot),
       rarity: gear.rarity,

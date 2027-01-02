@@ -17,7 +17,7 @@ import {
   isNovicePlayer,
 } from '@modules/economy-shop';
 import { getAssetUrl, getAvailableHeroSkinIds, getGearIconUrl } from '@data/assets/assetManifest';
-import { getStoryWorldRuntime } from '@modules/story-theme';
+import { getStoryWorldRuntime, localizeGearItem } from '@modules/story-theme';
 import { soundVfx } from '@modules/sound-vfx';
 import { isSubFeatureEnabledGlobal } from '@modules/index';
 import { DEFAULT_OUTFIT_SECONDARY, hasIllustratedColorOverride } from '../logic/heroColorFilter';
@@ -165,7 +165,7 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
     };
     setAvatar(nextAvatar);
     setEquipment(res.nextProgress.equipment);
-    setGearToast(`✅ 已換上【${item.name}】！`);
+    setGearToast(`✅ 已換上【${localizeGearItem(item).name}】！`);
     setSavedNotice(false);
     await appStore.updateProgress(
       (prev) => ({
@@ -496,7 +496,7 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
                             <span className="text-xs font-extrabold text-slate-900 truncate">
-                              {item.name}
+                              {localizeGearItem(item).name}
                             </span>
                             {equipped && (
                               <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-indigo-600 text-white shrink-0">

@@ -8,12 +8,12 @@ import {
   getRarityLabel,
   getSlotLabel,
   getTotalBadges,
-  HERO_CLASSES,
 } from '@data/catalogs/equipmentCatalog';
 import type { GearItem, GearSlot, ItemRarity } from '@data/catalogs/equipmentCatalog';
 import { PET_COSMETICS, PET_FOODS } from '@data/catalogs/petCatalog';
 import { ISLAND_FURNITURE } from '@data/catalogs/islandCatalog';
 import { getAssetUrl, getGearIconUrl } from '@data/assets/assetManifest';
+import { getStoryClassLabel, localizeGearItem } from '@modules/story-theme';
 import {
   computeCombatStats,
   equipGearItem,
@@ -63,20 +63,19 @@ const RARITY_BADGE: Record<ItemRarity, string> = {
 
 type ShopTab = GearSlot | 'pet_items' | 'island_items';
 
-const SHOP_TABS: Array<{ id: ShopTab; label: string }> = [
-  { id: 'weapon', label: getSlotLabel('weapon') },
-  { id: 'armor', label: getSlotLabel('armor') },
-  { id: 'outfit', label: getSlotLabel('outfit') },
-  { id: 'accessory', label: getSlotLabel('accessory') },
-  { id: 'pet_items', label: '寵物點心＆裝扮' },
-  { id: 'island_items', label: '小島家具' },
-];
-
 export function ShopView({ progress, onBack, onOpenBackpack }: ShopViewProps) {
+  const shopTabs: Array<{ id: ShopTab; label: string }> = [
+    { id: 'weapon', label: getSlotLabel('weapon') },
+    { id: 'armor', label: getSlotLabel('armor') },
+    { id: 'outfit', label: getSlotLabel('outfit') },
+    { id: 'accessory', label: getSlotLabel('accessory') },
+    { id: 'pet_items', label: '寵物點心＆裝扮' },
+    { id: 'island_items', label: '小島家具' },
+  ];
   const allowGearShop = isSubFeatureEnabledGlobal('shop.gear');
   const allowPetFoodShop = isSubFeatureEnabledGlobal('shop.pet_food');
   const allowFurnitureShop = isSubFeatureEnabledGlobal('shop.furniture');
-  const visibleShopTabs = SHOP_TABS.filter((t) => {
+  const visibleShopTabs = shopTabs.filter((t) => {
     if (t.id === 'pet_items') return allowPetFoodShop;
     if (t.id === 'island_items') return allowFurnitureShop;
     return allowGearShop;
@@ -272,7 +271,7 @@ export function ShopView({ progress, onBack, onOpenBackpack }: ShopViewProps) {
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 bg-gradient-to-r from-slate-800 to-indigo-900 text-white rounded-3xl p-4 shadow-md">
         <div className="bg-white/10 rounded-2xl p-3 text-center">
           <div className="text-[11px] text-amber-300 font-bold flex items-center justify-center gap-1">
-            <Sparkles className="w-3.5 h-3.5" /> {HERO_CLASSES[currentClass].name}・CP
+            <Sparkles className="w-3.5 h-3.5" /> {getStoryClassLabel(currentClass)}・CP
           </div>
           <div className="text-xl font-extrabold mt-0.5">{stats.combatPower}</div>
         </div>
@@ -342,7 +341,7 @@ export function ShopView({ progress, onBack, onOpenBackpack }: ShopViewProps) {
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
               }`}
             >
-              {cls === 'all' ? '全部職業武器' : `${HERO_CLASSES[cls].name}專屬`}
+              {cls === 'all' ? `全部職業${getSlotLabel('weapon')}` : `${getStoryClassLabel(cls)}專屬`}
               {cls === currentClass ? '（目前職業）' : ''}
             </button>
           ))}
@@ -391,19 +390,24 @@ export function ShopView({ progress, onBack, onOpenBackpack }: ShopViewProps) {
 
                   <div className="flex items-start gap-3">
                     {(() => {
+                      const localized = localizeGearItem(item);
                       const iconUrl = getGearIconUrl(item);
-                      return iconUrl ? (
-                        <img
-                          src={iconUrl}
-                          alt={item.name}
-                          className="w-12 h-12 rounded-xl bg-white/80 border border-slate-200/80 p-1 object-contain shrink-0 shadow-xs"
-                        />
-                      ) : null;
+                      return (
+                        <>
+                          {iconUrl ? (
+                            <img
+                              src={iconUrl}
+                              alt={localized.name}
+                              className="w-12 h-12 rounded-xl bg-white/80 border border-slate-200/80 p-1 object-contain shrink-0 shadow-xs"
+                            />
+                          ) : null}
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-base font-extrabold text-slate-800">{localized.name}</h3>
+                            <p className="text-xs text-slate-500 leading-relaxed">{localized.description}</p>
+                          </div>
+                        </>
+                      );
                     })()}
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-base font-extrabold text-slate-800">{item.name}</h3>
-                      <p className="text-xs text-slate-500 leading-relaxed">{item.description}</p>
-                    </div>
                   </div>
 
                   <div className="flex flex-wrap gap-1.5 pt-1 text-[11px] font-extrabold">

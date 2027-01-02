@@ -7,6 +7,8 @@
  *    就會自動優先載入高畫質精繪 PNG；未登記的項目自動優雅退回內建 SVG，零破壞。
  */
 
+import { getStoryGearIconSvgDataUrl } from '@modules/story-theme/logic/storyGearLocalization';
+
 export type AssetCategory =
   | 'monsters'
   | 'backgrounds'
@@ -287,6 +289,9 @@ export function getGearIconUrl(item: {
   classReq: 'swordsman' | 'mage' | 'archer' | 'rogue' | 'all';
   rarity: string;
 }): string | null {
+  const storyGearSvg = getStoryGearIconSvgDataUrl(item);
+  if (storyGearSvg) return storyGearSvg;
+
   const base = import.meta.env.BASE_URL || './';
   const slotKey = item.slot === 'accessory' ? 'acc' : item.slot;
 
