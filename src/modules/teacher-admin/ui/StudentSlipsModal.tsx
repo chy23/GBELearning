@@ -80,6 +80,13 @@ export function StudentSlipsModal({ students, siteUrl, onClose }: StudentSlipsMo
           </div>
         </div>
 
+        <div className="print:hidden rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 leading-relaxed">
+          <div className="font-extrabold mb-0.5">🔒 帳號與個資安全提醒</div>
+          <div>
+            個人小通知單的快速登入 QR Code 為了讓學生一掃即登，網址內含帳號與密碼參數；請提醒學生妥善保管紙本、切勿拍照轉傳或外流（每張通知單上皆已印有警語）。建議每學期開學或有遺失疑慮時，於教師後台點選「全部隨機產生 6 位小寫英數密碼」→「智慧同步至試算表」一鍵重換全班密碼。
+          </div>
+        </div>
+
         {slips.length === 0 ? (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center space-y-2">
             <div className="text-sm font-extrabold text-amber-900">目前沒有可匯出的通知單（學生密碼欄位為空）</div>

@@ -496,6 +496,7 @@ function handleSaveAppSettings_(body) {
       }
     }
     try { CacheService.getScriptCache().remove('app_settings_public_v1'); } catch (e) {}
+    try { CacheService.getScriptCache().remove('world_boss_state_v1'); } catch (e) {}
     return { ok: true };
   });
 }
@@ -2481,52 +2482,79 @@ function handleFetchMySquad_(body) {
   const session = verifyToken_(body.token);
   if (!session) return { ok: false, error: '登入憑證已過期，請重新登入' };
 
-  return withLock_(function () {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const allOffers = expireStaleTradeOffers_(ss);
-    const squadRows = ensureSheet_(ss, SHEET_DEFS.SQUADS).getDataRange().getValues().slice(1);
-    let mySquad = null;
-    for (let i = 0; i < squadRows.length; i++) {
-      const sq = rowToSquad_(squadRows[i]);
-      if (sq.memberIds.indexOf(session.userId) >= 0) {
-        mySquad = sq;
-        break;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let allOffers = null;
+  try {
+    const cache = CacheService.getScriptCache();
+    if (!cache.get('trade_expire_check_v1')) {
+      cache.put('trade_expire_check_v1', '1', 180);
+      try {
+        allOffers = withLock_(function () {
+          return expireStaleTradeOffers_(ss);
+        });
+      } catch (e) {
+        allOffers = null;
       }
     }
-    if (!mySquad) {
-      return { ok: true, squad: null, contributions: [], tradeOffers: [], memberNames: {} };
+  } catch (e) {
+    allOffers = null;
+  }
+
+  if (!allOffers) {
+    const nowMs = Date.now();
+    const offerRows = ensureSheet_(ss, SHEET_DEFS.TRADE_OFFERS).getDataRange().getValues();
+    allOffers = [];
+    for (let i = 1; i < offerRows.length; i++) {
+      const offer = rowToTradeOffer_(offerRows[i]);
+      if (!offer.offerId) continue;
+      const expMs = Date.parse(offer.expiresAt);
+      if (offer.status === 'open' && !isNaN(expMs) && nowMs >= expMs) continue;
+      allOffers.push(offer);
     }
+  }
 
-    const userRows = getSheet_(ss, SHEET_DEFS.USERS).getDataRange().getValues().slice(1);
-    const memberNames = {};
-    for (let i = 0; i < userRows.length; i++) {
-      const uid = String(userRows[i][0] || '');
-      if (mySquad.memberIds.indexOf(uid) >= 0) {
-        const seat = String(userRows[i][5] || '').trim();
-        const dname = String(userRows[i][4] || userRows[i][2] || uid);
-        memberNames[uid] = seat ? seat + '號 ' + dname : dname;
-      }
+  const squadRows = ensureSheet_(ss, SHEET_DEFS.SQUADS).getDataRange().getValues().slice(1);
+  let mySquad = null;
+  for (let i = 0; i < squadRows.length; i++) {
+    const sq = rowToSquad_(squadRows[i]);
+    if (sq.memberIds.indexOf(session.userId) >= 0) {
+      mySquad = sq;
+      break;
     }
+  }
+  if (!mySquad) {
+    return { ok: true, squad: null, contributions: [], tradeOffers: [], memberNames: {} };
+  }
 
-    const contribRows = ensureSheet_(ss, SHEET_DEFS.SQUAD_CONTRIBS).getDataRange().getValues().slice(1);
-    const contributions = [];
-    for (let i = 0; i < contribRows.length; i++) {
-      const c = rowToContrib_(contribRows[i]);
-      if (c.squadId === mySquad.squadId) contributions.push(c);
+  const userRows = getSheet_(ss, SHEET_DEFS.USERS).getDataRange().getValues().slice(1);
+  const memberNames = {};
+  for (let i = 0; i < userRows.length; i++) {
+    const uid = String(userRows[i][0] || '');
+    if (mySquad.memberIds.indexOf(uid) >= 0) {
+      const seat = String(userRows[i][5] || '').trim();
+      const dname = String(userRows[i][4] || userRows[i][2] || uid);
+      memberNames[uid] = seat ? seat + '號 ' + dname : dname;
     }
+  }
 
-    const tradeOffers = allOffers.filter(function (o) {
-      return o.squadId === mySquad.squadId && o.status === 'open';
-    });
+  const contribRows = ensureSheet_(ss, SHEET_DEFS.SQUAD_CONTRIBS).getDataRange().getValues().slice(1);
+  const contributions = [];
+  for (let i = 0; i < contribRows.length; i++) {
+    const c = rowToContrib_(contribRows[i]);
+    if (c.squadId === mySquad.squadId) contributions.push(c);
+  }
 
-    return {
-      ok: true,
-      squad: mySquad,
-      contributions: contributions,
-      tradeOffers: tradeOffers,
-      memberNames: memberNames,
-    };
+  const tradeOffers = allOffers.filter(function (o) {
+    return o.squadId === mySquad.squadId && o.status === 'open';
   });
+
+  return {
+    ok: true,
+    squad: mySquad,
+    contributions: contributions,
+    tradeOffers: tradeOffers,
+    memberNames: memberNames,
+  };
 }
 
 function handleFetchAllSquads_(body) {
@@ -3259,12 +3287,19 @@ function getOrCreateWeekendWorldBoss_(ss, weekendId) {
 function handleFetchWorldBoss_(body) {
   const session = verifyToken_(body.token);
   if (!session) return { ok: false, code: 'SESSION_EXPIRED', error: '登入憑證已失效' };
+  let cache = null;
+  try {
+    cache = CacheService.getScriptCache();
+    const cached = cache.get('world_boss_state_v1');
+    if (cached) return JSON.parse(cached);
+  } catch (e) {}
+
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const info = getTaipeiNowInfo_();
   const forceOpen = isWorldBossForceOpen_(ss);
   const isOpen = info.isScheduledOpen || forceOpen;
   const rec = getOrCreateWeekendWorldBoss_(ss, info.weekendId);
-  return {
+  const result = {
     ok: true,
     isOpen: isOpen,
     forceOpen: forceOpen,
@@ -3272,6 +3307,10 @@ function handleFetchWorldBoss_(body) {
     taipeiHour: info.hour,
     boss: rec.boss,
   };
+  try {
+    if (cache) cache.put('world_boss_state_v1', JSON.stringify(result), 15);
+  } catch (e) {}
+  return result;
 }
 
 function handleSubmitWorldBossHit_(body) {
@@ -3326,6 +3365,7 @@ function handleSubmitWorldBossHit_(body) {
         boss.updatedAt,
       ],
     ]);
+    try { CacheService.getScriptCache().remove('world_boss_state_v1'); } catch (e) {}
     return {
       ok: true,
       appliedDamage: applied,
@@ -3371,6 +3411,7 @@ function handleClaimWorldBossReward_(body) {
     boss.updatedAt = nowTaipeiIso_();
     const sheet = ensureSheet_(ss, SHEET_DEFS.WORLD_BOSS);
     sheet.getRange(rec.rowIdx, 7, 1, 2).setValues([[JSON.stringify(boss.rewardClaimedUserIds), boss.updatedAt]]);
+    try { CacheService.getScriptCache().remove('world_boss_state_v1'); } catch (e) {}
 
     return {
       ok: true,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { migrateProgress } from '@core/types';
 import type { BattleMode, PlayerProgress, UserProfile } from '@core/types';
 import { repository } from '@core/repository';
@@ -183,6 +183,7 @@ export function App() {
   const [lobbyWorldBossOpen, setLobbyWorldBossOpen] = useState(false);
   const [lobbySquad, setLobbySquad] = useState<Squad | null>(null);
   const [lobbyOpenTrades, setLobbyOpenTrades] = useState(0);
+  const lastLobbySyncRef = useRef<{ token: string; at: number }>({ token: '', at: 0 });
 
   const handleForceLogout = useCallback(() => {
     setScreen({ view: 'lobby' });
@@ -232,7 +233,12 @@ export function App() {
   }, [token, refreshing]);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || screen.view !== 'lobby') return;
+    const now = Date.now();
+    if (lastLobbySyncRef.current.token === token && now - lastLobbySyncRef.current.at < 10_000) {
+      return;
+    }
+    lastLobbySyncRef.current = { token, at: now };
     let active = true;
     void Promise.all([
       repository.fetchClassTruthTree(token),
@@ -269,7 +275,7 @@ export function App() {
     return () => {
       active = false;
     };
-  }, [token, progress?.updatedAt]);
+  }, [token, screen.view]);
 
   // 教師關閉音效模組時自動靜音並停止背景音樂
   const soundEnabled = isModuleEnabled(moduleToggles, 'sound-vfx');
