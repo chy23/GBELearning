@@ -26,6 +26,7 @@ import {
   resolveBackpackItem,
 } from '../logic/backpackEngine';
 import { soundVfx } from '@modules/sound-vfx';
+import { isSubFeatureEnabledGlobal } from '@modules/index';
 import {
   ArrowLeft,
   Backpack,
@@ -72,7 +73,15 @@ const SHOP_TABS: Array<{ id: ShopTab; label: string }> = [
 ];
 
 export function ShopView({ progress, onBack, onOpenBackpack }: ShopViewProps) {
-  const [activeTab, setActiveTab] = useState<ShopTab>('weapon');
+  const allowGearShop = isSubFeatureEnabledGlobal('shop.gear');
+  const allowPetFoodShop = isSubFeatureEnabledGlobal('shop.pet_food');
+  const allowFurnitureShop = isSubFeatureEnabledGlobal('shop.furniture');
+  const visibleShopTabs = SHOP_TABS.filter((t) => {
+    if (t.id === 'pet_items') return allowPetFoodShop;
+    if (t.id === 'island_items') return allowFurnitureShop;
+    return allowGearShop;
+  });
+  const [activeTab, setActiveTab] = useState<ShopTab>(() => visibleShopTabs[0]?.id ?? 'weapon');
   const [weaponClassFilter, setWeaponClassFilter] = useState<HeroClass | 'all'>(
     () => progress.heroClass ?? 'swordsman',
   );
@@ -303,7 +312,7 @@ export function ShopView({ progress, onBack, onOpenBackpack }: ShopViewProps) {
 
       {/* 分類頁籤 */}
       <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 bg-slate-100 p-1.5 rounded-2xl">
-        {SHOP_TABS.map((t) => (
+        {visibleShopTabs.map((t) => (
           <button
             key={t.id}
             type="button"

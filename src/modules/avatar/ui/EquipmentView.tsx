@@ -29,6 +29,7 @@ import {
   setTransmogSkin,
 } from '@modules/growth-synergy';
 import { getAssetUrl, getGearIconUrl } from '@data/assets/assetManifest';
+import { isSubFeatureEnabledGlobal } from '@modules/index';
 import { AvatarPreview } from './AvatarPreview';
 import {
   ArrowLeft,
@@ -233,6 +234,7 @@ export function EquipmentView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {isSubFeatureEnabledGlobal('equipment.best_gear') && (
           <button
             type="button"
             disabled={busy}
@@ -241,6 +243,7 @@ export function EquipmentView({
           >
             <Sparkles className="w-4 h-4" /> 一鍵穿戴最強裝備
           </button>
+          )}
           {avatarEnabled && (
             <button
               type="button"
@@ -250,7 +253,7 @@ export function EquipmentView({
               }}
               className="clay-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 border-amber-600 text-slate-900 text-xs font-extrabold"
             >
-              <Palette className="w-4 h-4" /> 前往捏臉造型
+              <Palette className="w-4 h-4" /> 前往精緻換裝
             </button>
           )}
           {shopEnabled && (
@@ -460,6 +463,7 @@ export function EquipmentView({
           </div>
 
           {/* 外觀幻化（數值與外觀分離） */}
+          {isSubFeatureEnabledGlobal('equipment.transmog') && (
           <div className="clay-card p-4 space-y-2.5">
             <div className="text-xs font-extrabold text-slate-800 flex items-center justify-between">
               <span>🎭 外觀幻化（外觀與數值分離）</span>
@@ -498,6 +502,7 @@ export function EquipmentView({
               </label>
             </div>
           </div>
+          )}
         </div>
 
         {/* 右側：職業切換＋四部位裝備穿戴 */}
@@ -662,7 +667,7 @@ export function EquipmentView({
                       </button>
                     )}
 
-                    {owned && (
+                    {owned && isSubFeatureEnabledGlobal('equipment.enhance') && (
                       enhLv >= MAX_ENHANCE_LEVEL ? (
                         <div className="w-full py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-extrabold text-center">
                           ✨ 強化已滿級（+{MAX_ENHANCE_LEVEL}・屬性 ×2.0）

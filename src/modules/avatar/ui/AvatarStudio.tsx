@@ -18,6 +18,7 @@ import {
 } from '@modules/economy-shop';
 import { getAssetUrl, getGearIconUrl } from '@data/assets/assetManifest';
 import { soundVfx } from '@modules/sound-vfx';
+import { isSubFeatureEnabledGlobal } from '@modules/index';
 import { DEFAULT_OUTFIT_SECONDARY, hasIllustratedColorOverride } from '../logic/heroColorFilter';
 import { AvatarPreview } from './AvatarPreview';
 import { ContinuousColorPicker } from './ContinuousColorPicker';
@@ -92,7 +93,15 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
     renderMode: 'illustrated',
   }));
   const [equipment, setEquipment] = useState<EquipmentSlots>(progress.equipment);
-  const [tab, setTab] = useState<'gear' | 'skin' | 'aura'>('gear');
+  const allowGearSwap = isSubFeatureEnabledGlobal('avatar.gear_swap');
+  const allowSkins = isSubFeatureEnabledGlobal('avatar.skins');
+  const allowAura = isSubFeatureEnabledGlobal('avatar.aura');
+  const initialTab: 'gear' | 'skin' | 'aura' = allowGearSwap
+    ? 'gear'
+    : allowSkins
+      ? 'skin'
+      : 'aura';
+  const [tab, setTab] = useState<'gear' | 'skin' | 'aura'>(initialTab);
   const [gearSlot, setGearSlot] = useState<GearSlot>('outfit');
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -347,6 +356,7 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
         {/* 右側 3 大精緻換裝分頁 */}
         <div className="lg:col-span-7 clay-card p-4 sm:p-6 space-y-5">
           <div className="grid grid-cols-3 gap-1.5 p-1.5 bg-slate-100 rounded-2xl">
+            {allowGearSwap && (
             <button
               type="button"
               onClick={() => setTab('gear')}
@@ -356,6 +366,8 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
             >
               ⚔️ 換服裝＆裝備
             </button>
+            )}
+            {allowSkins && (
             <button
               type="button"
               onClick={() => setTab('skin')}
@@ -365,6 +377,8 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
             >
               🌟 精繪角色外型
             </button>
+            )}
+            {allowAura && (
             <button
               type="button"
               onClick={() => setTab('aura')}
@@ -374,9 +388,10 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
             >
               ✨ 魔法光環
             </button>
+            )}
           </div>
 
-          {tab === 'gear' && (
+          {tab === 'gear' && allowGearSwap && (
             <div className="space-y-4">
               <div className="grid grid-cols-4 gap-1.5">
                 {EQUIP_SLOTS.map((slot) => (
@@ -474,7 +489,7 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
             </div>
           )}
 
-          {tab === 'skin' && (
+          {tab === 'skin' && allowSkins && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold text-slate-600">
@@ -536,7 +551,7 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
             </div>
           )}
 
-          {tab === 'aura' && (
+          {tab === 'aura' && allowAura && (
             <div className="space-y-4">
               <div className="text-xs font-bold text-slate-600">
                 為精緻主角加上專屬外圍發光光環（100% 保留原畫自然膚色，不會把臉染色！）

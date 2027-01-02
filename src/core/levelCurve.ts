@@ -1,18 +1,19 @@
 /**
  * 統一全站主角升等經驗曲線：
- * - Lv.1～9（新手快速成長期）：共僅需 870 EXP（約 7～9 場勝利即可輕鬆升上 Lv.10 正式轉職！）
- * - Lv.10 以上（轉職後穩定成長期）：每級平緩增加 40 EXP，避免轉職後突然卡等。
+ * - Lv.1～5：每打贏 1 場約獲得 120～200 EXP，設計成「每場穩升 1 級」（不會一次連跳 2～3 級）
+ * - Lv.6～9：平順遞增至 Lv.10（共約 8～10 場即可輕鬆達成 Lv.10 轉職！）
+ * - Lv.10 以上：配合高難度關卡經驗倍率加成，每級穩定成長 +50 EXP。
  */
 const NOVICE_LEVEL_EXP_TABLE: readonly number[] = [
-  30,  // Lv.1 -> 2
-  45,  // Lv.2 -> 3
-  60,  // Lv.3 -> 4
-  75,  // Lv.4 -> 5
-  90,  // Lv.5 -> 6
-  110, // Lv.6 -> 7
-  130, // Lv.7 -> 8
-  150, // Lv.8 -> 9
-  180, // Lv.9 -> 10
+  110, // Lv.1 -> 2
+  135, // Lv.2 -> 3
+  160, // Lv.3 -> 4
+  190, // Lv.4 -> 5
+  220, // Lv.5 -> 6
+  250, // Lv.6 -> 7
+  280, // Lv.7 -> 8
+  310, // Lv.8 -> 9
+  345, // Lv.9 -> 10
 ];
 
 export function getExpRequiredForLevel(level: number): number {
@@ -20,5 +21,5 @@ export function getExpRequiredForLevel(level: number): number {
   if (safeLevel <= NOVICE_LEVEL_EXP_TABLE.length) {
     return NOVICE_LEVEL_EXP_TABLE[safeLevel - 1];
   }
-  return 180 + (safeLevel - 9) * 40;
+  return 350 + (safeLevel - 9) * 50;
 }

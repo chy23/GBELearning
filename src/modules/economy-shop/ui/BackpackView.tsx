@@ -15,6 +15,7 @@ import {
 } from '../logic/backpackEngine';
 import type { BackpackCategory, ResolvedBackpackItem } from '../logic/backpackEngine';
 import { soundVfx } from '@modules/sound-vfx';
+import { isSubFeatureEnabledGlobal } from '@modules/index';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -466,7 +467,7 @@ export function BackpackView({
                   )}
 
                   {/* 賣出數量加減控制器 */}
-                  {maxSellable > 0 ? (
+                  {isSubFeatureEnabledGlobal('backpack.sell') && maxSellable > 0 ? (
                     <div className="flex items-center justify-between gap-2 bg-amber-50/80 border border-amber-200 rounded-xl px-2.5 py-1.5">
                       <div className="text-[11px] font-bold text-amber-900">
                         賣出價 <span className="font-display font-extrabold">{meta.sellPrice}</span>
