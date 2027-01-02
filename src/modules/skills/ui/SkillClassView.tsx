@@ -4,6 +4,7 @@ import { appStore } from '@core/store';
 import { getAssetUrl } from '@data/assets/assetManifest';
 import { HERO_CLASSES } from '@data/catalogs/equipmentCatalog';
 import { soundVfx } from '@modules/sound-vfx';
+import { isSubFeatureEnabledGlobal } from '@modules/index';
 import {
   CLASS_ADVANCEMENT_GUIDES,
   CLASS_ADVANCEMENT_LEVEL,
@@ -41,7 +42,9 @@ interface SkillClassViewProps {
 }
 
 export function SkillClassView({ progress, onBack }: SkillClassViewProps) {
-  const canAdvance = canChooseClassAdvancement(progress);
+  const allowClassAdvance = isSubFeatureEnabledGlobal('skills.class_advance');
+  const allowUpgrade = isSubFeatureEnabledGlobal('skills.upgrade');
+  const canAdvance = allowClassAdvance && canChooseClassAdvancement(progress);
   const [tab, setTab] = useState<'skills' | 'classes'>(() => (canAdvance ? 'classes' : 'skills'));
   const [previewClass, setPreviewClass] = useState<HeroClass>(progress.heroClass ?? 'swordsman');
   const [confirmClass, setConfirmClass] = useState<HeroClass | null>(null);
@@ -191,6 +194,10 @@ export function SkillClassView({ progress, onBack }: SkillClassViewProps) {
               <div className="w-full py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-extrabold text-center">
                 ★ 已修練至滿級 Lv.{MAX_SKILL_LEVEL}
               </div>
+            ) : !allowUpgrade ? (
+              <div className="w-full py-2 rounded-xl bg-slate-100 text-slate-500 text-xs font-bold text-center">
+                老師目前已暫停技能配點升級
+              </div>
             ) : (
               <button
                 type="button"
@@ -250,7 +257,7 @@ export function SkillClassView({ progress, onBack }: SkillClassViewProps) {
             <Sparkles className="w-4 h-4 text-indigo-600" />
             可用技能點：{availableSp} <span className="text-[11px] font-bold text-indigo-600">/ 共 {totalSp} 點</span>
           </span>
-          {(progress.spentSkillPoints ?? 0) > 0 && (
+          {allowUpgrade && (progress.spentSkillPoints ?? 0) > 0 && (
             <button
               type="button"
               disabled={busy}
@@ -289,7 +296,7 @@ export function SkillClassView({ progress, onBack }: SkillClassViewProps) {
       )}
 
       {/* 雙分頁切換 */}
-      <div className="grid grid-cols-2 gap-2 bg-white/85 border-2 border-blue-100 p-1.5 rounded-2xl">
+      <div className={`grid ${allowClassAdvance ? 'grid-cols-2' : 'grid-cols-1'} gap-2 bg-white/85 border-2 border-blue-100 p-1.5 rounded-2xl`}>
         <button
           type="button"
           onClick={() => {
@@ -301,12 +308,13 @@ export function SkillClassView({ progress, onBack }: SkillClassViewProps) {
           }`}
         >
           <Zap className="w-4 h-4" /> 我的技能樹＆配點升級
-          {availableSp > 0 && (
+          {allowUpgrade && availableSp > 0 && (
             <span className="px-1.5 py-0.5 rounded-full bg-amber-300 text-slate-900 text-[10px] font-black">
               +{availableSp}
             </span>
           )}
         </button>
+        {allowClassAdvance && (
         <button
           type="button"
           onClick={() => {
@@ -324,6 +332,7 @@ export function SkillClassView({ progress, onBack }: SkillClassViewProps) {
             </span>
           )}
         </button>
+        )}
       </div>
 
       {tab === 'skills' && (

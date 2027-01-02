@@ -186,6 +186,7 @@ export const STORY_ASSET_OVERRIDES: Record<string, Partial<Record<AssetCategory,
     backgrounds: ['bg-mandarin', 'bg-math', 'bg-social'],
     monsters: ['mon-ink-golem'],
     tactical: ['tac_magnifier', 'tac_hourglass'],
+    audio: ['bgm-lobby', 'bgm-battle'],
   },
   cyber_debugger: {},
   galactic_chef: {},
@@ -358,6 +359,45 @@ export function getGearIconUrl(item: {
 }
 
 /**
+ * 檢查目前啟用故事模組是否具備自訂角色立繪（例如夢想打工島、律動星系），
+ * 若有自訂基礎款但無 *_epic 覺醒款，避免跨故事回退到「真理之樹」奇幻盔甲立繪！
+ */
+function resolveStorySafeHeroSpriteId(spriteId: string, storyId?: string): string {
+  const activeStory = storyId ?? readActiveStoryIdSafe();
+  if (activeStory === 'learning_realm') return spriteId;
+  const overrides = STORY_ASSET_OVERRIDES[activeStory]?.['hero-classes'];
+  if (!overrides || overrides.length === 0) return spriteId;
+  if (overrides.includes(spriteId)) return spriteId;
+  if (spriteId.endsWith('_epic')) {
+    const baseFallback = spriteId.replace(/_epic$/, '_base');
+    if (overrides.includes(baseFallback)) return baseFallback;
+  }
+  return spriteId;
+}
+
+/**
+ * 取得目前故事模組可於換裝室挑選的精繪角色外型 ID 清單（避免在非奇幻故事出現重複或跨畫風的 *_epic 選項）
+ */
+export function getAvailableHeroSkinIds(storyId?: string): string[] {
+  const activeStory = storyId ?? readActiveStoryIdSafe();
+  const overrides = STORY_ASSET_OVERRIDES[activeStory]?.['hero-classes'];
+  if (activeStory !== 'learning_realm' && overrides && overrides.length > 0) {
+    return [...overrides];
+  }
+  return [
+    'hero_novice_base',
+    'hero_swordsman_base',
+    'hero_swordsman_epic',
+    'hero_mage_base',
+    'hero_mage_epic',
+    'hero_archer_base',
+    'hero_archer_epic',
+    'hero_rogue_base',
+    'hero_rogue_epic',
+  ];
+}
+
+/**
  * 取得主角 Nano Banana 精繪立繪（Lv.10 未轉職新手統一顯示「見習新手」裝扮；
  * 完成 Lv.10 轉職後依所選職業與史詩以上裝備進化為職業造型）
  */
@@ -369,7 +409,8 @@ export function getHeroSpriteUrl(
   heroSkinId?: string | null,
 ): string | null {
   if (heroSkinId && heroSkinId !== 'auto') {
-    const customSkin = getAssetUrl('hero-classes', heroSkinId);
+    const safeSkinId = resolveStorySafeHeroSpriteId(heroSkinId);
+    const customSkin = getAssetUrl('hero-classes', safeSkinId);
     if (customSkin) return customSkin;
   }
   if (isNovice) {
@@ -391,5 +432,6 @@ export function getHeroSpriteUrl(
     ids,
   );
   const tier = isHighTier ? 'epic' : 'base';
-  return getAssetUrl('hero-classes', `hero_${cls}_${tier}`);
+  const safeSpriteId = resolveStorySafeHeroSpriteId(`hero_${cls}_${tier}`);
+  return getAssetUrl('hero-classes', safeSpriteId);
 }
