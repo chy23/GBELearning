@@ -112,8 +112,38 @@ export function computeRaidBossMaxHp(activeMemberCount: number, raidTier = 1): n
 }
 
 /** 單人每日傷害貢獻上限（魔王總血量 40%，防止單人刷爆，至少需 3 人接力討伐） */
-export function computeDailyDamageCap(bossMaxHp: number): number {
-  return Math.max(300, Math.ceil(bossMaxHp * 0.4));
+export function computeDailyDamageCap(bossMaxHp: number, ratio = 0.4): number {
+  return Math.max(300, Math.ceil(bossMaxHp * ratio));
+}
+
+/**
+ * 小隊缺席保底支援（與 GAS 端公式完全一致）：
+ * 若隊內已有活動紀錄且有隊員超過 3 天（72 小時）未出擊，自動放寬活躍隊員單日輸出上限（40% → 最多 75%）。
+ */
+export function computeEffectiveDailyDamageCap(
+  bossMaxHp: number,
+  memberIds: string[],
+  contributions: MemberContribution[],
+  nowMs = Date.now(),
+): { dailyCap: number; capRatio: number; inactiveCount: number } {
+  if (memberIds.length <= 1) {
+    return { dailyCap: computeDailyDamageCap(bossMaxHp, 0.4), capRatio: 0.4, inactiveCount: 0 };
+  }
+  const lastActiveMap = new Map<string, string>();
+  for (const c of contributions) {
+    if (c.lastActiveAt) lastActiveMap.set(c.userId, c.lastActiveAt);
+  }
+  if (lastActiveMap.size === 0) {
+    return { dailyCap: computeDailyDamageCap(bossMaxHp, 0.4), capRatio: 0.4, inactiveCount: 0 };
+  }
+  const cutoffMs = nowMs - 72 * 3600 * 1000;
+  let inactiveCount = 0;
+  for (const uid of memberIds) {
+    const ts = Date.parse(lastActiveMap.get(uid) ?? '');
+    if (Number.isNaN(ts) || ts < cutoffMs) inactiveCount += 1;
+  }
+  const capRatio = inactiveCount > 0 ? Math.min(0.75, 0.4 + inactiveCount * 0.125) : 0.4;
+  return { dailyCap: computeDailyDamageCap(bossMaxHp, capRatio), capRatio, inactiveCount };
 }
 
 /** 各科迷霧護盾總量（每科需累計答對 N * 3 題，三盾全破進入 1.8x 虛弱狀態） */

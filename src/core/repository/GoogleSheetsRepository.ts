@@ -521,6 +521,10 @@ export class GoogleSheetsRepository implements IRepository {
     }
   }
 
+  private makeRequestId(): string {
+    return `req_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  }
+
   async submitSquadRelayAttack(
     payload: {
       squadId: string;
@@ -541,7 +545,7 @@ export class GoogleSheetsRepository implements IRepository {
         bossDefeatedNow?: boolean;
         squad?: Squad;
         error?: string;
-      }>('submitSquadRelayAttack', { ...payload, token });
+      }>('submitSquadRelayAttack', { ...payload, requestId: this.makeRequestId(), token });
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
     }
@@ -558,7 +562,7 @@ export class GoogleSheetsRepository implements IRepository {
         progress?: PlayerProgress;
         squad?: Squad;
         error?: string;
-      }>('claimSquadBossReward', { squadId, token });
+      }>('claimSquadBossReward', { squadId, requestId: this.makeRequestId(), token });
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
     }
@@ -589,7 +593,7 @@ export class GoogleSheetsRepository implements IRepository {
     try {
       return await this.post<{ ok: boolean; offer?: TradeOffer; progress?: PlayerProgress; error?: string }>(
         'createTradeOffer',
-        { ...payload, token },
+        { ...payload, requestId: this.makeRequestId(), token },
       );
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
@@ -600,6 +604,7 @@ export class GoogleSheetsRepository implements IRepository {
     try {
       return await this.post<{ ok: boolean; progress?: PlayerProgress; error?: string }>('acceptTradeOffer', {
         ...payload,
+        requestId: this.makeRequestId(),
         token,
       });
     } catch (err) {
@@ -644,7 +649,7 @@ export class GoogleSheetsRepository implements IRepository {
         defeatedNow?: boolean;
         boss?: WorldBossState;
         error?: string;
-      }>('submitWorldBossHit', { ...payload, token });
+      }>('submitWorldBossHit', { ...payload, requestId: this.makeRequestId(), token });
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
     }
@@ -660,7 +665,7 @@ export class GoogleSheetsRepository implements IRepository {
         progress?: PlayerProgress;
         boss?: WorldBossState;
         error?: string;
-      }>('claimWorldBossReward', { token });
+      }>('claimWorldBossReward', { requestId: this.makeRequestId(), token });
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : '連線失敗' };
     }

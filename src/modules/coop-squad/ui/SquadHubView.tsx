@@ -7,7 +7,7 @@ import { LeafyNpcBubble } from '@modules/narrative';
 import { soundVfx } from '@modules/sound-vfx';
 import type { RaidBattleContext } from '@modules/battle/ui/BattleView';
 import {
-  computeDailyDamageCap,
+  computeEffectiveDailyDamageCap,
   CHEER_PRESETS,
   getTodayDateKey,
   SQUAD_NPC_LINES,
@@ -138,7 +138,8 @@ export function SquadHubView({
   }
 
   const todayKey = getTodayDateKey();
-  const dailyCap = computeDailyDamageCap(squad.boss.maxHp);
+  const capInfo = computeEffectiveDailyDamageCap(squad.boss.maxHp, squad.memberIds, contributions);
+  const dailyCap = capInfo.dailyCap;
   const myContrib = contributions.find((c) => c.userId === user.userId);
   const myTodayDamage = myContrib?.dailyDamageMap?.[todayKey] ?? 0;
   const remainingCap = Math.max(0, dailyCap - myTodayDamage);
@@ -436,13 +437,20 @@ export function SquadHubView({
                 <Swords className="w-4 h-4 text-blue-600" /> 選擇擅長領域・發動接力出擊
               </h3>
               <p className="text-xs text-slate-500">
-                擊破三科護盾可讓魔王進入虛弱狀態（傷害 ×1.8）；每人每日最高輸出 40% 血量，確保全隊一起合作！
+                擊破三科護盾可讓魔王進入虛弱狀態（傷害 ×1.8）；每人每日最高輸出 {Math.round(capInfo.capRatio * 100)}% 血量，確保全隊一起合作！
               </p>
             </div>
             <div className="text-xs font-extrabold px-3 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-800">
               今日個人輸出：{myTodayDamage} / {dailyCap}（剩餘 {remainingCap}）
             </div>
           </div>
+
+          {capInfo.inactiveCount > 0 && (
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-xs font-bold text-emerald-800">
+              🌿 葉芽小隊保底支援啟動：有 {capInfo.inactiveCount} 位隊友超過 3 天未出擊，你的今日輸出上限已自動放寬至{' '}
+              <strong>{Math.round(capInfo.capRatio * 100)}%</strong>（{dailyCap} 傷害），不讓認真挑戰的你卡關！
+            </div>
+          )}
 
           {/* 預設正向罐頭應援標籤（禁止自由打字） */}
           <div className="space-y-1.5">
