@@ -176,6 +176,8 @@ export function TeacherDashboard({
   const [showReportCards, setShowReportCards] = useState(false);
   const [worldBossForceOpen, setWorldBossForceOpen] = useState(false);
   const [savingWorldBossToggle, setSavingWorldBossToggle] = useState(false);
+  const [progressiveUnlockTruthTree, setProgressiveUnlockTruthTree] = useState(false);
+  const [savingProgressiveUnlock, setSavingProgressiveUnlock] = useState(false);
   const [questionSubject, setQuestionSubject] = useState<Subject>('mandarin');
   const [questionSearch, setQuestionSearch] = useState('');
   const [questionTypeFilter, setQuestionTypeFilter] = useState<'all' | 'true_false' | 'choice' | 'short_answer'>('all');
@@ -416,6 +418,7 @@ export function TeacherDashboard({
       saveLocalQuestionScope(parsedScope);
 
       setWorldBossForceOpen(settings.world_boss_force_open === '1');
+      setProgressiveUnlockTruthTree(settings.progressive_unlock_truth_tree === '1');
       setSummaryRows(rows);
       const serverPwds = pwdRes.ok ? pwdRes.passwords : {};
       setServerPwdCount(Object.keys(serverPwds).length);
@@ -564,6 +567,27 @@ export function TeacherDashboard({
           };
     const label = preset === 'all_on' ? '已開啟全部冒險功能模組' : '已切換為「專注測驗模式」（僅保留答題戰鬥、題庫錯題與學習歷程）';
     void persistModuleToggles(next, label);
+  }
+
+  async function handleToggleProgressiveUnlockTruthTree() {
+    setSavingProgressiveUnlock(true);
+    try {
+      const nextVal = !progressiveUnlockTruthTree;
+      const res = await repository.saveAppSettings(
+        { progressive_unlock_truth_tree: nextVal ? '1' : '0' },
+        token,
+      );
+      if (res.ok) {
+        setProgressiveUnlockTruthTree(nextVal);
+        setModuleSaveMsg(
+          nextVal
+            ? '🌱 已開啟「真理之樹・新手漸進式解鎖」（僅套用於真理之樹故事，其他故事不受影響）！'
+            : '✅ 已關閉「真理之樹・新手漸進式解鎖」，學生登入即顯示全部已開啟模組。',
+        );
+      }
+    } finally {
+      setSavingProgressiveUnlock(false);
+    }
   }
 
   async function handleToggleWorldBossForceOpen() {
@@ -2044,6 +2068,31 @@ export function TeacherDashboard({
                 : worldBossForceOpen
                   ? '🔥 特別加場開放中（點擊回歸週末排程）'
                   : '目前依週末排程（點擊開啟平日加場）'}
+            </button>
+          </div>
+
+          <div className="bg-white rounded-3xl border border-emerald-200 p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-extrabold text-emerald-900">
+                🌱 真理之樹「新手漸進式解鎖」引導模式（僅限真理之樹）
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                開啟後僅在「真理之樹」故事生效（夢想打工島、律動星系等其他故事不受影響）：新手先專注答題 → 通關 1 場解鎖裝備／換裝／技能 → 通關 3 場解鎖寵物／商店／小島 → 通關 5 場解鎖小隊與榮譽榜。
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={savingProgressiveUnlock}
+              onClick={() => void handleToggleProgressiveUnlockTruthTree()}
+              className={`px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer disabled:opacity-45 ${
+                progressiveUnlockTruthTree
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+              }`}
+            >
+              {progressiveUnlockTruthTree
+                ? '🌱 漸進式解鎖已開啟（點擊關閉）'
+                : '目前全模組直接開放（點擊開啟漸進解鎖）'}
             </button>
           </div>
 

@@ -25,6 +25,8 @@ export {
   getStorySlotLabel,
   localizeGearItem,
 } from './logic/storyGearLocalization';
+export { getProgressiveUnlockState } from './logic/progressiveUnlock';
+export type { ProgressiveUnlockMilestone, ProgressiveUnlockState } from './logic/progressiveUnlock';
 export type {
   StoryChapterSpec,
   StoryDialogueLine,

@@ -55,6 +55,7 @@ import {
 } from '@modules/question-bank-manager';
 import {
   getStoryPackById,
+  getProgressiveUnlockState,
   getStoryWorldRuntime,
   loadLocalStoryConfig,
   parseStoryConfig,
@@ -180,6 +181,7 @@ export function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshToast, setRefreshToast] = useState('');
   const [worldBossForceOpen, setWorldBossForceOpen] = useState(false);
+  const [progressiveUnlockTruthTree, setProgressiveUnlockTruthTree] = useState(false);
   const [lobbyWorldBoss, setLobbyWorldBoss] = useState<WorldBossState | null>(null);
   const [lobbyWorldBossOpen, setLobbyWorldBossOpen] = useState(false);
   const [lobbySquad, setLobbySquad] = useState<Squad | null>(null);
@@ -272,6 +274,7 @@ export function App() {
         saveLocalQuestionScope(parseQuestionScope(settings[QUESTION_SCOPE_KEY]));
       }
       setWorldBossForceOpen(settings.world_boss_force_open === '1');
+      setProgressiveUnlockTruthTree(settings.progressive_unlock_truth_tree === '1');
     });
     return () => {
       active = false;
@@ -359,21 +362,27 @@ export function App() {
   }
 
   const wrongCount = Object.keys(progress.wrongBook).length;
+  const progUnlock = getProgressiveUnlockState(
+    progress,
+    storyConfig.activeStoryId,
+    progressiveUnlockTruthTree,
+  );
+  const canUseMod = (id: ModuleId) => isModuleEnabled(moduleToggles, id) && !progUnlock.lockedModules.has(id);
   const modBattle = isModuleEnabled(moduleToggles, 'battle');
   const modQuestions = isModuleEnabled(moduleToggles, 'question-bank');
-  const modAvatar = isModuleEnabled(moduleToggles, 'avatar');
-  const modProfile = isModuleEnabled(moduleToggles, 'character-profile');
-  const modEquipment = isModuleEnabled(moduleToggles, 'equipment');
-  const modSkills = isModuleEnabled(moduleToggles, 'skills');
-  const modPet = isModuleEnabled(moduleToggles, 'pet');
-  const modMount = isModuleEnabled(moduleToggles, 'mount');
-  const modShop = isModuleEnabled(moduleToggles, 'shop');
-  const modBackpack = isModuleEnabled(moduleToggles, 'backpack');
-  const modIsland = isModuleEnabled(moduleToggles, 'island');
-  const modAnalytics = isModuleEnabled(moduleToggles, 'learning-analytics');
-  const modCoopSquad = isModuleEnabled(moduleToggles, 'coop-squad');
-  const modHonorBoard = isModuleEnabled(moduleToggles, 'honor-board');
-  const modWorldBoss = isSubFeatureEnabled(moduleToggles, 'coop-squad.world_boss');
+  const modAvatar = canUseMod('avatar');
+  const modProfile = canUseMod('character-profile');
+  const modEquipment = canUseMod('equipment');
+  const modSkills = canUseMod('skills');
+  const modPet = canUseMod('pet');
+  const modMount = canUseMod('mount');
+  const modShop = canUseMod('shop');
+  const modBackpack = canUseMod('backpack');
+  const modIsland = canUseMod('island');
+  const modAnalytics = canUseMod('learning-analytics');
+  const modCoopSquad = canUseMod('coop-squad');
+  const modHonorBoard = canUseMod('honor-board');
+  const modWorldBoss = modCoopSquad && isSubFeatureEnabled(moduleToggles, 'coop-squad.world_boss');
   const modDemonRealm = isSubFeatureEnabled(moduleToggles, 'battle.demon_realm');
   const modBgm = isSubFeatureEnabled(moduleToggles, 'sound-vfx.bgm');
   const modSfx = isSubFeatureEnabled(moduleToggles, 'sound-vfx.sfx');
@@ -1286,6 +1295,19 @@ export function App() {
           )}
 
           {/* 遺忘之霧與真理之樹：引路人葉芽 + 守望者小隊進度 & 大陸傳說檔案 */}
+          {progUnlock.active && progUnlock.nextMilestone && (
+            <section className="rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-sky-50 border-2 border-emerald-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-xs">
+              <div className="text-xs sm:text-sm font-extrabold text-emerald-900">
+                🌱 真理之樹新手引導：目前已完成 <strong>{progUnlock.clearedBattles}</strong> 關，再通過{' '}
+                <strong className="text-emerald-700">{progUnlock.nextMilestone.remaining} 關</strong>{' '}
+                即可解鎖【{progUnlock.nextMilestone.label}】！
+              </div>
+              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/90 border border-emerald-200 text-emerald-800">
+                先從下方選擇科目開始挑戰 →
+              </span>
+            </section>
+          )}
+
           <section className="grid lg:grid-cols-3 gap-4 items-stretch">
             <div className="lg:col-span-2 flex items-center">
               <LeafyNpcBubble
