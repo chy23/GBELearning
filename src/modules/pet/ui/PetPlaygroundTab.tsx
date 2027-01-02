@@ -9,6 +9,7 @@ import {
   rewardPetPlayAffection,
 } from '../logic/petEngine';
 import { PetPreview } from './PetPreview';
+import { isSubFeatureEnabledGlobal } from '@modules/index';
 import { Film, Gamepad2, Heart, Play, RotateCcw, Sparkles, Trophy } from 'lucide-react';
 
 export type PetVideoSceneId = 'pat' | 'fetch' | 'bath' | 'evolve';
@@ -262,10 +263,13 @@ export function PetPlaygroundTab({
 
   const captionIdx = videoProgress < 35 ? 0 : videoProgress < 75 ? 1 : 2;
   const isDarkStage = activeSceneId === 'evolve';
+  const allowCinema = isSubFeatureEnabledGlobal('pet.cinema');
+  const allowPlayground = isSubFeatureEnabledGlobal('pet.playground');
 
   return (
     <div className="space-y-6">
       {/* 區塊一：🎬 寵物互動短片劇場 */}
+      {allowCinema && (
       <div className="clay-card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -399,8 +403,10 @@ export function PetPlaygroundTab({
           )}
         </div>
       </div>
+      )}
 
       {/* 區塊二：🎮 跟寵物玩互動小遊戲 */}
+      {allowPlayground && (
       <div className="clay-card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -552,6 +558,7 @@ export function PetPlaygroundTab({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

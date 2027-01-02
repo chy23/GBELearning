@@ -29,6 +29,7 @@ import {
 import { PetPreview } from './PetPreview';
 import { PetPlaygroundTab } from './PetPlaygroundTab';
 import type { PetVideoSceneId } from './PetPlaygroundTab';
+import { isSubFeatureEnabledGlobal } from '@modules/index';
 import {
   ArrowLeft,
   Award,
@@ -152,6 +153,29 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
     }
   }
 
+  const allowAdopt = isSubFeatureEnabledGlobal('pet.adopt');
+  const allowFeed = isSubFeatureEnabledGlobal('pet.feed');
+  const allowCosmetics = isSubFeatureEnabledGlobal('pet.cosmetics');
+  const allowPlayground = isSubFeatureEnabledGlobal('pet.playground');
+  const allowCinema = isSubFeatureEnabledGlobal('pet.cinema');
+  const allowPlayTab = allowPlayground || allowCinema;
+
+  const visibleTabs = [
+    { id: 'my_pets' as const, label: `我的寵物 (${pets.length})`, enabled: true },
+    {
+      id: 'play' as const,
+      label:
+        allowPlayground && allowCinema
+          ? '🎮 互動遊戲＆影片'
+          : allowPlayground
+            ? '🎮 寵物小遊戲'
+            : '🎬 寵物互動影片',
+      enabled: allowPlayTab,
+    },
+    { id: 'adopt' as const, label: '寵物領養中心', enabled: allowAdopt },
+    { id: 'cosmetics' as const, label: '服裝與配件', enabled: allowCosmetics },
+  ].filter((t) => t.enabled);
+
   return (
     <div className="max-w-5xl mx-auto px-4 py-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -193,13 +217,12 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
       )}
 
       {/* 頁籤 */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 bg-white/80 border-2 border-blue-100 p-1.5 rounded-2xl">
-        {[
-          { id: 'my_pets' as const, label: `我的寵物 (${pets.length})` },
-          { id: 'play' as const, label: '🎮 互動遊戲＆影片' },
-          { id: 'adopt' as const, label: '寵物領養中心' },
-          { id: 'cosmetics' as const, label: '服裝與配件' },
-        ].map((t) => (
+      <div
+        className={`grid gap-1.5 sm:gap-2 bg-white/80 border-2 border-blue-100 p-1.5 rounded-2xl ${
+          visibleTabs.length <= 2 ? 'grid-cols-2' : visibleTabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'
+        }`}
+      >
+        {visibleTabs.map((t) => (
           <button
             key={t.id}
             type="button"
@@ -325,6 +348,7 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
                             <span className="text-[11px] font-extrabold text-indigo-900">
                               ✨ 進化路線：{activePet.level < 5 ? `再升 ${5 - activePet.level} 級自動進化【成長體】` : activePet.level < 10 ? `再升 ${10 - activePet.level} 級自動進化【覺醒體】` : '已達最終【覺醒體】！'}
                             </span>
+                            {allowCinema && (
                             <button
                               type="button"
                               onClick={() => {
@@ -335,6 +359,7 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
                             >
                               🎬 進化短片
                             </button>
+                            )}
                           </div>
                           <div className="grid grid-cols-3 gap-1 text-center text-[10px] font-extrabold">
                             <div className={`rounded-lg py-1 px-1 ${activePet.level >= 1 ? 'bg-white text-indigo-800 border border-indigo-300' : 'bg-slate-100 text-slate-400'}`}>
@@ -352,6 +377,7 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
                     </div>
 
                     {/* 餵食區：知識餵養「智慧果實」＋金幣點心 */}
+                    {allowFeed && (
                     <div className="bg-blue-50/70 rounded-2xl border-2 border-blue-100 p-4 space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <h4 className="font-extrabold text-slate-800 text-sm flex items-center gap-1.5">
@@ -415,6 +441,7 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
                         ))}
                       </div>
                     </div>
+                    )}
                   </div>
                 );
               })()}
@@ -469,7 +496,7 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
         </div>
       )}
 
-      {tab === 'play' && (
+      {tab === 'play' && allowPlayTab && (
         activePet ? (
           <PetPlaygroundTab
             progress={progress}
@@ -487,7 +514,7 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
         )
       )}
 
-      {tab === 'adopt' && (
+      {tab === 'adopt' && allowAdopt && (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {PET_SPECIES.map((sp) => {
             const alreadyOwned = pets.some((p) => p.speciesId === sp.id);
@@ -569,7 +596,7 @@ export function PetStudioView({ progress, onBack }: PetStudioViewProps) {
         </div>
       )}
 
-      {tab === 'cosmetics' && (
+      {tab === 'cosmetics' && allowCosmetics && (
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {PET_COSMETICS.map((item) => {
             const owned = ownedSet.has(item.id);

@@ -65,11 +65,12 @@ import type { StoryConfigState } from '@modules/story-theme';
 import { soundVfx } from '@modules/sound-vfx';
 import {
   isModuleEnabled,
+  isSubFeatureEnabled,
   loadLocalModuleToggles,
   parseModuleToggles,
   saveLocalModuleToggles,
 } from '@modules/index';
-import type { ModuleToggleMap } from '@modules/index';
+import type { ModuleId, ModuleToggleMap } from '@modules/index';
 import {
   BookOpen,
   Calculator,
@@ -304,7 +305,7 @@ export function App() {
 
   // 若目前頁面所屬模組被教師關閉，自動返回冒險大廳
   useEffect(() => {
-    const viewModuleMap: Partial<Record<ActiveScreen['view'], keyof ModuleToggleMap>> = {
+    const viewModuleMap: Partial<Record<ActiveScreen['view'], ModuleId>> = {
       battle: 'battle',
       wrong_book: 'question-bank',
       avatar_studio: 'avatar',
@@ -372,7 +373,10 @@ export function App() {
   const modAnalytics = isModuleEnabled(moduleToggles, 'learning-analytics');
   const modCoopSquad = isModuleEnabled(moduleToggles, 'coop-squad');
   const modHonorBoard = isModuleEnabled(moduleToggles, 'honor-board');
-  const modWorldBoss = modCoopSquad;
+  const modWorldBoss = isSubFeatureEnabled(moduleToggles, 'coop-squad.world_boss');
+  const modDemonRealm = isSubFeatureEnabled(moduleToggles, 'battle.demon_realm');
+  const modBgm = isSubFeatureEnabled(moduleToggles, 'sound-vfx.bgm');
+  const modSfx = isSubFeatureEnabled(moduleToggles, 'sound-vfx.sfx');
   const modSessionSafety = isModuleEnabled(moduleToggles, 'session-safety');
   const worldBossSched = getWorldBossScheduleStatus(Date.now(), worldBossForceOpen);
   const combatStats = computeCombatStats(progress);
@@ -495,6 +499,7 @@ export function App() {
 
             {soundEnabled && (
               <>
+                {modBgm && (
                 <button
                   type="button"
                   onClick={() => {
@@ -524,7 +529,9 @@ export function App() {
                 >
                   <Music className="w-4 h-4" />
                 </button>
+                )}
 
+                {modSfx && (
                 <button
                   type="button"
                   onClick={() => setMuted(soundVfx.toggleMute())}
@@ -534,6 +541,7 @@ export function App() {
                 >
                   {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                 </button>
+                )}
               </>
             )}
 
@@ -1406,6 +1414,7 @@ export function App() {
               })}
             </div>
             {/* 魔界終極隱藏副本（國語、數學、社會全過 15 關解鎖） */}
+            {modDemonRealm && (
             <div className="mt-5">
               {demonUnlocked ? (
                 <button
@@ -1455,6 +1464,7 @@ export function App() {
                 </div>
               )}
             </div>
+            )}
             </section>
           ) : (
             <section className="clay-card p-6 text-center text-sm font-bold text-slate-600">

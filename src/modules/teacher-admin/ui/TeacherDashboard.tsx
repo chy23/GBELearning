@@ -16,12 +16,14 @@ import { getQuestionTypeLabel, getSubjectLabel, resolveQuestionImageUrl } from '
 import {
   CORE_REQUIRED_MODULES,
   DEFAULT_MODULE_TOGGLES,
+  getSubFeaturesForModule,
+  isSubFeatureEnabled,
   loadLocalModuleToggles,
   MODULE_REGISTRY,
   parseModuleToggles,
   saveLocalModuleToggles,
 } from '@modules/index';
-import type { ModuleId, ModuleToggleMap } from '@modules/index';
+import type { ModuleId, ModuleToggleMap, SubFeatureId } from '@modules/index';
 import { parseQuestionsFromFile, parseStudentsFromCsv } from '../logic/importParsers';
 import {
   ALL_STORY_SWITCHED_MODULES,
@@ -131,6 +133,7 @@ export function TeacherDashboard({
 }: TeacherDashboardProps) {
   const [tab, setTab] = useState<'overview' | 'accounts' | 'questions' | 'squads' | 'modules' | 'settings'>('accounts');
   const [moduleToggles, setModuleToggles] = useState<ModuleToggleMap>(() => loadLocalModuleToggles());
+  const [expandedModuleSubs, setExpandedModuleSubs] = useState<Record<string, boolean>>({});
   const [savingModules, setSavingModules] = useState(false);
   const [moduleSaveMsg, setModuleSaveMsg] = useState('');
   const [storyConfig, setStoryConfig] = useState<StoryConfigState>(() => loadLocalStoryConfig());
@@ -516,6 +519,27 @@ export function TeacherDashboard({
     const mod = MODULE_REGISTRY.find((m) => m.id === id);
     const stateText = next[id] ? '已開啟' : '已關閉';
     void persistModuleToggles(next, `「${mod?.name ?? id}」${stateText}`);
+  }
+
+  function handleToggleSubFeature(subId: SubFeatureId, name: string) {
+    const currentlyOn = moduleToggles[subId] !== false;
+    const next: ModuleToggleMap = { ...moduleToggles, [subId]: !currentlyOn };
+    const stateText = !currentlyOn ? '已開啟' : '已關閉';
+    void persistModuleToggles(next, `細部功能「${name}」${stateText}`);
+  }
+
+  function handleToggleAllSubFeatures(modId: ModuleId, turnOn: boolean) {
+    const subs = getSubFeaturesForModule(modId);
+    if (subs.length === 0) return;
+    const next: ModuleToggleMap = { ...moduleToggles };
+    for (const sf of subs) {
+      next[sf.id] = turnOn;
+    }
+    const mod = MODULE_REGISTRY.find((m) => m.id === modId);
+    void persistModuleToggles(
+      next,
+      `「${mod?.name ?? modId}」全部細部功能已${turnOn ? '開啟' : '關閉'}`,
+    );
   }
 
   function handleApplyModulePreset(preset: 'all_on' | 'focus_quiz') {
@@ -1979,10 +2003,15 @@ export function TeacherDashboard({
             </div>
           )}
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
             {MODULE_REGISTRY.filter((m) => !m.teacherOnly).map((mod) => {
               const isCore = CORE_REQUIRED_MODULES.includes(mod.id);
               const enabled = isCore || moduleToggles[mod.id] !== false;
+              const subFeatures = getSubFeaturesForModule(mod.id);
+              const activeSubCount = subFeatures.filter((sf) =>
+                isSubFeatureEnabled(moduleToggles, sf.id),
+              ).length;
+              const isExpanded = Boolean(expandedModuleSubs[mod.id]);
               return (
                 <div
                   key={mod.id}
@@ -2008,31 +2037,118 @@ export function TeacherDashboard({
                     <p className="text-xs text-slate-500 leading-relaxed">{mod.description}</p>
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                    <span className="text-[11px] font-semibold text-slate-500">
-                      {isCore ? '登入與雲端存檔必備模組' : enabled ? '學生端正常顯示' : '學生端已隱藏'}
-                    </span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={enabled}
-                      disabled={isCore || savingModules}
-                      onClick={() => handleToggleModule(mod.id)}
-                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-                        isCore
-                          ? 'bg-sky-400 cursor-not-allowed opacity-70'
-                          : enabled
-                            ? 'bg-teal-600 cursor-pointer'
-                            : 'bg-slate-300 cursor-pointer'
-                      }`}
-                      title={isCore ? '核心模組不可關閉' : enabled ? '點擊關閉此模組' : '點擊開啟此模組'}
-                    >
-                      <span
-                        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-                          enabled ? 'translate-x-6' : 'translate-x-1'
+                  <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        {isCore ? '登入與雲端存檔必備模組' : enabled ? '學生端正常顯示' : '學生端已隱藏'}
+                      </span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={enabled}
+                        disabled={isCore || savingModules}
+                        onClick={() => handleToggleModule(mod.id)}
+                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                          isCore
+                            ? 'bg-sky-400 cursor-not-allowed opacity-70'
+                            : enabled
+                              ? 'bg-teal-600 cursor-pointer'
+                              : 'bg-slate-300 cursor-pointer'
                         }`}
-                      />
-                    </button>
+                        title={isCore ? '核心模組不可關閉' : enabled ? '點擊關閉此模組' : '點擊開啟此模組'}
+                      >
+                        <span
+                          className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                            enabled ? 'translate-x-6' : 'translate-x-1'
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {subFeatures.length > 0 && (
+                      <div className="pt-1.5 border-t border-slate-100/80 space-y-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedModuleSubs((prev) => ({
+                              ...prev,
+                              [mod.id]: !prev[mod.id],
+                            }))
+                          }
+                          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-teal-50/70 text-[11px] font-extrabold text-slate-700 transition cursor-pointer"
+                        >
+                          <span>
+                            ⚙️ 細部功能開關（{activeSubCount}/{subFeatures.length}）
+                          </span>
+                          <span>{isExpanded ? '▲ 收合' : '▼ 展開'}</span>
+                        </button>
+
+                        {isExpanded && (
+                          <div className="space-y-1.5 pt-1">
+                            {!enabled && (
+                              <div className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
+                                主模組目前已關閉，所有細部功能將一併暫停；開啟主模組後下方設定即生效。
+                              </div>
+                            )}
+                            <div className="flex items-center justify-end gap-1.5 pb-0.5">
+                              <button
+                                type="button"
+                                disabled={!enabled || savingModules}
+                                onClick={() => handleToggleAllSubFeatures(mod.id, true)}
+                                className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-40 cursor-pointer"
+                              >
+                                子項全開
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!enabled || savingModules}
+                                onClick={() => handleToggleAllSubFeatures(mod.id, false)}
+                                className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-40 cursor-pointer"
+                              >
+                                子項全關
+                              </button>
+                            </div>
+                            {subFeatures.map((sf) => {
+                              const subOn = moduleToggles[sf.id] !== false;
+                              return (
+                                <div
+                                  key={sf.id}
+                                  className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50/90 border border-slate-100"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="text-[11px] font-extrabold text-slate-800 truncate">
+                                      {sf.name}
+                                    </div>
+                                    <div className="text-[10px] text-slate-500 leading-tight">
+                                      {sf.description}
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={enabled && subOn}
+                                    disabled={!enabled || savingModules}
+                                    onClick={() => handleToggleSubFeature(sf.id, sf.name)}
+                                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-40 ${
+                                      enabled && subOn
+                                        ? 'bg-teal-600 cursor-pointer'
+                                        : 'bg-slate-300 cursor-pointer'
+                                    }`}
+                                    title={subOn ? `關閉「${sf.name}」` : `開啟「${sf.name}」`}
+                                  >
+                                    <span
+                                      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
+                                        enabled && subOn ? 'translate-x-4.5' : 'translate-x-0.5'
+                                      }`}
+                                    />
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               );

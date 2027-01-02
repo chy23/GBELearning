@@ -18,6 +18,7 @@ import { getEquippedMount } from '@modules/mount';
 import { isNovicePlayer } from '@modules/economy-shop';
 import { filterQuestionsByScope, loadLocalQuestionScope } from '@modules/question-bank-manager';
 import { getStoryWorldRuntime } from '@modules/story-theme';
+import { isSubFeatureEnabledGlobal } from '@modules/index';
 import { getUnlockedBattleSkills } from '@modules/skills';
 import type { SkillComputedStats } from '@modules/skills';
 import {
@@ -737,11 +738,17 @@ export function BattleView({
       {battle.status === 'answering' && currentQuestion && (
         <div className="clay-card p-6 space-y-5">
           {/* 遊戲化高對比「主動技能＋戰術道具」RPG 戰鬥指令台 */}
-          {((skillsEnabled && battleSkills.length > 0) ||
-            Object.values(tacticalCounts).some((n) => n > 0)) && (
+          {(() => {
+            const allowActiveSkills =
+              skillsEnabled && isSubFeatureEnabledGlobal('battle.active_skills') && battleSkills.length > 0;
+            const allowTacticalItems =
+              isSubFeatureEnabledGlobal('battle.tactical_items') &&
+              Object.values(tacticalCounts).some((n) => n > 0);
+            if (!allowActiveSkills && !allowTacticalItems) return null;
+            return (
             <div className="rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-3.5 sm:p-4 text-white border-2 border-indigo-400/50 shadow-lg space-y-3">
               {/* 主動技能列 */}
-              {skillsEnabled && battleSkills.length > 0 && (
+              {allowActiveSkills && (
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-300 tracking-wide">
@@ -801,10 +808,10 @@ export function BattleView({
               )}
 
               {/* 戰術道具列 */}
-              {Object.values(tacticalCounts).some((n) => n > 0) && (
+              {allowTacticalItems && (
                 <div
                   className={`space-y-2 ${
-                    skillsEnabled && battleSkills.length > 0 ? 'pt-3 border-t border-white/15' : ''
+                    allowActiveSkills ? 'pt-3 border-t border-white/15' : ''
                   }`}
                 >
                   <div className="text-xs font-extrabold text-amber-300 tracking-wide">
@@ -860,7 +867,8 @@ export function BattleView({
                 </div>
               )}
             </div>
-          )}
+            );
+          })()}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">

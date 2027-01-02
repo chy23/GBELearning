@@ -14,6 +14,7 @@ import {
 } from '../logic/squadEngine';
 import type { MemberContribution, Squad, TradeOffer } from '../logic/squadEngine';
 import { TradingPostView } from './TradingPostView';
+import { isSubFeatureEnabledGlobal } from '@modules/index';
 import { PeerProfileModal } from '@modules/character-profile';
 import {
   ArrowLeft,
@@ -265,6 +266,7 @@ export function SquadHubView({
         </div>
 
         <div className="flex items-center gap-2">
+          {isSubFeatureEnabledGlobal('coop-squad.trade') && (
           <button
             type="button"
             onClick={() => {
@@ -280,6 +282,7 @@ export function SquadHubView({
               </span>
             )}
           </button>
+          )}
           <button
             type="button"
             onClick={() => void loadSquad()}

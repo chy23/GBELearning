@@ -4,6 +4,7 @@ import { appStore } from '@core/store';
 import { getRarityLabel, getTotalBadges } from '@data/catalogs/equipmentCatalog';
 import { MOUNT_BY_ID, MOUNT_CATALOG } from '@data/catalogs/mountCatalog';
 import { soundVfx } from '@modules/sound-vfx';
+import { isSubFeatureEnabledGlobal } from '@modules/index';
 import { getGrowthState, getMountPatrolBonusPct } from '@modules/growth-synergy';
 import { equipMount, getEquippedMount, unlockMount } from '../logic/mountEngine';
 import { MountPreview } from './MountPreview';
@@ -215,6 +216,7 @@ export function MountStableView({ progress, onBack }: MountStableViewProps) {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {isSubFeatureEnabledGlobal('mount.patrol') && (
               <button
                 type="button"
                 disabled={busy || patrolRemaining <= 0}
@@ -223,6 +225,7 @@ export function MountStableView({ progress, onBack }: MountStableViewProps) {
               >
                 🗺️ 派出巡邏尋寶（今日剩 {patrolRemaining}/2 次）
               </button>
+              )}
               <button
                 type="button"
                 onClick={handleDashShowcase}
@@ -377,6 +380,10 @@ export function MountStableView({ progress, onBack }: MountStableViewProps) {
                 >
                   立即召喚騎乘
                 </button>
+              ) : !isSubFeatureEnabledGlobal('mount.buy') ? (
+                <div className="w-full py-2 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold text-center">
+                  老師目前暫停購買／解鎖新坐騎
+                </div>
               ) : (
                 <div className="space-y-1.5">
                   {mnt.coinPrice !== null && (
