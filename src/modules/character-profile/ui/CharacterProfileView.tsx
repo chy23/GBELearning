@@ -13,6 +13,7 @@ import {
   getPetEvolutionStage,
 } from '@modules/growth-synergy';
 import { soundVfx } from '@modules/sound-vfx';
+import { isSubFeatureEnabledGlobal } from '@modules/index';
 import { getStoryWorldRuntime } from '@modules/story-theme';
 import {
   computeCharacterProfileSummary,
@@ -47,6 +48,8 @@ export function CharacterProfileView({
   onBack,
 }: CharacterProfileViewProps) {
   const [toast, setToast] = useState('');
+  const allowMotto = isSubFeatureEnabledGlobal('character-profile.motto');
+  const allowCollection = isSubFeatureEnabledGlobal('character-profile.collection');
   const activeWorld = getStoryWorldRuntime();
   const summary = computeCharacterProfileSummary(progress, activeWorld.id);
   const storyMottos = getProfileMottosForStory(activeWorld.id);
@@ -202,6 +205,7 @@ export function CharacterProfileView({
       </section>
 
       {/* 區塊二：個人稱號與座右銘設定（安全預設選項，保護國小生不自由輸入） */}
+      {allowMotto && (
       <div className="grid md:grid-cols-2 gap-4">
         <section className="clay-card p-5 space-y-3">
           <h3 className="font-display text-base font-extrabold text-slate-900 flex items-center gap-2">
@@ -257,6 +261,7 @@ export function CharacterProfileView({
           </div>
         </section>
       </div>
+      )}
 
       {/* 區塊三：戰鬥能力完整拆解表 ＋ 目前裝備＆套裝共鳴 */}
       <div className="grid lg:grid-cols-12 gap-5">
@@ -387,6 +392,7 @@ export function CharacterProfileView({
           </div>
         </section>
 
+        {allowCollection && (
         <section className="clay-card p-5 space-y-3">
           <h3 className="font-display text-base font-extrabold text-slate-900 flex items-center gap-2">
             <Trophy className="w-4 h-4 text-amber-500" /> 冒險收藏圖鑑進度
@@ -415,6 +421,7 @@ export function CharacterProfileView({
             })}
           </div>
         </section>
+        )}
       </div>
     </div>
   );

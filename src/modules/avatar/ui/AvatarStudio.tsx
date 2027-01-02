@@ -16,7 +16,8 @@ import {
   getOwnedInventorySet,
   isNovicePlayer,
 } from '@modules/economy-shop';
-import { getAssetUrl, getGearIconUrl } from '@data/assets/assetManifest';
+import { getAssetUrl, getAvailableHeroSkinIds, getGearIconUrl } from '@data/assets/assetManifest';
+import { getStoryWorldRuntime } from '@modules/story-theme';
 import { soundVfx } from '@modules/sound-vfx';
 import { isSubFeatureEnabledGlobal } from '@modules/index';
 import { DEFAULT_OUTFIT_SECONDARY, hasIllustratedColorOverride } from '../logic/heroColorFilter';
@@ -48,6 +49,23 @@ interface HeroSkinOption {
   subtitle: string;
   spriteId: string;
 }
+
+const STORY_SKIN_LABELS: Record<string, Record<string, { label: string; subtitle: string }>> = {
+  job_life_island: {
+    hero_novice_base: { label: '菜鳥實習生', subtitle: '打工新鮮人' },
+    hero_swordsman_base: { label: '門市店長', subtitle: '熱血服務達人' },
+    hero_mage_base: { label: '精算會計師', subtitle: '邏輯財務高手' },
+    hero_archer_base: { label: '極速外送員', subtitle: '使命必達快手' },
+    hero_rogue_base: { label: '王牌業務員', subtitle: '機智談判專家' },
+  },
+  rhythm_planet: {
+    hero_novice_base: { label: '星際練習生', subtitle: '閃耀新人偶像' },
+    hero_swordsman_base: { label: '搖滾吉他手', subtitle: '舞台節奏先鋒' },
+    hero_mage_base: { label: '電音主唱', subtitle: '星光音浪歌姬' },
+    hero_archer_base: { label: '街舞領舞者', subtitle: '極速節拍舞王' },
+    hero_rogue_base: { label: '炫音 DJ 師', subtitle: '霓虹混音大師' },
+  },
+};
 
 const HERO_SKIN_OPTIONS: HeroSkinOption[] = [
   { id: 'hero_novice_base', label: '見習旅人', subtitle: '清爽初心者', spriteId: 'hero_novice_base' },
@@ -182,6 +200,16 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
   }
 
   const activeSkinId = avatar.heroSkinId || 'auto';
+  const activeWorld = getStoryWorldRuntime();
+  const visibleSkinOptions = useMemo(() => {
+    const allowedIds = new Set(getAvailableHeroSkinIds(activeWorld.id));
+    const storyLabels = STORY_SKIN_LABELS[activeWorld.id] ?? {};
+    return HERO_SKIN_OPTIONS.filter((s) => allowedIds.has(s.spriteId)).map((s) => ({
+      ...s,
+      label: storyLabels[s.spriteId]?.label ?? s.label,
+      subtitle: storyLabels[s.spriteId]?.subtitle ?? s.subtitle,
+    }));
+  }, [activeWorld.id]);
 
   return (
     <div className="max-w-5xl mx-auto px-3 sm:px-4 py-5 sm:py-6 space-y-5">
@@ -244,7 +272,9 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
               <span className="text-[11px] font-bold text-indigo-700 bg-white/80 px-2.5 py-1 rounded-full border border-indigo-200">
                 {activeSkinId === 'auto'
                   ? '自動職業精繪'
-                  : HERO_SKIN_OPTIONS.find((s) => s.id === activeSkinId)?.label ?? '精繪外型'}
+                  : visibleSkinOptions.find((s) => s.id === activeSkinId)?.label ??
+                    HERO_SKIN_OPTIONS.find((s) => s.id === activeSkinId)?.label ??
+                    '精繪外型'}
               </span>
             </div>
 
@@ -512,8 +542,8 @@ export function AvatarStudio({ progress, equipmentEnabled = true, onBack, onOpen
                 </button>
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5 max-h-96 overflow-y-auto pr-1">
-                {HERO_SKIN_OPTIONS.map((skin) => {
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-96 overflow-y-auto pr-1">
+                {visibleSkinOptions.map((skin) => {
                   const previewUrl = getAssetUrl('hero-classes', skin.spriteId);
                   const selected = activeSkinId === skin.id;
                   return (

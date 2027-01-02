@@ -393,7 +393,11 @@ export function SquadHubView({
       </section>
 
       {/* 勝利領獎 / 選擇學科接力出擊 */}
-      {bossDefeated ? (
+      {!isSubFeatureEnabledGlobal('coop-squad.raid') ? (
+        <section className="clay-card p-5 text-center text-sm font-bold text-slate-500">
+          老師目前已暫停「小隊接力討伐魔王」出擊功能，請稍後再來挑戰！
+        </section>
+      ) : bossDefeated ? (
         <section className="clay-card p-6 text-center space-y-4 bg-gradient-to-r from-amber-50 to-emerald-50 border-amber-300">
           <Trophy className="w-12 h-12 mx-auto text-amber-500" />
           <h3 className="font-display text-xl font-extrabold text-slate-900">

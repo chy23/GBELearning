@@ -17,6 +17,7 @@ import { getEquippedMount, MountPreview } from '@modules/mount';
 import { isFlyingPet } from '@data/catalogs/petCatalog';
 import { isFlyingMount } from '@data/catalogs/mountCatalog';
 import { soundVfx } from '@modules/sound-vfx';
+import { isSubFeatureEnabledGlobal } from '@modules/index';
 import {
   buyIslandFurniture,
   buyIslandTheme,
@@ -166,6 +167,8 @@ export function IslandHomeView({
   const [tab, setTab] = useState<'furniture' | 'themes'>('furniture');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const allowDecorate = isSubFeatureEnabledGlobal('island.decorate');
+  const allowInteract = isSubFeatureEnabledGlobal('island.interact');
 
   const ownedSet = new Set(progress.inventoryIds ?? []);
   const placements = progress.island?.placements ?? [];
@@ -243,6 +246,7 @@ export function IslandHomeView({
   }, [activePet, editMode]);
 
   function triggerFurnitureInteract(instanceId: string, itemId: string, gridX: number, gridY: number) {
+    if (!allowInteract) return;
     const info = FURNITURE_INTERACTIONS[itemId] ?? {
       text: `✨ 【${ISLAND_FURNITURE_BY_ID[itemId]?.name ?? '家具'}】散發出溫暖的舒適氣息！`,
       sound: 'click' as const,
@@ -498,6 +502,7 @@ export function IslandHomeView({
             </div>
 
             {/* 鑑賞 / 佈置 雙模式切換 */}
+            {allowDecorate && (
             <button
               type="button"
               onClick={() => {
@@ -527,6 +532,7 @@ export function IslandHomeView({
                 </>
               )}
             </button>
+            )}
           </div>
         </div>
 

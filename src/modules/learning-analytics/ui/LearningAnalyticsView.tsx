@@ -3,6 +3,7 @@ import type { PlayerProgress } from '@core/types';
 import { appStore } from '@core/store';
 import { getScholarTitle } from '@modules/narrative';
 import { soundVfx } from '@modules/sound-vfx';
+import { isSubFeatureEnabledGlobal } from '@modules/index';
 import {
   claimDailyPatrolQuest,
   computeCollectionStats,
@@ -27,6 +28,8 @@ interface LearningAnalyticsViewProps {
 export function LearningAnalyticsView({ progress, onBack }: LearningAnalyticsViewProps) {
   const [notice, setNotice] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const allowDailyQuest = isSubFeatureEnabledGlobal('learning-analytics.daily_quest');
+  const allowMastery = isSubFeatureEnabledGlobal('learning-analytics.mastery');
 
   const masteryRows = computeSubjectMastery(progress);
   const collection = computeCollectionStats(progress);
@@ -91,6 +94,7 @@ export function LearningAnalyticsView({ progress, onBack }: LearningAnalyticsVie
       )}
 
       {/* 每日守護者巡邏任務 */}
+      {allowDailyQuest && (
       <section className="space-y-3">
         <h3 className="font-display text-lg font-extrabold text-slate-800 flex items-center gap-2">
           <Gift className="w-5 h-5 text-amber-500" /> 今日守護者巡邏任務（每日自動重置）
@@ -147,8 +151,11 @@ export function LearningAnalyticsView({ progress, onBack }: LearningAnalyticsVie
           })}
         </div>
       </section>
+      )}
 
       {/* 三大知識領域熟練度分析 */}
+      {allowMastery && (
+      <>
       <section className="space-y-3">
         <h3 className="font-display text-lg font-extrabold text-slate-800">三大領域熟練度星等</h3>
         <div className="grid md:grid-cols-3 gap-4">
@@ -238,6 +245,8 @@ export function LearningAnalyticsView({ progress, onBack }: LearningAnalyticsVie
           </div>
         </div>
       </section>
+      </>
+      )}
     </div>
   );
 }
