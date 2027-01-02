@@ -230,6 +230,7 @@ export function BattleView({
     }
     if (raidContext) {
       const correctCount = battle.logs.filter((l) => l.isCorrect).length;
+      setRaidSyncNote('⏳ 正在自動同步全班魔王最新血量…');
       void raidContext
         .onRelayComplete({
           damageDealt: raidTotalDamageRef.current,
