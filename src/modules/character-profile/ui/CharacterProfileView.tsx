@@ -14,7 +14,7 @@ import {
 } from '@modules/growth-synergy';
 import { soundVfx } from '@modules/sound-vfx';
 import { isSubFeatureEnabledGlobal } from '@modules/index';
-import { getStoryWorldRuntime } from '@modules/story-theme';
+import { getStorySlotLabel, getStoryWorldRuntime, localizeGearItem } from '@modules/story-theme';
 import {
   computeCharacterProfileSummary,
   getProfileMottosForStory,
@@ -76,10 +76,10 @@ export function CharacterProfileView({
   }
 
   const equippedList = [
-    { slotLabel: '武器', id: progress.equipment?.weaponId },
-    { slotLabel: '防具', id: progress.equipment?.armorId },
-    { slotLabel: '衣服', id: progress.avatar?.outfitId },
-    { slotLabel: '飾品', id: progress.equipment?.accessoryId },
+    { slotLabel: getStorySlotLabel('weapon'), id: progress.equipment?.weaponId },
+    { slotLabel: getStorySlotLabel('armor'), id: progress.equipment?.armorId },
+    { slotLabel: getStorySlotLabel('outfit'), id: progress.avatar?.outfitId },
+    { slotLabel: getStorySlotLabel('accessory'), id: progress.equipment?.accessoryId },
   ];
 
   const floors = progress.floors ?? { mandarin: 1, math: 1, social: 1, demon: 1 };
@@ -331,7 +331,7 @@ export function CharacterProfileView({
                       {slotLabel} {item ? `・${getRarityLabel(item.rarity)}` : ''}
                     </div>
                     <div className="text-xs font-extrabold text-slate-800 truncate">
-                      {item ? item.name : '未穿戴'}
+                      {item ? localizeGearItem(item).name : '未穿戴'}
                       {enhLv > 0 && <span className="ml-1 text-amber-600">+{enhLv}</span>}
                     </div>
                   </div>

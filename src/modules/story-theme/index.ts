@@ -19,6 +19,12 @@ export type {
   StorySwitchedModuleId,
 } from './logic/storyCatalog';
 export { STORY_WORLDS_DATA, getStoryWorldRuntime } from './logic/storyWorldsData';
+export {
+  getStoryClassLabel,
+  getStoryGearIconSvgDataUrl,
+  getStorySlotLabel,
+  localizeGearItem,
+} from './logic/storyGearLocalization';
 export type {
   StoryChapterSpec,
   StoryDialogueLine,

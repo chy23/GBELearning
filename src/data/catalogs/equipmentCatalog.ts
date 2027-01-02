@@ -1,4 +1,5 @@
 import type { HeroClass } from '@core/types';
+import { getStoryClassLabel, getStorySlotLabel } from '@modules/story-theme/logic/storyGearLocalization';
 
 export type GearSlot = 'weapon' | 'armor' | 'outfit' | 'accessory';
 
@@ -1335,21 +1336,12 @@ export function getRarityLabel(rarity: ItemRarity): string {
 }
 
 export function getSlotLabel(slot: GearSlot): string {
-  switch (slot) {
-    case 'weapon':
-      return '武器';
-    case 'armor':
-      return '防具';
-    case 'outfit':
-      return '衣服';
-    case 'accessory':
-      return '飾品';
-  }
+  return getStorySlotLabel(slot);
 }
 
 export function getClassLabel(cls: HeroClass | 'all'): string {
   if (cls === 'all') return '全職業';
-  return HERO_CLASSES[cls].name;
+  return getStoryClassLabel(cls);
 }
 
 export function getTotalBadges(badges: { mandarin: number; math: number; social: number }): number {
