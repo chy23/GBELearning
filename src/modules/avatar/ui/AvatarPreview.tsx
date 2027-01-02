@@ -36,10 +36,16 @@ export function AvatarPreview({
 
   const visualOutfitId = transmog?.outfitSkinId || avatar.outfitId;
 
+  // 全面統一使用高畫質 Nano Banana 精繪立繪（支援玩家自選精繪角色外型皮膚 heroSkinId）
   const illustratedUrl = useMemo(() => {
-    if (avatar.renderMode === 'custom_svg') return null;
-    return getHeroSpriteUrl(visualEquipment, visualOutfitId, heroClass, isNovice);
-  }, [avatar.renderMode, visualOutfitId, visualEquipment, heroClass, isNovice]);
+    return getHeroSpriteUrl(
+      visualEquipment,
+      visualOutfitId,
+      heroClass,
+      isNovice,
+      avatar.heroSkinId,
+    );
+  }, [visualOutfitId, visualEquipment, heroClass, isNovice, avatar.heroSkinId]);
 
   const cssFilter = useMemo(
     () => (illustratedUrl ? getIllustratedHeroCssFilter(avatar) : undefined),
@@ -57,7 +63,7 @@ export function AvatarPreview({
   return (
     <img
       src={dataUrl}
-      alt="主角外觀預覽"
+      alt="主角精繪外觀預覽"
       style={cssFilter ? { filter: cssFilter } : undefined}
       className={`object-contain select-none drop-shadow-md transition-[filter] duration-200 ${className}`}
     />

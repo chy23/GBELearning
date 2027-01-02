@@ -7,7 +7,6 @@ export const DEFAULT_OUTFIT_SECONDARY = '#FBBF24';
  * 檢查精繪奇幻立繪是否套用了專屬魔法光環。
  */
 export function hasIllustratedColorOverride(avatar: AvatarConfig): boolean {
-  if (avatar.renderMode === 'custom_svg') return false;
   const s = (avatar.outfitSecondaryColor || DEFAULT_OUTFIT_SECONDARY).toUpperCase();
   return s !== DEFAULT_OUTFIT_SECONDARY;
 }
@@ -18,8 +17,6 @@ export function hasIllustratedColorOverride(avatar: AvatarConfig): boolean {
  * - 僅套用外圍專屬魔法光環（drop-shadow），保留 Nano Banana 原畫原本最自然的膚色與配色。
  */
 export function getIllustratedHeroCssFilter(avatar: AvatarConfig): string | undefined {
-  if (avatar.renderMode === 'custom_svg') return undefined;
-
   const secondary = (avatar.outfitSecondaryColor || DEFAULT_OUTFIT_SECONDARY).toUpperCase();
   if (secondary !== DEFAULT_OUTFIT_SECONDARY && /^#[0-9A-F]{6}$/i.test(secondary)) {
     return `drop-shadow(0 0 12px ${secondary})`;

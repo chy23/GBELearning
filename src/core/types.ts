@@ -34,8 +34,10 @@ export interface AvatarConfig {
   outfitPrimaryColor: string;
   outfitSecondaryColor: string;
   outfitPattern: 'none' | 'stripes' | 'dots' | 'stars';
-  /** 主角顯示模式：illustrated = Nano Banana 精繪職業立繪（預設），custom_svg = 256 色自訂捏臉紙娃娃 */
+  /** 主角顯示模式：統一使用 Nano Banana 精繪立繪 */
   renderMode?: 'illustrated' | 'custom_svg';
+  /** 自訂精繪角色外型皮膚（'auto' 或省略時依職業與裝備階級自動切換） */
+  heroSkinId?: string;
 }
 
 export interface EquipmentSlots {
