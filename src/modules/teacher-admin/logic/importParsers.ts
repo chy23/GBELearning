@@ -97,17 +97,102 @@ export function parseQuestionsFromFile(content: string, filename: string, subjec
     });
 }
 
+const GENDER_VALUES = new Set(['男', '女', 'm', 'f', 'male', 'female', 'boy', 'girl']);
+
+function randomSixCharPwd(): string {
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let out = '';
+  for (let i = 0; i < 6; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
+/**
+ * 智慧解析班級學生名單 CSV：
+ * - 自動辨識標題列（座號／姓名／帳號／密碼），並自動略過常見的「性別（男／女）」欄位
+ * - 支援只有「座號, 姓名」或「座號, 姓名, 性別」的學校名冊，會自動依座號產生唯一登入帳號（s01、s02…）
+ * - 確保匯入後的每一筆登入帳號皆不重複
+ */
 export function parseStudentsFromCsv(content: string): StudentCreateInput[] {
   const rows = parseCsvRows(content);
   if (rows.length === 0) return [];
-  const startIdx = rows[0][0]?.includes('座號') || rows[0][0]?.toLowerCase().includes('seat') ? 1 : 0;
-  return rows
-    .slice(startIdx)
-    .filter((r) => r.length >= 3 && r[2])
-    .map((r, idx) => ({
-      seatNo: r[0] || String(idx + 1).padStart(2, '0'),
-      displayName: r[1] || r[2],
-      username: r[2],
-      password: r[3] || String(1000 + Math.floor(Math.random() * 9000)),
-    }));
+
+  const firstRow = rows[0].map((c) => c.trim());
+  const firstLower = firstRow.map((c) => c.toLowerCase());
+  const hasHeader = firstRow.some((c, i) =>
+    /座號|姓名|暱稱|帳號|密碼|性別|編號/.test(c) ||
+    /seat|name|user|account|pass|pwd|gender|sex/.test(firstLower[i]),
+  );
+
+  let seatIdx = 0;
+  let nameIdx = 1;
+  let userIdx = 2;
+  let pwdIdx = 3;
+
+  if (hasHeader) {
+    const findCol = (re: RegExp, excludeRe?: RegExp) =>
+      firstRow.findIndex((c, i) => {
+        if (excludeRe && (excludeRe.test(c) || excludeRe.test(firstLower[i]))) return false;
+        return re.test(c) || re.test(firstLower[i]);
+      });
+
+    const sIdx = findCol(/座號|編號|seat|^no\.?$/);
+    const nIdx = findCol(/姓名|暱稱|學生|name/);
+    const uIdx = findCol(/帳號|學號|username|account|^id$/, /性別|gender|sex/);
+    const pIdx = findCol(/密碼|password|pwd/);
+
+    seatIdx = sIdx >= 0 ? sIdx : 0;
+    nameIdx = nIdx >= 0 ? nIdx : 1;
+    userIdx = uIdx; // 若標題列沒有帳號欄，設為 -1，改依座號自動產生 s01、s02…
+    pwdIdx = pIdx;
+  }
+
+  const dataRows = rows.slice(hasHeader ? 1 : 0).filter((r) => {
+    const nameVal = (r[nameIdx] ?? '').trim();
+    const userVal = userIdx >= 0 ? (r[userIdx] ?? '').trim() : '';
+    return Boolean(nameVal || userVal);
+  });
+
+  // 無標題列時，偵測第 3 欄是否其實是「男／女」性別欄
+  if (!hasHeader && dataRows.length > 0) {
+    const col2Vals = dataRows.map((r) => (r[2] ?? '').trim().toLowerCase()).filter(Boolean);
+    const looksLikeGender =
+      col2Vals.length > 0 && col2Vals.every((v) => GENDER_VALUES.has(v));
+    if (looksLikeGender) {
+      userIdx = -1;
+      pwdIdx = 3;
+    }
+  }
+
+  const usedUsernames = new Set<string>();
+  return dataRows.map((r, idx) => {
+    const rawSeat = (r[seatIdx] ?? '').trim();
+    const seatDigits = rawSeat.replace(/\D/g, '');
+    const seatNo = rawSeat || String(idx + 1).padStart(2, '0');
+    const displayName = (r[nameIdx] ?? '').trim() || `學生${seatNo}`;
+
+    let candidateUser = userIdx >= 0 ? (r[userIdx] ?? '').trim() : '';
+    if (!candidateUser || GENDER_VALUES.has(candidateUser.toLowerCase())) {
+      const numStr = seatDigits ? seatDigits.padStart(2, '0') : String(idx + 1).padStart(2, '0');
+      candidateUser = `s${numStr}`;
+    }
+
+    // 確保帳號不重複
+    let uniqueUser = candidateUser;
+    let suffix = 2;
+    while (usedUsernames.has(uniqueUser.toLowerCase())) {
+      uniqueUser = `${candidateUser}_${suffix}`;
+      suffix += 1;
+    }
+    usedUsernames.add(uniqueUser.toLowerCase());
+
+    const rawPwd = pwdIdx >= 0 ? (r[pwdIdx] ?? '').trim() : '';
+    return {
+      seatNo,
+      displayName,
+      username: uniqueUser,
+      password: rawPwd || randomSixCharPwd(),
+    };
+  });
 }
