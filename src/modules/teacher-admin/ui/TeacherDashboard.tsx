@@ -421,7 +421,8 @@ export function TeacherDashboard({
       setProgressiveUnlockTruthTree(settings.progressive_unlock_truth_tree === '1');
       setSummaryRows(rows);
       const serverPwds = pwdRes.ok ? pwdRes.passwords : {};
-      setServerPwdCount(Object.keys(serverPwds).length);
+      const matchedCount = rows.filter((r) => Boolean(serverPwds[r.username.trim().toLowerCase()]?.trim())).length;
+      setServerPwdCount(matchedCount);
       if (rows.length > 0) {
         mergeSheetRowsIntoDraft(rows, serverPwds);
       } else {
@@ -482,7 +483,7 @@ export function TeacherDashboard({
           : Promise.resolve({ ok: false, passwords: {} as Record<string, string> }),
       ]);
       const serverPwds = pwdRes.ok ? pwdRes.passwords : {};
-      const loadedPwdCount = Object.keys(serverPwds).length;
+      const loadedPwdCount = rows.filter((r) => Boolean(serverPwds[r.username.trim().toLowerCase()]?.trim())).length;
       setServerPwdCount(loadedPwdCount);
       setSummaryRows(rows);
       if (rows.length > 0) {

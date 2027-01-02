@@ -2127,12 +2127,7 @@ function handleFetchStudentPasswords_(body) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const vault = readServerPasswordMap_(ss);
   const result = {};
-  for (const k in vault) {
-    if (k && vault[k]) result[k] = vault[k];
-  }
-  // 同時掃描 Users 分頁：
-  // 1) 若老師直接在試算表 Users 的 passwordHash 欄輸入明碼（非 64 碼 SHA-256 雜湊），直接回傳該明碼！
-  // 2) 若老師在試算表改過登入帳號，也可透過 userId（id:<userId>）找回原本備份的明碼！
+  // 只針對目前 Users 分頁中存在的學生回傳明碼（不回傳歷史已刪除帳號或內部 id: 鍵，避免人數數字異常）
   try {
     const usersSheet = getSheet_(ss, SHEET_DEFS.USERS);
     const rows = usersSheet.getDataRange().getValues();
@@ -2145,7 +2140,9 @@ function handleFetchStudentPasswords_(body) {
       const isSha256Hex = /^[0-9a-f]{64}$/i.test(storedPass);
       if (storedPass && !isSha256Hex) {
         result[uname] = storedPass;
-      } else if (!result[uname] && uid && vault['id:' + uid]) {
+      } else if (vault[uname]) {
+        result[uname] = vault[uname];
+      } else if (uid && vault['id:' + uid]) {
         result[uname] = vault['id:' + uid];
       }
     }
