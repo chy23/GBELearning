@@ -735,94 +735,129 @@ export function BattleView({
       {/* 答題區 / 錯題解析區 / 結算區 */}
       {battle.status === 'answering' && currentQuestion && (
         <div className="clay-card p-6 space-y-5">
-          {/* 戰鬥技能快捷列 */}
-          {skillsEnabled && battleSkills.length > 0 && (
-            <div className="space-y-2 pb-3 border-b border-slate-100">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-extrabold text-slate-600">
-                  ⚡ 主動技能（回血／護盾立即施放；攻擊技點擊蓄力後答對觸發）
-                </span>
-                {activeShield && (
-                  <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
-                    🛡️ 護盾啟動中（減傷 {Math.round(activeShield.pct * 100)}%・剩 {activeShield.turns} 回合）
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {battleSkills.map((sk) => {
-                  const cd = skillCooldowns[sk.skill.id] ?? 0;
-                  const isPrimed = primedSkillId === sk.skill.id;
-                  return (
-                    <button
-                      key={sk.skill.id}
-                      type="button"
-                      disabled={cd > 0}
-                      onClick={() => handleCastOrPrimeSkill(sk)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition cursor-pointer ${
-                        cd > 0
-                          ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
-                          : isPrimed
-                            ? 'bg-amber-400 border-amber-600 text-slate-900 ring-2 ring-amber-300 scale-105'
-                            : sk.skill.kind === 'heal' || sk.skill.kind === 'buff_heal'
-                              ? 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100'
-                              : 'bg-indigo-50 border-indigo-300 text-indigo-800 hover:bg-indigo-100'
-                      }`}
-                      title={sk.skill.description}
-                    >
-                      <span>{sk.skill.emoji}</span>
-                      <span>{sk.skill.name}</span>
-                      <span className="text-[10px] opacity-80">
-                        {cd > 0 ? `(冷卻${cd})` : isPrimed ? '蓄力中!' : `Lv.${sk.level}`}
+          {/* 遊戲化高對比「主動技能＋戰術道具」RPG 戰鬥指令台 */}
+          {((skillsEnabled && battleSkills.length > 0) ||
+            Object.values(tacticalCounts).some((n) => n > 0)) && (
+            <div className="rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-3.5 sm:p-4 text-white border-2 border-indigo-400/50 shadow-lg space-y-3">
+              {/* 主動技能列 */}
+              {skillsEnabled && battleSkills.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-300 tracking-wide">
+                      ⚡ 主動技能
+                      <span className="text-[11px] font-semibold text-indigo-200">
+                        （回血／護盾立即施放；攻擊技點擊蓄力後答對觸發）
                       </span>
-                    </button>
-                  );
-                })}
-              </div>
+                    </span>
+                    {activeShield && (
+                      <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 shadow-xs">
+                        🛡️ 護盾啟動中（減傷 {Math.round(activeShield.pct * 100)}%・剩 {activeShield.turns} 回合）
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2.5">
+                    {battleSkills.map((sk) => {
+                      const cd = skillCooldowns[sk.skill.id] ?? 0;
+                      const isPrimed = primedSkillId === sk.skill.id;
+                      const isHeal = sk.skill.kind === 'heal' || sk.skill.kind === 'buff_heal';
+                      return (
+                        <button
+                          key={sk.skill.id}
+                          type="button"
+                          disabled={cd > 0}
+                          onClick={() => handleCastOrPrimeSkill(sk)}
+                          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-b-4 transition cursor-pointer ${
+                            cd > 0
+                              ? 'bg-slate-800/80 border-slate-950 text-slate-400 cursor-not-allowed'
+                              : isPrimed
+                                ? 'bg-amber-400 border-amber-600 text-slate-950 ring-2 ring-amber-200 scale-105 shadow-md shadow-amber-400/30 animate-pulse'
+                                : isHeal
+                                  ? 'bg-gradient-to-b from-emerald-400 to-emerald-500 border-emerald-700 text-slate-950 shadow-md shadow-emerald-500/25 hover:brightness-110 active:translate-y-0.5'
+                                  : 'bg-gradient-to-b from-indigo-500 to-violet-600 border-indigo-900 text-white shadow-md shadow-indigo-500/30 hover:brightness-110 active:translate-y-0.5'
+                          }`}
+                          title={sk.skill.description}
+                        >
+                          <span className="text-base leading-none">{sk.skill.emoji}</span>
+                          <span>{sk.skill.name}</span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                              cd > 0
+                                ? 'bg-slate-700 text-slate-300'
+                                : isPrimed
+                                  ? 'bg-slate-950 text-amber-300'
+                                  : isHeal
+                                    ? 'bg-emerald-950/20 text-emerald-950'
+                                    : 'bg-white/20 text-white'
+                            }`}
+                          >
+                            {cd > 0 ? `冷卻 ${cd}` : isPrimed ? '🔥 蓄力就緒' : `Lv.${sk.level}`}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* 戰術道具列 */}
+              {Object.values(tacticalCounts).some((n) => n > 0) && (
+                <div
+                  className={`space-y-2 ${
+                    skillsEnabled && battleSkills.length > 0 ? 'pt-3 border-t border-white/15' : ''
+                  }`}
+                >
+                  <div className="text-xs font-extrabold text-amber-300 tracking-wide">
+                    🎒 戰術道具 <span className="text-[11px] font-semibold text-indigo-200">（點擊立即使用）</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2.5">
+                    {TACTICAL_ITEMS.map((item) => {
+                      const count = tacticalCounts[item.id] ?? 0;
+                      if (count <= 0) return null;
+                      const iconUrl = getAssetUrl('tactical', item.id);
+                      const isActive =
+                        (item.id === 'tac_wisdom_potion' && wisdomPotionActive) ||
+                        (item.id === 'tac_guardian_leaf' && guardianLeafActive) ||
+                        (item.id === 'tac_hourglass' && hourglassActive);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          disabled={isActive}
+                          onClick={() => handleUseTacticalItem(item.id)}
+                          title={item.description}
+                          className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-b-4 transition cursor-pointer ${
+                            isActive
+                              ? 'bg-emerald-400 border-emerald-700 text-slate-950 ring-2 ring-emerald-200'
+                              : 'bg-gradient-to-b from-amber-300 to-amber-400 border-amber-600 text-slate-950 shadow-md shadow-amber-500/20 hover:brightness-105 active:translate-y-0.5'
+                          }`}
+                        >
+                          {iconUrl ? (
+                            <img src={iconUrl} alt={item.name} className="w-6 h-6 object-contain drop-shadow-xs" />
+                          ) : (
+                            <span className="text-base leading-none">{item.emoji}</span>
+                          )}
+                          <span>{item.name}</span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                              isActive
+                                ? 'bg-emerald-950 text-emerald-200'
+                                : 'bg-slate-900 text-amber-300'
+                            }`}
+                          >
+                            {isActive ? '✓ 生效中' : `×${count}`}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {skillBanner && (
-                <div className="rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-1.5 text-xs font-extrabold text-indigo-800">
+                <div className="rounded-xl bg-sky-400/20 border border-sky-300/50 px-3 py-2 text-xs font-extrabold text-sky-100">
                   {skillBanner}
                 </div>
               )}
-            </div>
-          )}
-
-          {/* 戰術道具快捷列（打怪 5% 掉落／巡邏獲得／小隊交換） */}
-          {Object.values(tacticalCounts).some((n) => n > 0) && (
-            <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-slate-100">
-              <span className="text-[11px] font-extrabold text-amber-800">🎒 戰術道具：</span>
-              {TACTICAL_ITEMS.map((item) => {
-                const count = tacticalCounts[item.id] ?? 0;
-                if (count <= 0) return null;
-                const iconUrl = getAssetUrl('tactical', item.id);
-                const isActive =
-                  (item.id === 'tac_wisdom_potion' && wisdomPotionActive) ||
-                  (item.id === 'tac_guardian_leaf' && guardianLeafActive) ||
-                  (item.id === 'tac_hourglass' && hourglassActive);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    disabled={isActive}
-                    onClick={() => handleUseTacticalItem(item.id)}
-                    title={item.description}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold border-2 transition cursor-pointer ${
-                      isActive
-                        ? 'bg-emerald-100 border-emerald-400 text-emerald-900'
-                        : 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'
-                    }`}
-                  >
-                    {iconUrl ? (
-                      <img src={iconUrl} alt={item.name} className="w-4 h-4 object-contain" />
-                    ) : (
-                      <span>{item.emoji}</span>
-                    )}
-                    <span>{item.name}</span>
-                    <span className="px-1.5 py-0.2 rounded-full bg-amber-200/80 text-[10px]">
-                      {isActive ? '生效中' : `×${count}`}
-                    </span>
-                  </button>
-                );
-              })}
             </div>
           )}
 
