@@ -1759,6 +1759,32 @@ function withLock_(fn) {
   }
 }
 
+/**
+ * 冪等保護（防平板網路抖動重送或連點造成重複扣道具／重複算傷害）：
+ * 若前端帶有 requestId，90 秒內重複送達會直接回傳第一次的結果而不重寫試算表。
+ */
+function withIdempotency_(action, body, fn) {
+  const reqId = String((body && body.requestId) || '').trim();
+  if (!reqId || reqId.length < 6 || reqId.length > 80) {
+    return fn();
+  }
+  const cacheKey = 'idem_' + action + '_' + reqId;
+  let cache = null;
+  try {
+    cache = CacheService.getScriptCache();
+    const hit = cache.get(cacheKey);
+    if (hit) return JSON.parse(hit);
+  } catch (e) {}
+  const res = fn();
+  try {
+    if (cache && res && res.ok) {
+      const json = JSON.stringify(res);
+      if (json.length < 90000) cache.put(cacheKey, json, 90);
+    }
+  } catch (e) {}
+  return res;
+}
+
 function hashPassword_(plain) {
   const bytes = Utilities.computeDigest(
     Utilities.DigestAlgorithm.SHA_256,
@@ -2318,8 +2344,38 @@ function calcSquadBossMaxHp_(activeCount, tier) {
   return n * (1200 + (t - 1) * 350);
 }
 
-function calcSquadDailyCap_(maxHp) {
-  return Math.max(200, Math.round(Number(maxHp || 3600) * 0.4));
+function calcSquadDailyCap_(maxHp, ratio) {
+  const r = Number(ratio) > 0 ? Number(ratio) : 0.4;
+  return Math.max(200, Math.round(Number(maxHp || 3600) * r));
+}
+
+/**
+ * 小隊缺席保底支援：若隊內已有活動紀錄且有隊員超過 3 天（72 小時）未出擊，
+ * 自動放寬活躍隊員單日輸出上限（40% → 最多 75%），避免認真學生被卡關。
+ */
+function calcSquadInactiveSupport_(ss, squad) {
+  const members = squad.memberIds || [];
+  if (members.length <= 1) return { inactiveCount: 0, capRatio: 0.4 };
+  const rows = ensureSheet_(ss, SHEET_DEFS.SQUAD_CONTRIBS).getDataRange().getValues().slice(1);
+  const lastActiveByUser = {};
+  let hasAnyActivity = false;
+  for (let i = 0; i < rows.length; i++) {
+    const c = rowToContrib_(rows[i]);
+    if (c.squadId === squad.squadId && c.lastActiveAt) {
+      lastActiveByUser[c.userId] = c.lastActiveAt;
+      hasAnyActivity = true;
+    }
+  }
+  if (!hasAnyActivity) return { inactiveCount: 0, capRatio: 0.4 };
+  const cutoffMs = Date.now() - 72 * 3600 * 1000;
+  let inactiveCount = 0;
+  for (let j = 0; j < members.length; j++) {
+    const ts = Date.parse(lastActiveByUser[members[j]] || '');
+    if (isNaN(ts) || ts < cutoffMs) inactiveCount += 1;
+  }
+  if (inactiveCount <= 0) return { inactiveCount: 0, capRatio: 0.4 };
+  const capRatio = Math.min(0.75, 0.4 + inactiveCount * 0.125);
+  return { inactiveCount: inactiveCount, capRatio: capRatio };
 }
 
 function createDefaultRaidBoss_(tier, activeCount) {
@@ -2611,6 +2667,7 @@ function handleSubmitSquadRelayAttack_(body) {
   const answeredCount = Math.max(0, Math.min(50, Math.round(Number(body.answeredCount) || 0)));
   const cheerTag = String(body.cheerTag || '換你接力啦！').slice(0, 40);
 
+  return withIdempotency_('squad_hit', body, function () {
   return withLock_(function () {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ensureSheet_(ss, SHEET_DEFS.SQUADS);
@@ -2631,7 +2688,8 @@ function handleSubmitSquadRelayAttack_(body) {
 
     const displayName = getUserDisplayName_(ss, session.userId);
     const todayKey = nowTaipeiIso_().slice(0, 10);
-    const dailyCap = calcSquadDailyCap_(squad.boss.maxHp);
+    const support = calcSquadInactiveSupport_(ss, squad);
+    const dailyCap = calcSquadDailyCap_(squad.boss.maxHp, support.capRatio);
 
     let effectiveDamage = 0;
     let hitDailyCap = false;
@@ -2695,6 +2753,7 @@ function handleSubmitSquadRelayAttack_(body) {
       squad: squad,
     };
   });
+  });
 }
 
 function handleClaimSquadBossReward_(body) {
@@ -2702,6 +2761,7 @@ function handleClaimSquadBossReward_(body) {
   if (!session) return { ok: false, error: '登入憑證已過期，請重新登入' };
   const squadId = String(body.squadId || '').trim();
 
+  return withIdempotency_('squad_claim', body, function () {
   return withLock_(function () {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ensureSheet_(ss, SHEET_DEFS.SQUADS);
@@ -2749,6 +2809,7 @@ function handleClaimSquadBossReward_(body) {
       progress: prog,
       squad: squad,
     };
+  });
   });
 }
 
@@ -2806,6 +2867,7 @@ function handleCreateTradeOffer_(body) {
     return { ok: false, error: '新手基礎裝備或無效物品不可上架交換' };
   }
 
+  return withIdempotency_('trade_create', body, function () {
   return withLock_(function () {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     expireStaleTradeOffers_(ss);
@@ -2875,6 +2937,7 @@ function handleCreateTradeOffer_(body) {
 
     return { ok: true, offer: offer, progress: prog };
   });
+  });
 }
 
 function handleAcceptTradeOffer_(body) {
@@ -2883,6 +2946,7 @@ function handleAcceptTradeOffer_(body) {
   const offerId = String(body.offerId || '').trim();
   const counterItemId = String(body.counterItemId || '').trim();
 
+  return withIdempotency_('trade_accept', body, function () {
   return withLock_(function () {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     expireStaleTradeOffers_(ss);
@@ -2978,6 +3042,7 @@ function handleAcceptTradeOffer_(body) {
     sheet.getRange(rowIdx, 14).setValue(sanitizeCell_(buyerName));
 
     return { ok: true, progress: buyerProg };
+  });
   });
 }
 
@@ -3319,6 +3384,7 @@ function handleSubmitWorldBossHit_(body) {
   const rawDamage = Math.max(0, Math.min(8000, Math.round(Number(body.damageDealt) || 0)));
   const subject = String(body.subject || 'mandarin');
 
+  return withIdempotency_('wb_hit', body, function () {
   return withLock_(function () {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const info = getTaipeiNowInfo_();
@@ -3373,12 +3439,14 @@ function handleSubmitWorldBossHit_(body) {
       boss: boss,
     };
   });
+  });
 }
 
 function handleClaimWorldBossReward_(body) {
   const session = verifyToken_(body.token);
   if (!session) return { ok: false, code: 'SESSION_EXPIRED', error: '登入憑證已失效' };
 
+  return withIdempotency_('wb_claim', body, function () {
   return withLock_(function () {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const info = getTaipeiNowInfo_();
@@ -3421,6 +3489,7 @@ function handleClaimWorldBossReward_(body) {
       progress: prog,
       boss: boss,
     };
+  });
   });
 }
 
