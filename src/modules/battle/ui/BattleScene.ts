@@ -238,12 +238,15 @@ export class BattleScene extends Phaser.Scene {
 
     this.riderContainer = this.add.container(this.heroBaseX, this.riderBaseY).setDepth(11);
 
-    const isIllustratedHero =
-      this.initData.avatar.renderMode !== 'custom_svg' &&
-      Boolean(getHeroSpriteUrl(this.initData.equipment, this.initData.avatar.outfitId, undefined, Boolean(this.initData.isNovice)));
-    const heroTexUrl = isIllustratedHero
-      ? (getHeroSpriteUrl(this.initData.equipment, this.initData.avatar.outfitId, undefined, Boolean(this.initData.isNovice)) as string)
-      : buildAvatarDataUrl(this.initData.avatar, this.initData.equipment);
+    const heroSprite = getHeroSpriteUrl(
+      this.initData.equipment,
+      this.initData.avatar.outfitId,
+      undefined,
+      Boolean(this.initData.isNovice),
+      this.initData.avatar.heroSkinId,
+    );
+    const isIllustratedHero = Boolean(heroSprite);
+    const heroTexUrl = heroSprite ?? buildAvatarDataUrl(this.initData.avatar, this.initData.equipment);
     const heroCssFilter = isIllustratedHero
       ? getIllustratedHeroCssFilter(this.initData.avatar)
       : undefined;

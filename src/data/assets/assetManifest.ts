@@ -350,7 +350,12 @@ export function getHeroSpriteUrl(
   outfitId?: string | null,
   explicitClass?: 'swordsman' | 'mage' | 'archer' | 'rogue',
   isNovice = false,
+  heroSkinId?: string | null,
 ): string | null {
+  if (heroSkinId && heroSkinId !== 'auto') {
+    const customSkin = getAssetUrl('hero-classes', heroSkinId);
+    if (customSkin) return customSkin;
+  }
   if (isNovice) {
     return getAssetUrl('hero-classes', 'hero_novice_base');
   }
