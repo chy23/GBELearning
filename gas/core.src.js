@@ -2125,7 +2125,32 @@ function handleFetchStudentPasswords_(body) {
     return { ok: false, passwords: {}, error: '僅限教師檢視學生密碼' };
   }
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  return { ok: true, passwords: readServerPasswordMap_(ss) };
+  const vault = readServerPasswordMap_(ss);
+  const result = {};
+  for (const k in vault) {
+    if (k && vault[k]) result[k] = vault[k];
+  }
+  // 同時掃描 Users 分頁：
+  // 1) 若老師直接在試算表 Users 的 passwordHash 欄輸入明碼（非 64 碼 SHA-256 雜湊），直接回傳該明碼！
+  // 2) 若老師在試算表改過登入帳號，也可透過 userId（id:<userId>）找回原本備份的明碼！
+  try {
+    const usersSheet = getSheet_(ss, SHEET_DEFS.USERS);
+    const rows = usersSheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      const uid = String(rows[i][0] || '').trim();
+      const role = String(rows[i][1] || '').trim().toLowerCase();
+      const uname = String(rows[i][2] || '').trim().toLowerCase();
+      const storedPass = String(rows[i][3] || '').trim();
+      if (!uname || role === 'teacher') continue;
+      const isSha256Hex = /^[0-9a-f]{64}$/i.test(storedPass);
+      if (storedPass && !isSha256Hex) {
+        result[uname] = storedPass;
+      } else if (!result[uname] && uid && vault['id:' + uid]) {
+        result[uname] = vault['id:' + uid];
+      }
+    }
+  } catch (e) {}
+  return { ok: true, passwords: result };
 }
 
 function handleSaveStudentPasswords_(body) {
@@ -2137,10 +2162,23 @@ function handleSaveStudentPasswords_(body) {
   return withLock_(function () {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const current = readServerPasswordMap_(ss);
+    // 建立 username -> userId 對照，一併存成 id:<userId>，之後即使老師在試算表直接改帳號也不會遺失明碼
+    const unameToUid = {};
+    try {
+      const rows = getSheet_(ss, SHEET_DEFS.USERS).getDataRange().getValues();
+      for (let i = 1; i < rows.length; i++) {
+        const uid = String(rows[i][0] || '').trim();
+        const uname = String(rows[i][2] || '').trim().toLowerCase();
+        if (uid && uname) unameToUid[uname] = uid;
+      }
+    } catch (e) {}
     for (const k in incoming) {
       const u = String(k || '').trim().toLowerCase();
       const p = String(incoming[k] || '').trim();
-      if (u && p) current[u] = p;
+      if (u && p) {
+        current[u] = p;
+        if (unameToUid[u]) current['id:' + unameToUid[u]] = p;
+      }
     }
     writeServerPasswordMap_(ss, current);
     return { ok: true };
