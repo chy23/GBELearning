@@ -1151,6 +1151,18 @@ export function BattleView({
             </p>
           )}
 
+          {battle.status === 'defeat' && (
+            <div className="rounded-2xl bg-gradient-to-r from-rose-50 to-amber-50 border-2 border-amber-300 p-4 max-w-md mx-auto text-left space-y-1.5">
+              <div className="text-xs font-extrabold text-rose-700">
+                💪 勇於挑戰也有保底鼓勵經驗（+{savedRewards.expEarned} {activeWorld.terms.expLabel}）！
+              </div>
+              <p className="text-xs text-slate-700 leading-relaxed">
+                💡 小撇步：答錯的題目都已收進<strong>「{activeWorld.terms.wrongBookName}」</strong>，前往重新挑戰錯題答對可獲得{' '}
+                <strong className="text-rose-600">2 倍經驗值與金幣</strong>，升級速度更快喔！
+              </p>
+            </div>
+          )}
+
           {battle.masteredWrongIds.length > 0 && (
             <p className="text-sm font-bold text-emerald-700">
               🎉 太棒了！你成功消除了 {battle.masteredWrongIds.length} 題錯題本紀錄！

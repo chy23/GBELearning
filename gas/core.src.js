@@ -3426,9 +3426,9 @@ function handleClaimWorldBossReward_(body) {
 
 function getExpRequiredForLevel_(level) {
   const lv = Math.max(1, Math.floor(Number(level) || 1));
-  const table = [30, 45, 60, 75, 90, 110, 130, 150, 180];
+  const table = [110, 135, 160, 190, 220, 250, 280, 310, 345];
   if (lv <= table.length) return table[lv - 1];
-  return 180 + (lv - 9) * 40;
+  return 350 + (lv - 9) * 50;
 }
 
 function jsonResponse_(obj) {

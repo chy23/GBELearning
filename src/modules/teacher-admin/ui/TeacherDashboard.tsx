@@ -179,6 +179,8 @@ export function TeacherDashboard({
   const [questionSubject, setQuestionSubject] = useState<Subject>('mandarin');
   const [questionSearch, setQuestionSearch] = useState('');
   const [questionTypeFilter, setQuestionTypeFilter] = useState<'all' | 'true_false' | 'choice' | 'short_answer'>('all');
+  const [onlyImageQuestions, setOnlyImageQuestions] = useState(false);
+  const [previewImageQuestion, setPreviewImageQuestion] = useState<Question | null>(null);
   const [gasUrlInput, setGasUrlInput] = useState(() => getConfiguredGasUrl());
   const [copiedGas, setCopiedGas] = useState(false);
   const [syncingGasCore, setSyncingGasCore] = useState(false);
@@ -903,6 +905,7 @@ export function TeacherDashboard({
 
   const filteredQuestions = cloudQuestions[questionSubject].filter((q) => {
     if (questionTypeFilter !== 'all' && q.type !== questionTypeFilter) return false;
+    if (onlyImageQuestions && !(q.imageUrl && q.imageUrl.trim())) return false;
     if (questionSearch.trim()) {
       const kw = questionSearch.trim().toLowerCase();
       return (
@@ -1834,27 +1837,105 @@ export function TeacherDashboard({
                 {tp === 'all' ? '全部題型' : getQuestionTypeLabel(tp)}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => setOnlyImageQuestions((v) => !v)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                onlyImageQuestions
+                  ? 'bg-amber-100 border-amber-400 text-amber-900'
+                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              🖼️ 只看有圖題（{cloudQuestions[questionSubject].filter((q) => Boolean(q.imageUrl?.trim())).length}）
+            </button>
             <span className="text-xs text-slate-500 ml-auto">符合 {filteredQuestions.length} 題（顯示前 60 題）</span>
           </div>
 
           <div className="space-y-3">
-            {filteredQuestions.slice(0, 60).map((q) => (
-              <div key={q.id} className="rounded-2xl border border-slate-200 p-4 space-y-1.5">
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="font-mono font-bold text-slate-500">{q.id}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 font-bold">
-                    {getQuestionTypeLabel(q.type)}
-                  </span>
-                  <span className="text-slate-500">{q.unit}</span>
+            {filteredQuestions.slice(0, 60).map((q) => {
+              const resolvedImg = resolveQuestionImageUrl(q.imageUrl);
+              return (
+                <div key={q.id} className="rounded-2xl border border-slate-200 p-4 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-mono font-bold text-slate-500">{q.id}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 font-bold">
+                      {getQuestionTypeLabel(q.type)}
+                    </span>
+                    <span className="text-slate-500">{q.unit}</span>
+                    {resolvedImg && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">
+                        🖼️ 看圖題（點圖放大）
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-3 items-start">
+                    {resolvedImg && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewImageQuestion(q)}
+                        className="shrink-0 rounded-xl border-2 border-slate-200 hover:border-indigo-400 bg-white p-1.5 shadow-2xs transition cursor-zoom-in"
+                        title="點擊放大檢視題目配圖"
+                      >
+                        <img
+                          src={resolvedImg}
+                          alt={q.id}
+                          className="w-40 h-24 object-contain"
+                        />
+                      </button>
+                    )}
+                    <div className="space-y-1.5 flex-1 min-w-0">
+                      <p className="font-bold text-slate-800 text-sm">{q.stem}</p>
+                      <p className="text-xs text-emerald-700 font-bold">正解：{q.answer}</p>
+                      <p className="text-xs text-amber-900 bg-amber-50 rounded-lg px-2.5 py-1.5">
+                        解析：{q.explanation}
+                      </p>
+                    </div>
+                  </div>
                 </div>
-                <p className="font-bold text-slate-800 text-sm">{q.stem}</p>
-                <p className="text-xs text-emerald-700 font-bold">正解：{q.answer}</p>
-                <p className="text-xs text-amber-900 bg-amber-50 rounded-lg px-2.5 py-1.5">
-                  解析：{q.explanation}
+              );
+            })}
+          </div>
+
+          {/* 題目配圖放大檢視燈箱 */}
+          {previewImageQuestion && (
+            <div
+              className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4"
+              onClick={() => setPreviewImageQuestion(null)}
+            >
+              <div
+                className="bg-white rounded-3xl max-w-2xl w-full p-5 shadow-2xl space-y-3 border border-slate-200"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-extrabold text-indigo-900 flex items-center gap-2">
+                    <span className="font-mono bg-indigo-50 px-2 py-0.5 rounded-lg border border-indigo-200">
+                      {previewImageQuestion.id}
+                    </span>
+                    <span>{previewImageQuestion.unit}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewImageQuestion(null)}
+                    className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold cursor-pointer"
+                  >
+                    ✕ 關閉
+                  </button>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 flex items-center justify-center">
+                  <img
+                    src={resolveQuestionImageUrl(previewImageQuestion.imageUrl)}
+                    alt={previewImageQuestion.id}
+                    className="max-h-[55vh] w-auto object-contain rounded-lg bg-white"
+                  />
+                </div>
+                <p className="text-sm font-bold text-slate-800">{previewImageQuestion.stem}</p>
+                <p className="text-xs font-extrabold text-emerald-700">正解：{previewImageQuestion.answer}</p>
+                <p className="text-xs text-amber-900 bg-amber-50 rounded-xl px-3 py-2">
+                  解析：{previewImageQuestion.explanation}
                 </p>
               </div>
-            ))}
-          </div>
+            </div>
+          )}
         </div>
       )}
 

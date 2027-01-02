@@ -291,9 +291,19 @@ export function calculateBattleRewards(
 ): BattleRewards {
   const correctCount = state.logs.filter((l) => l.isCorrect).length;
   const isDemonRealm = state.subject === 'demon';
-  const floorBonus = 1 + (state.floor - 1) * 0.2 + (isDemonRealm ? 0.5 : 0);
-  const baseCoins = (correctCount * 10 + (state.status === 'victory' ? 30 : 5)) * floorBonus;
-  const baseExp = (correctCount * 14 + (state.status === 'victory' ? 35 : 10)) * floorBonus;
+  // Lv.10 以上挑戰高難度樓層（第 10 層起）與魔界副本時，關卡難度提高且經驗值同步明顯增加
+  const highDifficultyBonus = isDemonRealm
+    ? 0.8
+    : state.floor >= 20
+      ? 0.5
+      : state.floor >= 10
+        ? 0.25
+        : 0;
+  const floorBonus = 1 + (state.floor - 1) * 0.16 + highDifficultyBonus;
+  const baseCoins = (correctCount * 10 + (state.status === 'victory' ? 30 : 8)) * floorBonus;
+  // 即使戰鬥失敗撤退，仍提供保底鼓勵經驗值（至少 25 EXP），鼓勵學生勇於嘗試與訂正錯題
+  const rawBaseExp = (correctCount * 14 + (state.status === 'victory' ? 35 : 22)) * floorBonus;
+  const baseExp = state.status === 'defeat' ? Math.max(25, rawBaseExp) : rawBaseExp;
 
   let rewardMultiplier = 1;
   if (state.isReviewMode) {
