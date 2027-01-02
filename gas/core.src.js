@@ -1341,7 +1341,7 @@ function handleBatchCreateStudents_(body) {
         userId,
         'student',
         sanitizeCell_(username),
-        hashPassword_(password),
+        sanitizeCell_(password),
         sanitizeCell_(displayName),
         sanitizeCell_(seatNo),
         now,
@@ -2012,7 +2012,7 @@ function handleUpdateStudentPasswords_(body) {
       if (role === 'student' && upd) {
         let changed = false;
         if (upd.password) {
-          usersSheet.getRange(r + 1, 4).setValue(hashPassword_(upd.password));
+          usersSheet.getRange(r + 1, 4).setValue(sanitizeCell_(upd.password));
           changed = true;
         }
         if (upd.displayName && String(rows[r][4] || '').trim() !== upd.displayName) {
