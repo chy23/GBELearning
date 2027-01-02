@@ -1,4 +1,5 @@
 import type { AnswerLog, BattleMode, HeroClass, PlayerProgress, Question } from '@core/types';
+import { getExpRequiredForLevel } from '@core/levelCurve';
 import { checkQuestionAnswer } from '@modules/question-bank';
 import { computeCombatStats, getOwnedInventorySet, rollBattleLoot } from '@modules/economy-shop';
 import { getRarityLabel } from '@data/catalogs/equipmentCatalog';
@@ -375,8 +376,8 @@ export function applyRewardsAndWrongBook(
 ): PlayerProgress {
   let nextLevel = prev.level;
   let nextExp = prev.exp + rewards.expEarned;
-  while (nextExp >= nextLevel * 100) {
-    nextExp -= nextLevel * 100;
+  while (nextExp >= getExpRequiredForLevel(nextLevel)) {
+    nextExp -= getExpRequiredForLevel(nextLevel);
     nextLevel += 1;
   }
 

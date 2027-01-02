@@ -1,4 +1,5 @@
 import { createDefaultProgress, migrateProgress } from '../types';
+import { getExpRequiredForLevel } from '../levelCurve';
 import type { AnswerLog, PlayerProgress, Question, Subject, UserProfile } from '../types';
 import {
   applyRelayAttackToSquad,
@@ -575,8 +576,8 @@ export class LocalMockRepository implements IRepository {
     const prog = await this.loadProgress(me.userId);
     let level = prog.level;
     let exp = prog.exp + rewardExp;
-    while (exp >= level * 100) {
-      exp -= level * 100;
+    while (exp >= getExpRequiredForLevel(level)) {
+      exp -= getExpRequiredForLevel(level);
       level += 1;
     }
     const nextProg: PlayerProgress = {

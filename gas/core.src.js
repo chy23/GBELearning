@@ -2700,8 +2700,8 @@ function handleClaimSquadBossReward_(body) {
     const prog = loadProgressRow_(ss, session.userId) || createDefaultProgress_(session.userId);
     prog.coins = Number(prog.coins || 0) + rewardCoins;
     prog.exp = Number(prog.exp || 0) + rewardExp;
-    while (prog.exp >= prog.level * 100) {
-      prog.exp -= prog.level * 100;
+    while (prog.exp >= getExpRequiredForLevel_(prog.level)) {
+      prog.exp -= getExpRequiredForLevel_(prog.level);
       prog.level += 1;
     }
     prog.inventoryIds = (prog.inventoryIds || []).concat([tacId]);
@@ -3359,8 +3359,8 @@ function handleClaimWorldBossReward_(body) {
     const prog = loadProgressRow_(ss, session.userId) || createDefaultProgress_(session.userId);
     prog.coins = Number(prog.coins || 0) + rewardCoins;
     prog.exp = Number(prog.exp || 0) + rewardExp;
-    while (prog.exp >= prog.level * 100) {
-      prog.exp -= prog.level * 100;
+    while (prog.exp >= getExpRequiredForLevel_(prog.level)) {
+      prog.exp -= getExpRequiredForLevel_(prog.level);
       prog.level += 1;
     }
     prog.inventoryIds = (prog.inventoryIds || []).concat([tac1, tac2]);
@@ -3381,6 +3381,13 @@ function handleClaimWorldBossReward_(body) {
       boss: boss,
     };
   });
+}
+
+function getExpRequiredForLevel_(level) {
+  const lv = Math.max(1, Math.floor(Number(level) || 1));
+  const table = [30, 45, 60, 75, 90, 110, 130, 150, 180];
+  if (lv <= table.length) return table[lv - 1];
+  return 180 + (lv - 9) * 40;
 }
 
 function jsonResponse_(obj) {

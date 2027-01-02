@@ -5,6 +5,7 @@ import { repository } from '@core/repository';
 import type { ClassTruthTreeStatus, WorldBossState } from '@core/repository';
 import { useAppStore } from '@core/store/useAppStore';
 import { appStore, TEACHER_PREVIEW_STORAGE_KEY } from '@core/store';
+import { getExpRequiredForLevel } from '@core/levelCurve';
 import { AuthGate, IdentityConfirmModal, SessionSafetyGuard } from '@modules/auth-account';
 import { AvatarPreview, AvatarStudio, EquipmentView } from '@modules/avatar';
 import {
@@ -1017,13 +1018,18 @@ export function App() {
                   <div className="flex justify-between gap-2 text-[11px] font-bold text-blue-100 mb-1">
                     <span className="truncate">{activeWorld.terms.expLabel}（{scholarTitle.nextHint}）</span>
                     <span className="shrink-0">
-                      {progress.exp} / {progress.level * 100}
+                      {progress.exp} / {getExpRequiredForLevel(progress.level)}
                     </span>
                   </div>
                   <div className="h-2.5 rounded-full bg-slate-900/30 overflow-hidden border border-white/20">
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-amber-300 to-pink-400 transition-all duration-300"
-                      style={{ width: `${Math.min(100, Math.round((progress.exp / (progress.level * 100)) * 100))}%` }}
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          Math.round((progress.exp / getExpRequiredForLevel(progress.level)) * 100),
+                        )}%`,
+                      }}
                     />
                   </div>
                 </div>
