@@ -1,4 +1,5 @@
 import type { AnswerLog, PlayerProgress, Subject, SyncStatus, UserProfile } from '../types';
+import type { WorldBossState } from '../repository/types';
 
 export interface GameEventMap {
   'auth:logged_in': { user: UserProfile; progress: PlayerProgress };
@@ -11,6 +12,7 @@ export interface GameEventMap {
   'sync:status_changed': { status: SyncStatus; message?: string };
   'shop:item_purchased': { itemId: string; cost: number };
   'island:layout_saved': { comfortScore: number };
+  'world_boss:updated': { boss: WorldBossState };
 }
 
 type EventHandler<T> = (payload: T) => void;

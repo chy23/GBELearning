@@ -3,6 +3,7 @@ import type { Subject, UserProfile } from '@core/types';
 import { repository } from '@core/repository';
 import type { WorldBossState } from '@core/repository';
 import { appStore } from '@core/store';
+import { eventBus } from '@core/event-bus';
 import { getAssetUrl } from '@data/assets/assetManifest';
 import type { RaidBattleContext } from '@modules/battle/ui/BattleView';
 import { soundVfx } from '@modules/sound-vfx';
@@ -59,6 +60,13 @@ export function WorldBossView({
     void loadBoss();
   }, [loadBoss]);
 
+  // 打完世界王結算回傳或領獎後，自動即時同步最新全班血量與戰報，不需手動按「同步血量」
+  useEffect(() => {
+    return eventBus.on('world_boss:updated', ({ boss: nextBoss }) => {
+      setBoss(nextBoss);
+    });
+  }, []);
+
   const schedule = getWorldBossScheduleStatus(Date.now(), forceOpen);
   const effectiveOpen = isOpen || schedule.isOpen;
   const raidBgUrl = getAssetUrl('backgrounds', 'bg-raid');
@@ -77,7 +85,10 @@ export function WorldBossView({
       if (res.progress) {
         await appStore.updateProgress(() => res.progress!, 'world_boss_weekend_reward');
       }
-      if (res.boss) setBoss(res.boss);
+      if (res.boss) {
+        setBoss(res.boss);
+        eventBus.emit('world_boss:updated', { boss: res.boss });
+      }
       soundVfx.playVictory();
       setNotice(
         `🎉 成功領取週末世界王全班勝利獎勵！獲得 +${res.rewardCoins} 星光碎片、+${res.rewardExp} 智慧共鳴，以及戰術道具【${(res.tacticalNames ?? []).join('、')}】！`,
@@ -102,6 +113,9 @@ export function WorldBossView({
       onRelayComplete: async ({ damageDealt }) => {
         const res = await repository.submitWorldBossHit({ subject, damageDealt }, token);
         if (!res.ok) return `⚠️ 傷害同步失敗：${res.error ?? '未知錯誤'}`;
+        if (res.boss) {
+          eventBus.emit('world_boss:updated', { boss: res.boss });
+        }
         if (res.defeatedNow) return '🏆 你打出了全班最後一擊！成功擊敗本週末世界大魔王，快回去領全班大獎！';
         return `🔥 已對世界大魔王造成 ${res.appliedDamage} 點全班共享傷害！`;
       },

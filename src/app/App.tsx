@@ -161,6 +161,13 @@ export function App() {
       setLastBattleScreen(screen);
     }
   }, [screen]);
+
+  // 世界王打完結算或領獎後，大廳的週末世界王血條卡片自動即時同步最新血量
+  useEffect(() => {
+    return eventBus.on('world_boss:updated', ({ boss: nextBoss }) => {
+      setLobbyWorldBoss(nextBoss);
+    });
+  }, []);
   const [bgmOn, setBgmOn] = useState(() => soundVfx.isBgmEnabled());
   const [showLoreArchive, setShowLoreArchive] = useState(false);
   const [showChangelog, setShowChangelog] = useState(false);
